@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第 33 章 · 自己搭建读回队列</title><link rel="stylesheet" href="../32/lab.css"><style>
+#history{white-space:pre-wrap;min-height:3em}output{overflow-wrap:anywhere}button{min-height:2.4em}
+</style></head><body><main><a href="../../chapters/33.html">← 第 33 章</a><h1>自己搭建读回队列</h1>
+<p>先用按钮重放固定输入。「推进一次」调用一次调度函数，页面刷新后计数归零。改完最后一步后可用真实指针悬停。</p>
+<canvas width="560" height="264" aria-label="蓝色船体和黄色舱盖"></canvas>
+<div class="controls"><button id="one">船体单点</button><button id="burst">同轮三处</button><button id="stale">提交后换目标</button><button id="leave">提交后移出</button><button id="tick">推进一次</button></div>
+<output id="counts"></output><output id="slots"></output><output id="result" aria-live="polite">面板为空</output>
+<pre id="history"></pre></main><script src="../../game/vendor/rxjs.umd.min.js"></script>
+<script type="module">
+import {createScene, probes, pixelAt} from '../32/scene.js';
+const {fromEvent, animationFrames, Subscription} = window.rxjs;
+const subscriptions = new Subscription();
+const canvas = document.querySelector('canvas');
+const output = id => document.getElementById(id);
+const scene = createScene(canvas);
+const {gl} = scene;
+const values = new Uint32Array(4);
+let latest = null, active = null, currentVersion = null;
+let inputs = 0, submitted = 0, completed = 0, delivered = 0, discarded = 0;
+const history = [];
+function note(message) {
+  history.push(message);
+  output('history').textContent = history.slice(-10).join(' → ');
+  if (history.length > 10) history.shift();
+}
+function report() {
+  output('counts').textContent = `输入 ${inputs}　提交 ${submitted}　完成 ${completed}　交付 ${delivered}　丢弃 ${discarded}`;
+  output('slots').textContent = `待提交 ${latest ? '#'+latest.version : '空'}　在途 ${active ? '#'+active.version : '空'}`;
+}
+function deliver(job) {
+  delivered++;
+  output('result').textContent = `交付 #${job.version}　编号 ${values[0]}`;
+  note('交付 #'+job.version);
+}
+function request(point) {
+  currentVersion = ++inputs;
+  latest = {point, version: currentVersion};
+  note('输入 #'+inputs);
+  submit(); // A：输入时立即提交
+}
+// B：读回实现开始
+function submit() {
+  if (active || !latest) return;
+  const job = latest;
+  latest = null;
+  submitted++;
+  note('提交 #'+job.version);
+  scene.read(job.point, values);
+  completed++;
+  note('完成 #'+job.version);
+  deliver(job);
+}
+function poll() {}
+// B：读回实现结束
+function tick() {
+  if (active) poll();
+  if (!active && latest) submit();
+}
+function leave() {
+  // D：离开画布
+}
+function run(action) {
+  if (subscriptions.closed) return;
+  try { action(); }
+  catch (error) {
+    subscriptions.unsubscribe();
+    output('result').textContent = error.message;
+  }
+  report();
+}
+function listen(target,type,action) {
+  subscriptions.add(fromEvent(target,type).subscribe(e=>run(()=>action(e))));
+}
+listen(output('one'),'click',()=>request(probes.hull));
+listen(output('burst'),'click',()=>{
+  request(probes.background);
+  request(probes.hull);
+  request(probes.overlap);
+});
+function submitHullThen(next) {
+  if (active || latest) { note('请先清空在途和待提交请求'); return; }
+  request(probes.hull);
+  submit(); // 明确制造「船体已经提交」这个前提
+  next();
+}
+listen(output('stale'),'click',()=>submitHullThen(()=>request(probes.overlap)));
+listen(output('leave'),'click',()=>submitHullThen(()=>canvas.dispatchEvent(new Event('pointerleave'))));
+listen(output('tick'),'click',tick);
+listen(canvas,'pointerleave',leave);
+// E：自动时钟和真实指针
+window.addEventListener('pagehide',e=>{ if (!e.persisted) subscriptions.unsubscribe(); });
+report();
+</script></body></html>

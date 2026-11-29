@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动手接通两张离屏图像</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ec;color:#18312f;font:16px/1.65 system-ui,sans-serif}main{max-width:870px;margin:36px auto;padding:0 20px}h1{font-size:clamp(1.6rem,4vw,2.5rem);line-height:1.2;margin-bottom:.5em}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}section{display:flex;gap:1em;flex-wrap:wrap;margin:1em 0}select{font:inherit;padding:4px 8px;border:1px solid #879e97;border-radius:4px;background:white}canvas{display:block;width:100%;height:auto;background:#101822;image-rendering:pixelated}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e3e9e3;padding:14px;font:14px/1.65 ui-monospace,monospace}
+textarea{display:block;width:100%;margin:.3em 0 .8em;padding:.6em;font:14px/1.5 ui-monospace,monospace}details{margin:.8em 0}button{font:inherit;padding:.35em .8em;cursor:pointer}summary{cursor:pointer}</style>
+<main><h1>动手接通两张离屏图像</h1><p>在下方三个代码框写 JavaScript 函数体，选择检查点，点“运行”。刷新会还原空白练习。</p>
+ <details open><summary>A · 分配源附件</summary><textarea id="A" aria-label="A 分配源附件" rows="6" spellcheck="false" autocapitalize="off">// 在这里写 A 的函数体</textarea></details><details><summary>B · 接入纹理并传送</summary><textarea id="B" aria-label="B 接入纹理并传送" rows="6" spellcheck="false" autocapitalize="off">// 在这里写 B 的函数体</textarea></details><details><summary>C · 将源改为多样本</summary><textarea id="C" aria-label="C 将源改为多样本" rows="6" spellcheck="false" autocapitalize="off">// 在这里写 C 的函数体</textarea></details><section><label>检查点 <select id="stage"><option value="A">A · 分配源附件</option><option value="B">B · 接入纹理并传送</option><option value="C">C · 将源改为多样本</option></select></label>
+ <label>多样本请求 <select id="samples"></select></label><label>偏移 <select id="offset"><option value="0.125">⅛</option><option value="0.625">⅝</option></select></label><button id="run" type="button">运行</button></section>
+ <canvas width="96" height="48" aria-label="动手接通两张离屏图像的渲染结果"></canvas><pre id="status" aria-live="polite"></pre><a href="../../chapters/31.html">返回第 31 章</a> · <a href="index.html">对照完成版</a></main>
+ <script type="module">
+const canvas = document.querySelector('canvas');
+const status = document.querySelector('#status');
+const gl = canvas.getContext('webgl2', {antialias:false, alpha:false, depth:false});
+try {
+if (!gl) throw Error('浏览器未提供 WebGL 2 上下文。');
+
+function program(vertex, fragment) {
+  const p = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\n' + source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+const W=canvas.width, H=canvas.height;
+const p=program(`uniform float offset;
+void main(){
+  vec2 pos[6]=vec2[6](vec2(0,0),vec2(16.+offset,0),vec2(40.+offset,48),
+                       vec2(0,0),vec2(40.+offset,48),vec2(0,48));
+  gl_Position=vec4(2.*pos[gl_VertexID]/vec2(96,48)-1.,0,1);
+}`, `precision highp float;
+out vec4 color;
+void main(){color=vec4(1);}`);
+gl.useProgram(p);
+const shift=gl.getUniformLocation(p,'offset');
+
+function exercise(id, args) {
+  const names = Object.keys(args);
+  const values = Object.values(args);
+  const body = document.querySelector('#'+id).value;
+  return Function(...names, '"use strict";\n'+body)(...values);
+}
+
+const scene=gl.createFramebuffer(), resolved=gl.createFramebuffer();
+const rb=gl.createRenderbuffer(), texture=gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D,texture);
+gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+const counts=Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA8,gl.SAMPLES)).filter(n=>n>1);
+const select=document.querySelector('#samples');
+for (const n of counts.length ? counts : [0]) select.add(new Option(n ? n+'×' : '无多样本档',n));
+if(counts.includes(4)) select.value='4';
+function requireTarget(fbo,name) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  const result=gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if(result!==gl.FRAMEBUFFER_COMPLETE) throw Error(name+'未完整（0x'+result.toString(16)+'），请检查颜色附件与存储。');
+}
+function draw() {
+  const stage=document.querySelector('#stage').value;
+  const args={gl,scene,resolved,rb,texture,W,H,n:Number(select.value)};
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.clearColor(.08,.12,.16,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  // 每次核验均从未挂附件开始，避免上一轮成功掩盖本次漏写。
+  gl.bindFramebuffer(gl.FRAMEBUFFER,scene);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,resolved);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+  gl.clearColor(90/255,0,.4,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
+  exercise('A',args);
+  requireTarget(scene,'源 FBO');
+  if(stage==='C') exercise('C',args);
+  requireTarget(scene,'源 FBO');
+  gl.bindRenderbuffer(gl.RENDERBUFFER,rb);
+  const actual=gl.getRenderbufferParameter(gl.RENDERBUFFER,gl.RENDERBUFFER_SAMPLES);
+  gl.viewport(0,0,W,H);
+  gl.disable(gl.DITHER);
+  gl.clearColor(0,0,0,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(shift,Number(document.querySelector('#offset').value));
+  gl.drawArrays(gl.TRIANGLES,0,6);
+  const result=stage==='A' ? scene : resolved;
+  if(stage!=='A') exercise('B',args);
+  requireTarget(result,stage==='A' ? '源 FBO' : '解析 FBO');
+  const data=new Uint8Array(5*4);
+  gl.readPixels(22,16,5,1,gl.RGBA,gl.UNSIGNED_BYTE,data);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+  gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  const red=[0,4,8,12,16].map(i=>data[i]);
+  status.textContent='检查点 '+stage+' · 源附件 SAMPLES = '+actual+
+    ' · '+(stage==='A' ? '从源读取' : '从解析纹理读取')+'\n第 16 行 x = 22…26，R = '+red.join(', ');
+}
+
+function run() {
+  try {
+    draw();
+    const err = gl.getError();
+    if (err) status.textContent += '\nGL 错误 0x'+err.toString(16);
+  } catch(error) {status.textContent = '检查代码：'+error.message;}
+}
+document.querySelector('#run').addEventListener('click',run);
+document.querySelector('section').addEventListener('change',run);
+run();
+} catch(error) { status.textContent=error.message; }
+</script></html>

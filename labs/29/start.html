@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>29 · 检验斜面的法线矩阵</title><style>*{box-sizing:border-box}body{background:#f7f5ef;color:#172f35;font:17px/1.55 system-ui,sans-serif;max-width:920px;margin:32px auto;padding:0 20px}h1{font-size:clamp(24px,4vw,40px);margin:8px 0}.stage{background:#0a1726;color:#f5f5f2;border-radius:12px;overflow:hidden}.labels{display:flex;text-align:center;font-weight:600;padding:12px 0 4px}.labels span{width:50%}canvas{width:100%;display:block;height:auto}.controls{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center;background:white;border:1px solid #bfccc8;padding:15px;border-radius:8px;margin:18px 0}input,select{font:inherit;accent-color:#137b69}pre{white-space:pre-wrap;font:15px/1.7 ui-monospace,monospace;background:#e8efe9;padding:12px 16px;border-radius:8px}a{color:#15665e}</style></head>
+<body><a href="../../chapters/29.html">返回第 29 章</a><h1>检验斜面的法线矩阵</h1><p>复制本页后按正文编辑模型矩阵、法线矩阵和片元输出。R 是 GPU 从面板中央读出的红通道。</p>
+<canvas width="600" height="320" aria-label="检验斜面的法线矩阵"></canvas><pre id="status" aria-live="polite"></pre>
+<script>
+"use strict";
+const canvas = document.querySelector("canvas");
+const statusLine = document.querySelector("#status");
+const gl = canvas.getContext("webgl2",{alpha:false,antialias:false});
+if (!gl) { statusLine.textContent = "未取得 WebGL 2 上下文"; throw Error(statusLine.textContent); }
+function compile(type, text) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, text); gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+    throw Error(gl.getShaderInfoLog(shader));
+  return shader;
+}
+function makeProgram(vs,fs) {
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER,vs));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  return program;
+}
+function attribute(slot, data, size) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(slot);
+  gl.vertexAttribPointer(slot,size,gl.FLOAT,false,0,0);
+  return b;
+}
+function begin() {
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clearColor(.04,.09,.15,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+
+const vertex = `#version 300 es
+layout(location=0) in vec3 position;
+uniform mat3 model;
+uniform mat3 normalMap;
+out vec3 worldNormal;
+void main(){
+  vec3 p = model * position;
+  gl_Position = vec4(p.x,p.y,-p.z,1.0);
+  worldNormal = normalMap * vec3(1.0,0.0,1.0);
+}`;
+const fragment = `#version 300 es
+precision highp float;
+in vec3 worldNormal;
+out vec4 color;
+void main(){
+  float diffuse = 1.0; // 练习：光照
+  color = vec4(vec3(0.12+0.88*diffuse),1.0);
+}`;
+const program = makeProgram(vertex,fragment);
+gl.useProgram(program);
+gl.bindVertexArray(gl.createVertexArray());
+attribute(0,[-.30,-.65,.30, .30,-.65,-.30, .30,.65,-.30,
+             -.30,-.65,.30, .30,.65,-.30, -.30,.65,.30],3);
+const model = [1,0,0, 0,1,0, 0,0,1]; // 练习：模型矩阵
+const normalMap = model; // 练习：法线矩阵
+gl.uniformMatrix3fv(gl.getUniformLocation(program,"model"),false,model);
+gl.uniformMatrix3fv(gl.getUniformLocation(program,"normalMap"),false,normalMap);
+begin();
+gl.drawArrays(gl.TRIANGLES,0,6);
+
+function transform(m,[x,y,z]) {
+  return [m[0]*x+m[3]*y+m[6]*z,m[1]*x+m[4]*y+m[7]*z,m[2]*x+m[5]*y+m[8]*z];
+}
+const t = transform(model,[1,0,-1]);
+const n = transform(normalMap,[1,0,1]);
+const perpendicular = t.reduce((sum,x,i)=>sum+x*n[i],0);
+const rgba = new Uint8Array(4);
+gl.readPixels(300,160,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+statusLine.textContent = [
+  "按上传数组在 JS 中验算　T′ = ("+t+")　N′ = ("+n+")",
+  "未归一化 T′·N′ = "+perpendicular+"　GPU 中心 R = "+rgba[0]
+].join("\n");
+</script></body></html>

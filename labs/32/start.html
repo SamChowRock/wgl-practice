@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>整数拾取 · 手写工作台</title><link rel="stylesheet" href="lab.css"><style>
+textarea{width:100%;box-sizing:border-box;font:14px/1.5 ui-monospace,monospace;padding:.65rem;tab-size:2}textarea#js{height:12em}textarea#fs{height:16em}label,summary{font-weight:600}output{white-space:pre-wrap;font-family:ui-monospace,monospace}button{margin-top:.6em}
+</style></head><body><main><a href="../../chapters/32.html">回到第 32 章</a><h1>给船体和舱盖写入编号</h1><p>先在 JavaScript 编辑框连接附件。做到第三步时展开片元着色器，填写两处注释。每次运行都会重建上下文与程序。</p>
+<label for="js">JavaScript</label><textarea id="js" spellcheck="false">// 从这里开始配置帧缓冲。
+</textarea>
+<details><summary>编辑片元着色器</summary><label for="fs">GLSL ES 3.00</label><textarea id="fs" spellcheck="false">#version 300 es
+precision highp float;
+precision highp int;
+uniform uint objectId;
+layout(location=0) out vec4 paint;
+// 在这里声明编号输出
+void main() {
+  vec2 p = gl_FragCoord.xy / vec2(560.,264.);
+  if (objectId == 16777217u) {
+    if (any(greaterThan(abs(p-vec2(.42,.5)),vec2(.26,.25)))) discard;
+    paint = vec4(.17,.46,.94,1.);
+  } else {
+    if (length((p-vec2(.64,.5))*vec2(560.,264.)) > 264.*.36) discard;
+    paint = vec4(.98,.65,.19,1.);
+  }
+  // 在这里写入编号
+}</textarea></details>
+<button id="run">运行我的代码</button><canvas width="560" height="264" aria-label="颜色附件的显示结果"></canvas><output id="report" aria-live="polite"></output><p><a href="index.html">对照已完成的拾取实验</a></p></main><script src="../26/common.js"></script><script src="workbench.js"></script></body></html>

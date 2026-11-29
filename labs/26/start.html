@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>双窗口采样 · 动手页</title><link rel="stylesheet" href="lab.css">
+<main><h1>亲手连接两条采样路径</h1><p>每次运行都会从同一块空画布开始。按第 26 章依次在编辑框末尾加入代码并运行，保留上一步的内容。</p>
+<label for="code">练习代码</label><textarea id="code" spellcheck="false" style="width:100%;height:12em;font:15px/1.5 monospace">// 在这里定义地图、绑定单元并绘制。
+</textarea><button id="run">运行我的代码</button><div class="captions"><span>左窗</span><span>右窗</span></div><canvas width="496" height="244"></canvas><output id="readout" aria-live="polite"></output><a href="../../chapters/26.html">回到第 26 章</a> · <a href="index.html">对照成品</a></main>
+<script src="common.js"></script><script src="workbench.js"></script><script>
+mountWorkbench(`#version 300 es
+precision highp float;
+uniform highp sampler2D sheet; in vec2 uv; out vec4 color;
+void main(){color=texture(sheet,uv);}`, ({gl, program}) => {
+  const sea=[24,64,108,255], land=[184,208,92,255], sand=[240,190,104,255];
+  const rows=[[sea,sea,land,land],[sea,sea,land,sand],[sea,land,sand,sand],[land,land,sand,sea]];
+  gl.clearColor(8/255,16/255,24/255,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  function drawPanel(panel) {
+    gl.viewport(panel*248,0,248,244);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  return {gl, mapBytes:new Uint8Array(rows.flat(2)), sheet:gl.getUniformLocation(program,'sheet'), drawPanel};
+}, ({pixel}) => [0,1].map(i => (i?'右窗':'左窗')+' RGB　'+pixel(i*248+108,91).slice(0,3).join(', ')).join('\n'));
+</script></html>

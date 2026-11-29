@@ -24,6 +24,10 @@ python3 -m http.server 8784 --bind 127.0.0.1
 
 向 `main` 推送书稿后，[发布工作流](https://github.com/SamChowRock/wgl-practice/actions/workflows/pages.yml) 会从 Markdown 重新生成阅读页，检查游戏规则、配图、站内链接与锚点，然后部署到 GitHub Pages。更新离线阅读版时，在仓库根目录运行 `node tools/build-book.mjs`，将生成的 HTML 和书稿一起提交。
 
+## 从空白状态做第 26–33 章的实验
+
+打开章节顶部的「打开动手起始页」，并排保留正文和实验。第 26、27、30、31、32 章可以直接在页面的编辑框输入代码并运行；第 28、29、33 章按正文在本地同目录复制起始页，编辑副本并刷新。如需本地书稿和实验，可以[下载完整仓库 ZIP](https://github.com/SamChowRock/wgl-practice/archive/refs/heads/main.zip)，解压后在仓库根目录启动上面的静态服务。每章的「对照完成版」能单独打开。
+
 ## 怎样做跨场景练习
 
 第一次阅读时，把实验结果盖住，先画数据的输入、单位和最终归属。学过一组接口之后，进入[跨场景检索练习](chapters/retrieval.md)，只读任务与验收条件，写下会改变哪些数据、什么能够复用，再展开提示和答案。回查本章调用时，点章首的「本章 API 附录」即可查看参数单位、返回值、状态归属与使用场景。记不起接口名时，可从[按任务查 API](chapters/api-index.md)反查。

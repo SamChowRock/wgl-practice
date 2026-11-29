@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沿斜边数一行像素</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ec;color:#18312f;font:16px/1.65 system-ui,sans-serif}main{max-width:870px;margin:36px auto;padding:0 20px}h1{font-size:clamp(1.6rem,4vw,2.5rem);line-height:1.2;margin-bottom:.5em}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}section{display:flex;gap:1em;flex-wrap:wrap;margin:1em 0}select{font:inherit;padding:4px 8px;border:1px solid #879e97;border-radius:4px;background:white}canvas{display:block;width:100%;height:auto;background:#101822;image-rendering:pixelated}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e3e9e3;padding:14px;font:14px/1.65 ui-monospace,monospace}
+</style>
+<main><h1>沿斜边数一行像素</h1><p>同一条白色斜边画在黑底上。每个色块是离屏图像的一个像素，读数来自解析后的颜色纹理。</p><section><label>源附件 <select id="samples"></select></label>
+<label>斜边横移 <select id="offset"><option value="0.125">⅛ 像素</option><option value="0.625">⅝ 像素</option></select></label></section>
+<canvas width="96" height="48" aria-label="沿斜边数一行像素的渲染结果"></canvas><pre id="status" aria-live="polite"></pre><a href="../../chapters/31.html">返回第 31 章</a></main>
+<script type="module">
+const canvas = document.querySelector('canvas');
+const status = document.querySelector('#status');
+const gl = canvas.getContext('webgl2', {antialias:false, alpha:false, depth:false});
+try {
+if (!gl) throw Error('浏览器未提供 WebGL 2 上下文。');
+
+function program(vertex, fragment) {
+  const p = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\n' + source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+const W=canvas.width, H=canvas.height;
+const p=program(`uniform float offset;
+void main(){
+  vec2 pos[6]=vec2[6](vec2(0,0),vec2(16.+offset,0),vec2(40.+offset,48),
+                       vec2(0,0),vec2(40.+offset,48),vec2(0,48));
+  gl_Position=vec4(2.*pos[gl_VertexID]/vec2(96,48)-1.,0,1);
+}`, `precision highp float;
+out vec4 color;
+void main(){color=vec4(1);}`);
+gl.useProgram(p);
+const shift=gl.getUniformLocation(p,'offset');
+const counts=Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES));
+const samples=document.querySelector('#samples');
+for(const n of [0,...counts.filter(n=>n>1)]){
+  samples.add(new Option(n ? n+'× 多重采样' : '单样本',String(n)));
+}
+const preferred=counts.find(n=>n===4) || counts.find(n=>n>1) || 0;
+samples.value=String(preferred);
+
+const scene=gl.createFramebuffer();
+const colorRB=gl.createRenderbuffer();
+gl.bindRenderbuffer(gl.RENDERBUFFER,colorRB);
+gl.bindFramebuffer(gl.FRAMEBUFFER,scene);
+gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,colorRB);
+const resolved=gl.createFramebuffer();
+const texture=gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D,texture);
+gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+gl.bindFramebuffer(gl.FRAMEBUFFER,resolved);
+gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+function checkTarget() {
+  const result=gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if(result!==gl.FRAMEBUFFER_COMPLETE) throw Error('附件不完整 0x'+result.toString(16));
+}
+checkTarget();
+function blit(source,destination) {
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,source);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,destination);
+  gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+}
+let allocated=-1;
+function draw() {
+  const n=Number(samples.value);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,scene);
+  gl.bindRenderbuffer(gl.RENDERBUFFER,colorRB);
+  if (allocated!==n) {
+    if(n) gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.RGBA8,W,H);
+    else gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,W,H);
+    checkTarget();
+    allocated=n;
+  }
+  const actual=gl.getRenderbufferParameter(gl.RENDERBUFFER,gl.RENDERBUFFER_SAMPLES);
+  gl.viewport(0,0,W,H);
+  gl.disable(gl.DITHER);
+  gl.clearColor(0,0,0,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(shift,Number(document.querySelector('#offset').value));
+  gl.drawArrays(gl.TRIANGLES,0,6);
+  blit(scene,resolved);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,resolved);
+  const row=new Uint8Array(W*4);
+  gl.readPixels(0,16,W,1,gl.RGBA,gl.UNSIGNED_BYTE,row);
+  const edge=Array.from({length:5},(_,i)=>row[4*(22+i)]);
+  const mixed=Array.from({length:W},(_,i)=>row[i*4]).filter(r=>r>0 && r<255).length;
+  blit(resolved,null);
+  status.textContent='源附件 SAMPLES = '+actual+'（0 表示普通单样本存储）  ·  RGBA8  ·  96 × 48\n'
+    +'第 16 行   x = 22    23    24    25    26\n红通道 R       '
+    +edge.map(r=>String(r).padStart(3)).join('   ')+'\n该行中间亮度像素 '+mixed+' 个。';
+}
+
+draw();
+document.querySelector('section').addEventListener('change', draw);
+} catch (error) { status.textContent = error.message; throw error; }
+</script></html>

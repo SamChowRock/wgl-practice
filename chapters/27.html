@@ -1,0 +1,118 @@
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>27　把六个高度值写进地图，为什么会少一个字节？</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css?v=699a4f4529fb"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">先画出两个坐标系</a><a href="#section-2">第一步：给目的地分配固定存储</a><a href="#section-3">第二步：给上传函数两种单位</a><a href="#section-4">第三步：修复行距，并算出最少需要的长度</a><a href="#section-5">第四步：直接从大数组的一块读数据</a><a href="#section-6">迁移练习与验收</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><details open><summary>实战篇 · 地图与模型编辑器</summary><a  href="26.html">26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a aria-current="page" href="27.html">27　把六个高度值写进地图，为什么会少一个字节？</a><a  href="28.html">28　镜像后消失的三角形：面朝向与背面剔除</a><a  href="29.html">29　把斜面拉宽后，法线该往哪边转？</a><a  href="30.html">30　在圆形舷窗里绘制一张完整航图</a><a  href="31.html">31　把斜边画进多重采样附件，再还原成纹理</a><a  href="32.html">32　给地图中的每个可见像素一个对象编号</a><a  href="33.html">33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/27/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="27.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>27　把六个高度值写进地图，为什么会少一个字节？</h1>
+<p><a href="../labs/27/index.html">打开局部上传实验</a> · <a href="../labs/27/patch.js">阅读上传与读回代码</a></p>
+<p>上一章让两个窗口共享一张纹理。现在玩家用地形笔刷改了一个 3 × 2 的小矩形，地图其他格都要保留。后台传来六个高度，每格一个字节。这个数组足以表达六个纹素，却可能在上传时触发 INVALID_OPERATION。要找出缺的那个字节，得回答两个可以分别验证的问题：WebGL 去数组哪里读下一行？读到的第一格又要写到纹理哪里？</p>
+<figure><a href="../figures/27-run.png"><img loading="lazy" src="../figures/27-run.png" alt="六个高度写进地图中间的三列两行。沿边缘逐格读，可检查补丁之外是否保留。"></a><figcaption>六个高度写进地图中间的三列两行。沿边缘逐格读，可检查补丁之外是否保留。</figcaption></figure>
+<details class="inside-toc mobile-outline"><summary>本页目录（7）</summary><ol><li><a href="#section-1">先画出两个坐标系</a></li><li><a href="#section-2">第一步：给目的地分配固定存储</a></li><li><a href="#section-3">第二步：给上传函数两种单位</a></li><li><a href="#section-4">第三步：修复行距，并算出最少需要的长度</a></li><li><a href="#section-5">第四步：直接从大数组的一块读数据</a></li><li><a href="#section-6">迁移练习与验收</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先画出两个坐标系</h2>
+<p>目的地图宽 7、高 4，初始高度全是 24。横坐标从左向右，纵坐标从下向上，以纹素计。笔刷要写入左下角 (2,1)，宽 3、高 2。第一行从左到右为 64、128、192，第二行为 96、160、224。这是约定好行顺序的 Uint8Array，第一行写到较小的目的 y。实验把高度显示成灰度，表格则按画面次序把最大 y 放在最上行。</p>
+<p>先预测四个点：(1,1)、(2,1)、(4,2)、(5,2)。选择“6 字节紧排行 · 对齐 1”，依次应读到 24、64、224、24。只要第二个或第三个数出现在上下另一行，便可以用已知角值排查行方向；第一个和第四个则能检查范围外的高度。</p>
+<h2 id="section-2">第一步：给目的地分配固定存储</h2>
+<pre><code class="language-js"><span class="token keyword">const</span> target <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_2D</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> map <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createTexture</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindTexture</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> map<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texStorage2D</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">R8</span><span class="token punctuation">,</span> <span class="token number">7</span><span class="token punctuation">,</span> <span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texParameteri</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_MIN_FILTER</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">NEAREST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texParameteri</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_MAG_FILTER</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">NEAREST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ALIGNMENT</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> background <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">7</span> <span class="token operator">*</span> <span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">fill</span><span class="token punctuation">(</span><span class="token number">24</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texSubImage2D</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">7</span><span class="token punctuation">,</span> <span class="token number">4</span><span class="token punctuation">,</span>
+                 gl<span class="token punctuation">.</span><span class="token constant">RED</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> background<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>一个高度只要一个通道。R8 表示每个纹素保存一个 8 位无符号归一化红分量。给定整数 64，普通 sampler2D 采出的红分量约为 64/255。片元着色器取 <code>h = texture(heights,uv).r</code> 再输出 <code>vec4(h,h,h,1)</code>，于是屏幕上能用亮度比较高度。用最近点过滤并在每格中心读回，显示灰度可直接与原字节做整数比较。</p>
+<p>texStorage2D 在当前绑定纹理上一次确定层数、尺寸和内部格式，这里只有第 0 层。之后可以多次更新内容。调用中的 <code>1</code> 是层数，下一行 texSubImage2D 中的 <code>0</code> 是层索引。若误把 1 当成已经分配好的层号，目的层便不存在。这一章每次切换模式都先写满 24，好让一次成功操作留下的内容不会掩盖下一次失败。</p>
+<h2 id="section-3">第二步：给上传函数两种单位</h2>
+<pre><code class="language-js"><span class="token keyword">const</span> tight <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token punctuation">[</span><span class="token number">64</span><span class="token punctuation">,</span><span class="token number">128</span><span class="token punctuation">,</span><span class="token number">192</span><span class="token punctuation">,</span> <span class="token number">96</span><span class="token punctuation">,</span><span class="token number">160</span><span class="token punctuation">,</span><span class="token number">224</span><span class="token punctuation">]</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ALIGNMENT</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texSubImage2D</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span>
+                 gl<span class="token punctuation">.</span><span class="token constant">RED</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> tight<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>中间四个数依序是目的 x、目的 y、写入宽、写入高，单位都是纹素。源格式 RED 与类型 UNSIGNED_BYTE 联合决定每个输入纹素有一个字节。将这四个数改成 1、0、3、2，只会把笔迹平移到左下，新位置仍从 tight[0] 取首格。把目的 x 当作数组起始偏移，会一直读错同一批值。</p>
+<p>UNPACK_ALIGNMENT 表示驱动解释多行输入时，下一行起点按多少字节对齐，可为 1、2、4、8，默认 4。本例从数组开头读 R8，紧密一行有 3 字节。对齐为 1，连续两行从偏移 0、3 开始。对齐为 4，第二行从 4 开始，分别需要偏移 4、5、6 的三个字节。六字节数组最后的合法下标刚好是 5。</p>
+<figure><a href="../figures/27-stride.svg"><img loading="lazy" src="../figures/27-stride.svg" alt="R8 两行上传，行距 3 与行距 4 的数组偏移对照"></a><figcaption>R8 两行上传，行距 3 与行距 4 的数组偏移对照</figcaption></figure>
+<p>切到“6 字节紧排行 · 对齐 4”前，先猜第一行会不会写进去。WebGL 会先验证本次读取所需的数据范围。发现源数组太短，本次上传报 INVALID_OPERATION，目的区域连第一行也保留 24。此时画布应是一片暗灰，读数表给出全部 28 个 24。只盯画面猜过滤方式，会错过上传时已经出现的错误。</p>
+<h2 id="section-4">第三步：修复行距，并算出最少需要的长度</h2>
+<p>修复由数据生产方决定。后台承诺紧排，就保留 tight 并设置对齐 1。若外部格式已经按四字节起行，应保留它的填充并用对齐 4 读取：</p>
+<pre><code class="language-js"><span class="token keyword">const</span> padded <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token punctuation">[</span><span class="token number">64</span><span class="token punctuation">,</span><span class="token number">128</span><span class="token punctuation">,</span><span class="token number">192</span><span class="token punctuation">,</span><span class="token number">255</span><span class="token punctuation">,</span> <span class="token number">96</span><span class="token punctuation">,</span><span class="token number">160</span><span class="token punctuation">,</span><span class="token number">224</span><span class="token punctuation">]</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ALIGNMENT</span><span class="token punctuation">,</span> <span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texSubImage2D</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span>
+                 gl<span class="token punctuation">.</span><span class="token constant">RED</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> padded<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>填充值 255 特意比全部高度都亮。若错误地按对齐 1 上传这份较长的数组，调用仍有足够字节，第二行却会变成 255、96、160。错误码检查可以确认命令是否合法，逐格读数才能确认布局是否正确。成品选择“7 字节含填充 · 对齐 4”，六个有效高度应与紧排成功组相同。</p>
+<p>给同类单字节分量的数据写个纸上检查式。令 B 为每纹素字节数，L 为源每行的纹素数，A 为字节对齐，则行距 S = ceil(L × B / A) × A。无跳过时，传 W × H 且宽高均正，最后实际读取的字节之后的位置是 (H − 1) × S + W × B。本例是 1 × 4 + 3 = 7。第二行末尾没有第三行，因此最后一个有效字节之后不必再附一格填充。注意，“奇数宽”只提示你要算一遍：若改成每格四字节的 RGBA8，宽 3 时一行已有 12 字节，默认对齐 4 正好满足。</p>
+<h2 id="section-5">第四步：直接从大数组的一块读数据</h2>
+<p>假设后台给出 5 × 4 的源图，笔迹已位于源坐标 (1,1) 起的 3 × 2 区域。实验的源数组按行紧排：</p>
+<pre><code class="language-text">源行 0　0   0   0   0  0
+源行 1　0  64 128 192  0
+源行 2　0  96 160 224  0
+源行 3　0   0   0   0  0
+</code></pre>
+<p>数组已经在手，再复制六个字节并非必需。UNPACK_ROW_LENGTH 指定源每行纹素数，SKIP_ROWS 与 SKIP_PIXELS 指定读首格时先跨过几行、几列。这三个参数各自独立于目的坐标。下面沿用上一步的目的矩形，变量 atlas 是这份 20 字节的 Uint8Array：</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ALIGNMENT</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ROW_LENGTH</span><span class="token punctuation">,</span> <span class="token number">5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_SKIP_ROWS</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_SKIP_PIXELS</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texSubImage2D</span><span class="token punctuation">(</span>target<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span>
+                 gl<span class="token punctuation">.</span><span class="token constant">RED</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> atlas<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_SKIP_ROWS</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_SKIP_PIXELS</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ROW_LENGTH</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">pixelStorei</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">UNPACK_ALIGNMENT</span><span class="token punctuation">,</span> <span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>第一行从 1 × 5 + 1 = 6 开始读，取下标 6、7、8；第二行取 11、12、13。若只对 atlas 做 <code>subarray(6)</code> 并沿用紧排 3 列，第一行看起来完全正确，第二行却从原数组下标 9 开始。选“5 列源图 · 裁取 3 × 2”，检查最右端 224 是否回到目的 (4,2)。这些设置归上下文所有，绑定下一张纹理也会继承。成品独占自己的上下文，操作后还原到默认值；嵌入共享渲染器时，应遵守调用方的状态约定或保存并恢复其原值。</p>
+<h2 id="section-6">迁移练习与验收</h2>
+<ol>
+<li>单通道源改成宽 5、高 3 的紧排行，默认对齐 4。源数组要多少字节才能按这个对齐合法读取？若生产者只给 15 字节，该怎样上传？</li>
+<li>同一份 5 × 4 源图，仍取源 (1,1) 的 3 × 2 数据，但要把它放到 7 × 4 目的图的右上角。改哪两个参数？</li>
+<li>连续切换“裁取”“短数组失败”“含填充”“紧排”。哪几次画面应一致？如何区分误覆盖和布局错？</li>
+</ol>
+<p>自判答案：第一题行距为 8，需要 (3−1) × 8 + 5 = 21 字节，行间应有正确填充。对紧排 15 字节使用对齐 1 即可。第二题改 texSubImage2D 的目的偏移为 (4,2)，因为 7−3=4、4−2=2，源跳过量保持 (1,1)。第三题三个成功组合的 28 格都应一致。失败组全为 24 并显示 INVALID_OPERATION。如果区域外读数变化，核对目的矩形；如果第一行正确第二行错，先算源行距和第二行实际起始下标。</p>
+<h2 id="api-appendix">本章 API 附录</h2>
+<table>
+<thead>
+<tr>
+<th>调用或参数</th>
+<th>定义、单位、归属与返回</th>
+<th>场景与失败信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.texStorage2D(target,levels,internalformat,w,h)</code></td>
+<td>返回 void，在当前活动单元绑定的纹理上分配不可重新定义尺寸及格式的存储。levels 是层数，w、h 是基础级的纹素数。</td>
+<td>本章使用 1、R8、7、4。重复给同一不可变纹理定义存储会报 INVALID_OPERATION。</td>
+</tr>
+<tr>
+<td><code>gl.texSubImage2D(target,level,x,y,w,h,format,type,data)</code></td>
+<td>返回 void，将 TypedArray 解包到已分配的目的层。x/y 是目的偏移，w/h 是纹素数。RED/UNSIGNED_BYTE 在本例每格读取一个字节。</td>
+<td>适合笔迹或脏矩形。源不足报 INVALID_OPERATION；目的矩形越界会报错。写第 0 层不会刷新其他层。</td>
+</tr>
+<tr>
+<td><code>gl.pixelStorei(gl.UNPACK_ALIGNMENT,A)</code></td>
+<td>返回 void，设置上下文的输入行对齐，A 以字节计，默认 4。作用于之后的上传。</td>
+<td>紧排 R8 可设 1；值 3 非法。高度为 1 时即使行末无填充，也没有下一行需要跨过。</td>
+</tr>
+<tr>
+<td><code>gl.pixelStorei(gl.UNPACK_ROW_LENGTH,L)</code></td>
+<td>返回 void，L 以源纹素为单位，0 表示采用此次传输宽度。与对齐一起决定源行距。</td>
+<td>从大图读矩形时传源图宽。本例传 5；写成目的图宽 7 会跳错行或超过源范围。</td>
+</tr>
+<tr>
+<td><code>gl.pixelStorei(gl.UNPACK_SKIP_ROWS,r)</code>、<code>gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,c)</code></td>
+<td>两项均返回 void。r 用行数，c 用纹素数，均为非负整数且初始为 0。改变上下文的解包起点。</td>
+<td>只移动源首格。若复用上下文时忘记复原，下次完整上传也会带着偏移。</td>
+</tr>
+<tr>
+<td><code>gl.getError()</code></td>
+<td>无参数，返回一个待取的错误枚举并清除该记录，没有错误时返回 NO_ERROR。</td>
+<td>对照前序调用已知正确时，在可疑上传后立即读取。合法但读错行的调用也可能返回 NO_ERROR。</td>
+</tr>
+<tr>
+<td><code>gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out)</code></td>
+<td>返回 void。根据读取帧缓冲的像素坐标将画面 RGBA 写入四字节数组；读回的 PACK 参数独立于上传的 UNPACK。</td>
+<td>实验在每个 64 × 64 显示格中心取样，用 R 分量检查原高度。直接读取相邻画布像素通常仍在同一格内。</td>
+</tr>
+</tbody></table>
+<p>字节数组重载与解包限制可查 WebGL 2.0 的 Texture objects 和 Pixel Storage Parameters。纹理行距计算由 OpenGL ES 3.0.6 §3.7 的像素传输规则给出。<a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2.0 规范</a> · <a href="https://registry.khronos.org/OpenGL/specs/es/3.0/es_spec_3.0.pdf">OpenGL ES 3.0.6 规范</a></p>
+</article><div class="pager"><a href="26.html">← 26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a href="28.html">28　镜像后消失的三角形：面朝向与背面剔除 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

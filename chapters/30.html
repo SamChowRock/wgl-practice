@@ -1,0 +1,172 @@
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>30　在圆形舷窗里绘制一张完整航图</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css?v=699a4f4529fb"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">把三种存储分别写在纸上</a><a href="#section-2">第一步，画出覆盖整个窗口的基准</a><a href="#section-3">第二步，留下标记，保留背景颜色</a><a href="#section-4">第三步，按已有标签限制内容</a><a href="#section-5">用反选、空选和移动检查状态</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><details open><summary>实战篇 · 地图与模型编辑器</summary><a  href="26.html">26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a  href="27.html">27　把六个高度值写进地图，为什么会少一个字节？</a><a  href="28.html">28　镜像后消失的三角形：面朝向与背面剔除</a><a  href="29.html">29　把斜面拉宽后，法线该往哪边转？</a><a aria-current="page" href="30.html">30　在圆形舷窗里绘制一张完整航图</a><a  href="31.html">31　把斜边画进多重采样附件，再还原成纹理</a><a  href="32.html">32　给地图中的每个可见像素一个对象编号</a><a  href="33.html">33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/30/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="30.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>30　在圆形舷窗里绘制一张完整航图</h1>
+<p>地图编辑器要在选区里预览航线。底图、网格、航线可以分别由不同程序绘制。如果逐个修改片元着色器，让每个程序都知道用户当前选了圆、套索还是一组岛屿，编辑器的一次选区变化就会牵涉许多材料。我们想把选区画一次，随后所有内容共用它。WebGL 的模板缓冲（stencil buffer）能为绘图位置保存一个小整数。先写“属于选区”的标记，再让后续绘制按标记通过或淘汰，这就是本章的两遍遮罩。</p>
+<p>打开<a href="../labs/30/index.html">舷窗实验</a>，先用“中间”和“选区内”。一条带网格的橙色航线穿过圆形窗口。切到“关闭模板测试”后，完整航图铺满画布。橙色部分的红通道恒为 255，背景红通道为 16。实验刻意让绿色和蓝色随网格、航线变化，保留红色作为稳定的测量通道。切回“选区内”，预测左、中、右哪个值会改变。</p>
+<figure><a href="../figures/30-run.png"><img loading="lazy" src="../figures/30-run.png" alt="默认选区的实测画面。圆内可见网格与航线，左右探针保持背景色"></a><figcaption>默认选区的实测画面。圆内可见网格与航线，左右探针保持背景色</figcaption></figure>
+<details class="inside-toc mobile-outline"><summary>本页目录（6）</summary><ol><li><a href="#section-1">把三种存储分别写在纸上</a></li><li><a href="#section-2">第一步，画出覆盖整个窗口的基准</a></li><li><a href="#section-3">第二步，留下标记，保留背景颜色</a></li><li><a href="#section-4">第三步，按已有标签限制内容</a></li><li><a href="#section-5">用反选、空选和移动检查状态</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">把三种存储分别写在纸上</h2>
+<p>第 13 章的深度测试回答“当前样本比先前画的表面更近吗”，深度写入决定是否留下新的距离。颜色缓冲保存可见结果，颜色写掩码决定 R、G、B、A 哪些分量可以改变。本章需要第三种信息，“某个位置是否属于集合”。这个整数存进模板附件，改变它不会直接让屏幕出现一种新颜色。</p>
+<p>先用一个位就足够。背景为 0，圆内为 1。实验请求单样本默认画布，因此可暂时把一个模板值看成每像素一份。若以后使用多重采样，模板测试与更新对应到被覆盖的样本。若改用第 15 章的离屏目标，绑定它以后，绘制看的是那个 FBO 的附件。只接了颜色纹理的 FBO 没有模板存储，默认画布上的模板位也不会跟过去。</p>
+<figure><a href="../figures/30-stencil.svg"><img loading="lazy" src="../figures/30-stencil.svg" alt="同一条扫描线上的三个探针经过模板写入和比较，只有中间可见"></a><figcaption>同一条扫描线上的三个探针经过模板写入和比较，只有中间可见</figcaption></figure>
+<p>画布的绘图缓冲为 480×240，CSS 拉伸仅改变显示尺寸。默认圆心是 (240,120)，半径 84，坐标原点在绘图缓冲左下角。像素 (240,120) 的中心在 (240.5,120.5)，距圆心约 0.71，写入 1。像素 (120,120) 的中心相距约 119.5，仍保留 0；(360,120) 同理。于是第二遍只准标签为 1 的片元写入后，三个 R 应为 16、255、16。读回的是<strong>颜色</strong>。从探针推出模板内容需要一个条件，即选区测试之外，内容本身确实能画到三个点。关闭模板测试的对照专门验证这个条件。</p>
+<h2 id="section-2">第一步，画出覆盖整个窗口的基准</h2>
+<p>复制实验的 index.html，保留画布、program 辅助函数、着色器、uniform 查询和事件绑定。找到 draw，先保留开头至 clear 调用；把其后两次绘制暂时替换成以下四行，保留结尾的三个探针。当前程序已由初始化时的 useProgram(p) 选中。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">STENCIL_TEST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">colorMask</span><span class="token punctuation">(</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">uniform1i</span><span class="token punctuation">(</span>layer<span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>三个顶点组成的大三角形覆盖整张画布。片元着色器根据窗口坐标绘制网格和航线。layer=1 会绕过只给遮罩使用的圆形判断。确认三个探针都为 255，再开始改变覆盖范围。若有一点仍显示背景，此刻应该查内容绘制、视口和探针坐标。</p>
+<p>创建上下文发生在第一次 getContext 时。实验传入 stencil:true、depth:false、antialias:false，随后用 getParameter(STENCIL_BITS) 检查当前目标可用的模板位数。若改动上下文属性，要重新加载页面，重复对同一 canvas 取上下文会拿到原来的对象。每次重绘以以下写入权限清屏。这时若模板写掩码仍为 0，即使 clear 调用包含模板位，旧标记也会保留。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">colorMask</span><span class="token punctuation">(</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilMask</span><span class="token punctuation">(</span><span class="token number">0xff</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">clearColor</span><span class="token punctuation">(</span><span class="token number">16</span><span class="token operator">/</span><span class="token number">255</span><span class="token punctuation">,</span><span class="token number">24</span><span class="token operator">/</span><span class="token number">255</span><span class="token punctuation">,</span><span class="token number">34</span><span class="token operator">/</span><span class="token number">255</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">clearStencil</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">clear</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span> <span class="token operator">|</span> gl<span class="token punctuation">.</span><span class="token constant">STENCIL_BUFFER_BIT</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h2 id="section-3">第二步，留下标记，保留背景颜色</h2>
+<p>把下段插入基准绘制之前。此时可暂时注释掉基准绘制的四行，仅跑写标记这一步。预期三个红通道都是 16，因为本遍关闭了全部颜色写入。将 colorMask 临时全开，看见圆以后再关上，能确认圆形几何路径先于模板比较就已经存在。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">enable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">STENCIL_TEST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">colorMask</span><span class="token punctuation">(</span><span class="token boolean">false</span><span class="token punctuation">,</span><span class="token boolean">false</span><span class="token punctuation">,</span><span class="token boolean">false</span><span class="token punctuation">,</span><span class="token boolean">false</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilMask</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilFunc</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ALWAYS</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilOp</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">KEEP</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">KEEP</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">REPLACE</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">uniform1f</span><span class="token punctuation">(</span>cx<span class="token punctuation">,</span><span class="token number">240</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">uniform1i</span><span class="token punctuation">(</span>layer<span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>layer=0 时，着色器用 distance(gl_FragCoord.xy,vec2(cx,120)) 与 84 比较，超过半径就 discard。剩余位置通过 ALWAYS，得到 stencilOp 的第三种结果 REPLACE，将参考值 1 写到允许修改的位。圆外片元已经丢弃，模板维持清屏值。做自由套索时可以直接把选区三角化，第一遍绘制这些三角形；后面的比较和内容程序可以沿用。</p>
+<p>stencilOp 的三个参数分别处理模板测试失败、模板通过但深度测试失败、两项都通过。禁用深度测试时，模板通过就走第三条路径。只关颜色写入不会自动阻止深度更新。在有深度的编辑器中，若遮罩只登记二维 UI 的范围，可以像本实验一样禁用深度测试；若还要依据已有深度筛掉被遮挡区域，则打开深度测试并用 depthMask(false) 禁写深度，给后续内容保留原几何的深度关系。</p>
+<h2 id="section-4">第三步，按已有标签限制内容</h2>
+<p>用下面代码替换第一步的四行基准绘制，放在遮罩 draw 之后。若上一步临时放开了颜色标记，请恢复遮罩遍的 colorMask(false,false,false,false)。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">colorMask</span><span class="token punctuation">(</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilMask</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilOp</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">KEEP</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">KEEP</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">KEEP</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilFunc</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">EQUAL</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">uniform1i</span><span class="token punctuation">(</span>layer<span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">STENCIL_TEST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">stencilMask</span><span class="token punctuation">(</span><span class="token number">0xff</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>两个叫 mask 的参数容易混。stencilFunc 的最后一项是<strong>比较掩码</strong>，将参考值与已存值分别按位 AND，才进行比较；stencilMask 的参数是<strong>写掩码</strong>，决定哪个位可以被改变。譬如存值为二进制 0101，参考 0001，比较掩码 0001，左右两侧都得到 0001，所以 EQUAL 通过。若比较掩码改为 1111，左为 0001、右为 0101，比较失败。写掩码为 0 时，完全可以继续比较。</p>
+<p>颜色写掩码、模板开关、比较、操作及写掩码都是当前上下文的状态，两次 draw 之间会继承；useProgram 和切换 framebuffer 都不会替你恢复这些设置。模板<strong>数值</strong>由当前附件持有。实验在帧尾恢复自己的初始约定。接入已有引擎时，调用方和每个 pass 应约定入口/出口状态，尤其要给后续文字、清屏和深度阶段设好各自所需的掩码。</p>
+<h2 id="section-5">用反选、空选和移动检查状态</h2>
+<p>恢复实验原版，把中心固定在“中间”。先写下每次要改变的那一个条件，再对照 (120,120)、(240,120)、(360,120) 的 R。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>三点的 R</th>
+<th>用读数排除什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>选区内</td>
+<td>16、255、16</td>
+<td>中心可以收到内容，背景也已清过</td>
+</tr>
+<tr>
+<td>选区外</td>
+<td>255、16、255</td>
+<td>只将 EQUAL 改为 NOTEQUAL，验证窗口内外互补</td>
+</tr>
+<tr>
+<td>关闭模板测试</td>
+<td>255、255、255</td>
+<td>即使第一遍仍限制在圆内，内容遍的几何能覆盖三点</td>
+</tr>
+<tr>
+<td>禁止写入选区</td>
+<td>16、16、16</td>
+<td>比较保持 EQUAL，第一遍写掩码改为 0 后，没有位置得到标签 1</td>
+</tr>
+<tr>
+<td>恢复选区内，中心移到左侧</td>
+<td>255、16、16</td>
+<td>新圆出现、旧圆消失，两者一起验证了清除与重建</td>
+</tr>
+</tbody></table>
+<p>试做一个无需改内容程序的编辑器功能。在副本里让用户同时选中两座互不接触的圆形岛。先清模板一次，在遮罩阶段设置 cx=120 和 cx=360 分别 draw 一次。两次都对覆盖处写 1，随后跑一次原内容遍，预期三点读到 255、16、255。再只绘第一个圆重新渲染整帧，预期 255、16、16。若最后一点依旧有颜色，沿着“清模板那一刻的目标、写掩码、裁剪框”逐项检查。scissor test 开启时 clear 也受裁剪范围限制。这组对照能辨别“旧标签没有清掉”和“新几何画错位置”。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">模板的存储、比较与更新</a></li><li><a href="#api-topic-2">执行与观察一次绘制</a></li></ul></details>
+<p>以下签名省略上下文前缀 gl。设置、绘制与读回函数返回 undefined，状态查询的返回类型另列。GL 状态错误通过 getError() 查询，着色器编译和程序链接需单独查状态与日志。</p>
+<h3 id="api-topic-1">模板的存储、比较与更新</h3>
+<table>
+<thead>
+<tr>
+<th>接口与签名</th>
+<th>参数、结果和使用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>canvas.getContext(&#39;webgl2&#39;, attributes)</td>
+<td>首次创建时请求 stencil、depth、antialias 等布尔属性，返回上下文或 null；默认画布属性在创建时确定。</td>
+</tr>
+<tr>
+<td>getParameter(STENCIL_BITS)</td>
+<td>返回当前绘制目标每个样本可用的模板位数，单位是位。0 表示该目标没有模板位。</td>
+</tr>
+<tr>
+<td>enable(cap) / disable(cap)</td>
+<td>cap 为能力枚举，本章用 STENCIL_TEST、DEPTH_TEST、BLEND；只控制上下文开关，不分配附件。未知能力产生 INVALID_ENUM。</td>
+</tr>
+<tr>
+<td>clearStencil(s) / clearColor(r,g,b,a)</td>
+<td>设置随后 clear 使用的整数模板值或四个归一化颜色浮点数。设置值本身不会改图像。</td>
+</tr>
+<tr>
+<td>clear(mask)</td>
+<td>mask 是 COLOR_BUFFER_BIT、STENCIL_BUFFER_BIT、DEPTH_BUFFER_BIT 等位或结果；清除当前绘制目标，受写掩码和 scissor 影响，非法位产生 INVALID_VALUE。</td>
+</tr>
+<tr>
+<td>stencilFunc(func,ref,mask)</td>
+<td>func 为 ALWAYS、EQUAL、NOTEQUAL 等比较枚举；整数 ref 限定到可用位数，mask 为无符号比较位掩码；计算 (ref &amp; mask) 与 (stored &amp; mask) 的关系。无效比较枚举产生 INVALID_ENUM。</td>
+</tr>
+<tr>
+<td>stencilOp(sfail,dpfail,dppass)</td>
+<td>三个参数均为操作枚举，分别对应模板失败、模板通过但深度失败、全部通过。KEEP 保留，REPLACE 用参考值替换，写入仍受写掩码约束。错误枚举产生 INVALID_ENUM。</td>
+</tr>
+<tr>
+<td>stencilMask(mask)</td>
+<td>无符号整数位掩码，1 允许写该位，0 保留它。影响绘制和清除；不改变 stencilFunc 的比较掩码。上述三项模板设置同时配置正、反面。</td>
+</tr>
+<tr>
+<td>colorMask(r,g,b,a) / depthMask(flag)</td>
+<td>四个布尔颜色写入许可或一个布尔深度写入许可；用于遮罩和透明遍。设置 flag 不开启深度测试。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">执行与观察一次绘制</h3>
+<table>
+<thead>
+<tr>
+<th>接口与签名</th>
+<th>参数、结果和使用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>viewport(x,y,w,h)</td>
+<td>左下角和宽高按绘图缓冲像素计；设置裁剪坐标到窗口的映射。负宽高产生 INVALID_VALUE。</td>
+</tr>
+<tr>
+<td>useProgram(p) / getUniformLocation(p,name)</td>
+<td>选择已链接程序，并按字符串名查询 uniform。后者返回位置对象或 null；位置属于该程序。</td>
+</tr>
+<tr>
+<td>uniform1f(location,x) / uniform1i(location,x)</td>
+<td>为当前程序设置一个浮点或整数。cx 以缓冲像素计，layer 是无量纲分支编号。类型或所属程序不匹配产生 INVALID_OPERATION。</td>
+</tr>
+<tr>
+<td>drawArrays(mode,first,count)</td>
+<td>从整数顶点号 first 开始，执行 count 个顶点；TRIANGLES 每三个输入组成三角形。负 first/count 产生 INVALID_VALUE。</td>
+</tr>
+<tr>
+<td>readPixels(x,y,w,h,format,type,dst)</td>
+<td>读当前读取目标的矩形；坐标、宽高以左下原点像素计。RGBA、UNSIGNED_BYTE 写入容量足够的 Uint8Array；本例一个像素需四字节。数组太短产生 INVALID_OPERATION。</td>
+</tr>
+<tr>
+<td>getError()</td>
+<td>返回一个错误枚举，NO_ERROR 等于 0。检查法是缩小可疑调用区间；业务上的“全黑”也可能没有任何 GL 错误。</td>
+</tr>
+</tbody></table>
+<p>实验沿用第 4 章的编译步骤：createShader(type) 返回着色器对象，shaderSource(shader,text)、compileShader(shader) 提交并编译 GLSL 字符串；getShaderParameter(shader,COMPILE_STATUS) 返回布尔值，getShaderInfoLog(shader) 返回诊断文本。createProgram() 返回程序对象，attachShader(program,shader)、linkProgram(program) 附加并链接，getProgramParameter(program,LINK_STATUS)、getProgramInfoLog(program) 提供对应状态与文本。deleteShader(shader) 标记回收，仍附加的对象在解除引用后才真正释放。这些接口使用对象或文本，无像素单位。</p>
+<p><a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2 规范</a> · <a href="https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glStencilFunc.xhtml">Khronos 模板比较接口</a></p>
+</article><div class="pager"><a href="29.html">← 29　把斜面拉宽后，法线该往哪边转？</a><a href="31.html">31　把斜边画进多重采样附件，再还原成纹理 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

@@ -102,3 +102,19 @@
 - [10 矩阵与变换](10.html#api-appendix) · [11 纹理与采样](11.html#api-appendix) · [12 透视与深度](12.html#api-appendix) · [13 透明合成](13.html#api-appendix) · [14 实例](14.html#api-appendix) · [15 离屏处理](15.html#api-appendix) · [16 诊断与恢复](16.html#api-appendix)
 - [17 原生渲染入口](17.html#api-appendix) · [18 RxJS 输入](18.html#api-appendix) · [19 时钟与步进](19.html#api-appendix) · [20 游戏规则](20.html#api-appendix) · [21 批量绘制](21.html#api-appendix) · [22 生命周期](22.html#api-appendix)
 - [23 Three.js 几何与相机](23.html#api-appendix) · [24 材质、实例与目标](24.html#api-appendix) · [25 三维窗口与点选](25.html#api-appendix) · [GPU 数据流](advanced.html#api-appendix) · [迁移练习](retrieval.html#api-appendix)
+
+- [26 采样器](26.html#api-appendix) · [27 像素解包](27.html#api-appendix) · [28 朝向与剔除](28.html#api-appendix) · [29 法线矩阵](29.html#api-appendix)
+- [30 模板选区](30.html#api-appendix) · [31 多样本解析](31.html#api-appendix) · [32 整数拾取](32.html#api-appendix) · [33 异步读回](33.html#api-appendix)
+
+## 编辑器里看到这些现象，先查什么？
+
+|现象|先分清哪两个量|回到接口与实际探针|
+|---|---|---|
+|像素预览和平滑预览一起变化|纹理存储属于对象，采样覆盖取决于单元上绑定的 sampler|[createSampler、samplerParameteri、bindSampler](26.md#api-appendix)|
+|笔刷第一行正确，第二行错位|目的纹理坐标以纹素计，源的行距还受字节对齐影响|[pixelStorei、texSubImage2D](27.md#api-appendix)|
+|网格镜像后单面消失|改变绕序会改变 front/back 判定，法线只参与着色|[frontFace、cullFace](28.md#api-appendix)|
+|斜面拉伸后光照反向|位置按模型矩阵变换，法线需与变换后的切线垂直|[uniformMatrix3fv、inverse、transpose](29.md#api-appendix)|
+|舷窗外也出现航线|写入模板标签、比较标签、写入颜色是独立步骤|[stencilMask、stencilFunc、stencilOp](30.md#api-appendix)|
+|默认画布边缘平滑，离屏图标出现锯齿|离屏存储有自己的采样数，要从多样本源解析到单样本目标|[getInternalformatParameter、renderbufferStorageMultisample、blitFramebuffer](31.md#api-appendix)|
+|同色对象不能区分|显示槽与编号槽分开，明确被读取的整数附件和目标数组|[drawBuffers、clearBufferuiv、readBuffer、uniform1ui](32.md#api-appendix)|
+|悬停面板偶尔退回到前一个物体|读工作完成和结果仍对应最新请求，是两项条件|[PIXEL_PACK_BUFFER、fenceSync、clientWaitSync、getBufferSubData](33.md#api-appendix)|

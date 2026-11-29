@@ -1,0 +1,169 @@
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>31　把斜边画进多重采样附件，再还原成纹理</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css?v=699a4f4529fb"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">在一个像素里做一次覆盖测试</a><a href="#section-2">第一步，给两个目标分别配上存储</a><a href="#section-3">第二步，把两个绑定点接对</a><a href="#section-4">第三步，替换源附件，保留读取路径</a><a href="#section-5">把解析结果交给缩略图或后处理</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><details open><summary>实战篇 · 地图与模型编辑器</summary><a  href="26.html">26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a  href="27.html">27　把六个高度值写进地图，为什么会少一个字节？</a><a  href="28.html">28　镜像后消失的三角形：面朝向与背面剔除</a><a  href="29.html">29　把斜面拉宽后，法线该往哪边转？</a><a  href="30.html">30　在圆形舷窗里绘制一张完整航图</a><a aria-current="page" href="31.html">31　把斜边画进多重采样附件，再还原成纹理</a><a  href="32.html">32　给地图中的每个可见像素一个对象编号</a><a  href="33.html">33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/31/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="31.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>31　把斜边画进多重采样附件，再还原成纹理</h1>
+<p>把一个黑白多边形图标放大检查，斜边像一段楼梯。设计稿的边界能穿过一个像素，而一张普通 RGBA8 图像在这个位置最终只能交付一组颜色。如果先在一个像素内部的若干位置判断几何覆盖，再将这些样本合成一个像素，就能用中间亮度记录部分覆盖。这个过程叫多重采样抗锯齿（MSAA），把多样本颜色合成普通图像的步骤叫解析（resolve）。</p>
+<p>打开<a href="../labs/31/index.html">斜边读数实验</a>，先选“单样本”和“⅛ 像素”。画面被刻意放大，每个方块对应原图的一个像素。切换到 4×（若设备提供其他样本数，选择可用的一档），观察相同斜边。只改源附件，白色材质、黑色背景、绘图分辨率以及后续放大方式都保持相同。两次渲染在斜边附近留下了什么不同的数字？</p>
+<figure><a href="../figures/31-run.png"><img loading="lazy" src="../figures/31-run.png" alt="四样本实验的实测画面与边缘探针。白色与黑色之间出现中间亮度"></a><figcaption>四样本实验的实测画面与边缘探针。白色与黑色之间出现中间亮度</figcaption></figure>
+<details class="inside-toc mobile-outline"><summary>本页目录（6）</summary><ol><li><a href="#section-1">在一个像素里做一次覆盖测试</a></li><li><a href="#section-2">第一步，给两个目标分别配上存储</a></li><li><a href="#section-3">第二步，把两个绑定点接对</a></li><li><a href="#section-4">第三步，替换源附件，保留读取路径</a></li><li><a href="#section-5">把解析结果交给缩略图或后处理</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">在一个像素里做一次覆盖测试</h2>
+<p>本实验将六个顶点送入光栅器，拼成白色梯形。宽 96、高 48，左边贴住窗口，右边满足 x = 16 + offset + y/2，线左侧为白色。几何的窗口坐标由顶点着色器换算成裁剪坐标，例如 x=24 对应 2×24/96−1=−0.5。片元着色器对所有到达的片元只输出白色。这个安排把亮度变化的原因缩小到<strong>哪些样本被几何覆盖</strong>。</p>
+<p>先手算第 16 行第 24 列。单样本像素中心在 (24.5,16.5)。当 offset=⅛，右边界是 16+0.125+16.5/2=24.375，中心在边界右侧，红通道保留 0。换 offset=⅝，边界为 24.875，中心落入白区，红通道变为 255。相邻列 23 的中心在两次都为白，25 的中心两次都为黑。这一小段移动不会令整个物体明显平移，却能让边缘像素跳变一个完整亮度级差。</p>
+<figure><a href="../figures/31-resolve.svg"><img loading="lazy" src="../figures/31-resolve.svg" alt="一个像素内四个示意样本只有两个命中，解析后的红通道约为 128"></a><figcaption>一个像素内四个示意样本只有两个命中，解析后的红通道约为 128</figcaption></figure>
+<p>用四个采样点来想同一个问题。若其中 k 个点被白色梯形覆盖，其余保持黑色，线性归一化 RGBA8 目标上可以用 255×k/4 估算解析结果，k=0、1、2、3、4 时分别约为 0、64、128、191、255。边界向右移动，命中数可能逐级增加。实际样本布局和解析的具体数值可因实现与舍入而变。实验查的是<strong>实际</strong>附件采样数和像素值；在读到 192 时，可以合理地解释为四个样本约有三个为白，不能仅由这个数重建四个点的精确坐标。</p>
+<p>光栅器对图元边缘进行覆盖判断，片元着色器的执行频率和颜色样本存储数不能直接画等号。若把梯形改为全屏三角形、在片元着色器中用 if 生成硬边，几何已覆盖整个像素；给附件增加样本通常无法同样平滑这条内部图案的边。此时应回到纹理过滤、解析式边缘过渡或其他适用方案，先确定锯齿形成在哪一步。</p>
+<h2 id="section-2">第一步，给两个目标分别配上存储</h2>
+<p>第 15 章将画面直接写入一张可供 sampler2D 使用的纹理。本章额外需要一个可保留多个样本的源。用 renderbuffer（渲染缓冲）存多样本颜色，另建一个单样本颜色纹理给解析结果。FBO 保存附件关系，内存所在的对象是 renderbuffer 或纹理。两个目标都是 RGBA8、96×48，均只接 COLOR_ATTACHMENT0。这幅图没有遮挡，省去了深度与模板附件；若添加需要遮挡的三维几何，源目标的深度附件也要采用相同尺寸与采样数，并在绘制前清深度。</p>
+<p>复制实验的 HTML。保留 program、几何、界面和探针，找到 scene、colorRB、resolved 和 texture 的构建段。先在原版中选“单样本”，跟踪 draw 里的分配分支。然后在副本中固定这一档。下段可替换整个 allocated!==n 条件块：它每次重绘都会重新分配，方便逐行练习，稍后再恢复原版的按需分配。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindFramebuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">FRAMEBUFFER</span><span class="token punctuation">,</span>scene<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindRenderbuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER</span><span class="token punctuation">,</span>colorRB<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">renderbufferStorage</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RGBA8</span><span class="token punctuation">,</span><span class="token constant">W</span><span class="token punctuation">,</span><span class="token constant">H</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token function">checkTarget</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>初始化段必须已执行 bindRenderbuffer，并用 framebufferRenderbuffer 将 colorRB 接入 scene 的颜色插槽。顺序很重要，新建对象后先绑定，再把它用作附件。RGBA8 意味着每样本有四个八位分量。一张普通 96×48 图像的颜色负载为 96×48×4=18,432 字节。四样本源的名义颜色负载为 73,728 字节，加上单样本目标共 92,160 字节。这个计算不含对齐、压缩和驱动实现开销，也不能直接推成四倍耗时。</p>
+<p>目标纹理的初始化按下列顺序。实验为同尺寸拷贝及将来按 texel 取样选择 NEAREST 纹理过滤。这个过滤参数只影响采纹理的操作；稍后的 blit 另有独立的 filter 参数。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindTexture</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_2D</span><span class="token punctuation">,</span>texture<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texStorage2D</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_2D</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RGBA8</span><span class="token punctuation">,</span><span class="token constant">W</span><span class="token punctuation">,</span><span class="token constant">H</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texParameteri</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_2D</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_MIN_FILTER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">NEAREST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">texParameteri</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_2D</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_MAG_FILTER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">NEAREST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindFramebuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">FRAMEBUFFER</span><span class="token punctuation">,</span>resolved<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">framebufferTexture2D</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">FRAMEBUFFER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_ATTACHMENT0</span><span class="token punctuation">,</span>
+                        gl<span class="token punctuation">.</span><span class="token constant">TEXTURE_2D</span><span class="token punctuation">,</span>texture<span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token function">checkTarget</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>texStorage2D 的 1 表示一个 mip 层级，结尾的 0 选择基础层。上段只在初始化时运行一次，切换样本数只重新分配源 renderbuffer。给同一个不可变纹理重复调用 texStorage2D 会出错；支持重新调整图标尺寸的编辑器要创建新的目标纹理，重挂附件并清理旧资源。</p>
+<h2 id="section-3">第二步，把两个绑定点接对</h2>
+<p>draw 先 bindFramebuffer(FRAMEBUFFER,scene)，这同时设置读、写目标。清黑、设置视口、绘制梯形都作用在 scene。此时只有隐藏的源附件中有画面。接下来必须让<strong>读目标指向源、写目标指向目的地</strong>。将实验的 blit(source,destination) 展开，得到第一次传送的完整调用：</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindFramebuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">READ_FRAMEBUFFER</span><span class="token punctuation">,</span>scene<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindFramebuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">DRAW_FRAMEBUFFER</span><span class="token punctuation">,</span>resolved<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">blitFramebuffer</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token constant">W</span><span class="token punctuation">,</span><span class="token constant">H</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token constant">W</span><span class="token punctuation">,</span><span class="token constant">H</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">NEAREST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>两组四个整数分别为源矩形、目标矩形的左下角与右上角；(0,0,W,H) 覆盖整幅图，最后两个整数是终点坐标。这里既不缩放也不翻转。读写 FBO 都必须完整，且不能对同一图像的重叠区域这样复制。多样本源解析时要使用兼容的目标（本例同格式）、对应的相同矩形和单样本写目标。NEAREST 是这次调用明确选择的复制过滤方式；在多样本解析中，一个输出像素仍要合并源像素的样本。不要从名字推断会任选一个样本丢掉其余样本。</p>
+<p>第一次传送后，只重新绑定 READ_FRAMEBUFFER 到 resolved。这样 readPixels 会读<strong>解析后的纹理</strong>，不是原先 scene 的 renderbuffer。随后用同样的 blit 辅助函数从 resolved 复制到 null，即浏览器的默认画布。第二次传送的两端均为单样本，是显示拷贝。我们关闭默认画布的 antialias，避免比较时再引入一种采样目标。CSS 的 image-rendering: pixelated 让展示时的像素格保持可辨。</p>
+<p>在固定单样本副本中，保留这两次传送和中间的读回，两个偏移应该分别在 x=24 读到 0 和 255。若画面可见而读数恒为 0，沿 bindFramebuffer 的顺序画出 READ 指针；若读数正确而页面空白，集中检查后一次显示拷贝。绑定某个 FBO 不会自动更改 viewport；绘制图标时需要设为 96×48，blit 的范围则由八个矩形坐标决定。</p>
+<h2 id="section-4">第三步，替换源附件，保留读取路径</h2>
+<p>恢复原版的分配条件。向实现查询 RGBA8 渲染缓冲支持的正样本数，从返回列表选一项。MAX_SAMPLES 是上下文上限，单凭这个数字不能判断某个具体格式支持的档位。使用以下两种分配方法，附着点、清屏、绘制、传送与读回代码都能共用。</p>
+<pre><code class="language-js"><span class="token keyword">const</span> counts<span class="token operator">=</span>gl<span class="token punctuation">.</span><span class="token function">getInternalformatParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RGBA8</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">SAMPLES</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token comment">// n 来自界面；0 代表使用普通单样本存储</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span>n<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">renderbufferStorageMultisample</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER</span><span class="token punctuation">,</span>n<span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RGBA8</span><span class="token punctuation">,</span><span class="token constant">W</span><span class="token punctuation">,</span><span class="token constant">H</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">else</span> gl<span class="token punctuation">.</span><span class="token function">renderbufferStorage</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RGBA8</span><span class="token punctuation">,</span><span class="token constant">W</span><span class="token punctuation">,</span><span class="token constant">H</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> actual<span class="token operator">=</span>gl<span class="token punctuation">.</span><span class="token function">getRenderbufferParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RENDERBUFFER_SAMPLES</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token function">checkTarget</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>分配后重新检查 FBO 完整性，同时把 actual 展示给读者。普通 renderbuffer 查询到 0 表示没有额外的多重采样存储，普通像素仍能保存一个颜色。采样数是附件的存储属性，重新绑定同一个程序、换一组 viewport 参数都不能改变它。给默认 canvas 设置 antialias 也不会改变自建 FBO 的附件。如果实际没有多样本选项，仍可完成单样本几何、读写目标和两种偏移的实验。</p>
+<table>
+<thead>
+<tr>
+<th>第 16 行，列 22 至 26</th>
+<th>⅛ 像素偏移</th>
+<th>⅝ 像素偏移</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>单样本，本机实测 R</td>
+<td>255、255、0、0、0</td>
+<td>255、255、255、0、0</td>
+</tr>
+<tr>
+<td>4×，Chrome 软件渲染实测 R</td>
+<td>255、255、64、0、0</td>
+<td>255、255、192、0、0</td>
+</tr>
+<tr>
+<td>如何自行判断</td>
+<td>第 22、23 列完全在白区，第 25、26 列完全在黑区</td>
+<td>第 24 列向白靠拢，内部纯色不变</td>
+</tr>
+</tbody></table>
+<p>若设备样本布局不同，可以在代码中把 readPixels 的 y 从 16 改为 17，或更换偏移。以“整行中间亮度像素”配合两侧锚点判定过渡区域，避免把一个特定亮度当作所有 GPU 的统一输出。RGBA8 中 alpha 全程为 255，片元着色器也没有灰色分支，中间色由覆盖与解析形成。第 13 章则由绘制次序和透明度混合产生中间色，将两者的开关交换使用会改变含义。</p>
+<h2 id="section-5">把解析结果交给缩略图或后处理</h2>
+<p>给一个地图库做两种尺寸的图标。先在 96×48 的多样本目标中画，再输出一张宽 48、高 24 的缩略图。可以保留第一段同尺寸解析，然后把第二段从 resolved 到默认画布的目标矩形改成 (0,0,48,24)。在第二次 blit 之前仅对默认画布清屏，保证其余区域不保留之前的图像。现在应在左下角看到半尺寸图标，中间那次 readPixels 仍显示<strong>原尺寸</strong>的边缘值。若直接缩小第一次 blit 的目标矩形，多样本解析违反矩形约束，getError() 会给出 INVALID_OPERATION。改回同尺寸，检查错误恢复为 NO_ERROR。</p>
+<p>另一项迁移是把本章的 resolved 纹理接到第 15 章的差分着色器：保留第一次 blit，随后选默认画布作为绘制目标，把 texture 绑定到 post 程序读取的纹理单元，按该程序的纹素偏移取相邻位置。先跑原图模式，验证 (22,16) 仍白、(26,16) 仍黑，再启用差分观察中间列。不要同时将同一张纹理接在当前写 FBO 上并由当前绘制采样。若需要前后处理两遍，让两张不同纹理轮流读写即可。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">选择采样数与分配存储</a></li><li><a href="#api-topic-2">检查目标、解析并读取颜色</a></li></ul></details>
+<p>下表省略 gl 前缀。尺寸与坐标以附件像素计，采样数、层级和枚举均无长度单位。设置、存储、附着、复制和读回函数返回 undefined，查询与对象创建返回值另列。</p>
+<h3 id="api-topic-1">选择采样数与分配存储</h3>
+<table>
+<thead>
+<tr>
+<th>接口与签名</th>
+<th>输入、返回与常见问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>getInternalformatParameter(target,internalformat,pname)</td>
+<td>本例用 RENDERBUFFER、RGBA8、SAMPLES，返回 Int32Array 列出格式支持的采样数。先查询，再构建可选档位。</td>
+</tr>
+<tr>
+<td>createRenderbuffer() / bindRenderbuffer(target,rb)</td>
+<td>前者返回 WebGLRenderbuffer 或 null；后者将对象绑定到 RENDERBUFFER，供分配和查询。首次绑定后再附着；null 解除绑定。</td>
+</tr>
+<tr>
+<td>renderbufferStorage(target,format,w,h)</td>
+<td>向当前渲染缓冲分配单样本存储，RGBA8 是每样本四个八位分量。w、h 为整数像素数；无绑定对象产生 INVALID_OPERATION。</td>
+</tr>
+<tr>
+<td>renderbufferStorageMultisample(target,samples,format,w,h)</td>
+<td>按请求样本数分配，负值或超尺寸会出错；高于该格式支持的最大样本数产生 INVALID_OPERATION。按格式查支持值，并在分配后查询实际值。重新分配后重新绘制。</td>
+</tr>
+<tr>
+<td>getRenderbufferParameter(target,pname)</td>
+<td>以 RENDERBUFFER_SAMPLES 查询当前绑定渲染缓冲的实际样本数（整数）；普通单样本存储返回 0。</td>
+</tr>
+<tr>
+<td>createTexture() / bindTexture(target,tex)</td>
+<td>创建纹理返回 WebGLTexture 或 null；将其绑定到当前纹理单元的 TEXTURE_2D，供分配/参数配置。</td>
+</tr>
+<tr>
+<td>texStorage2D(target,levels,format,w,h)</td>
+<td>为绑定的二维纹理创建不可变存储；本例 levels=1、format=RGBA8。重复分配该不可变纹理产生 INVALID_OPERATION。</td>
+</tr>
+<tr>
+<td>texParameteri(target,pname,param)</td>
+<td>为所绑纹理设置整数/枚举参数。本例设置 MIN_FILTER 和 MAG_FILTER 为 NEAREST，用于之后的纹理采样。过滤枚举不合法产生 INVALID_ENUM。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">检查目标、解析并读取颜色</h3>
+<table>
+<thead>
+<tr>
+<th>接口与签名</th>
+<th>输入、返回与常见问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>createFramebuffer() / bindFramebuffer(target,fbo)</td>
+<td>创建返回 WebGLFramebuffer 或 null；FRAMEBUFFER 同时设置 READ/DRAW，另外两个目标只更新各自绑定点，fbo=null 表示默认画布。</td>
+</tr>
+<tr>
+<td>framebufferRenderbuffer(target,attachment,rbTarget,rb)</td>
+<td>将已首次绑定的 renderbuffer 挂入当前 FBO 的槽；本例依次使用 FRAMEBUFFER、COLOR_ATTACHMENT0、RENDERBUFFER、colorRB。附件存储由 rb 拥有。</td>
+</tr>
+<tr>
+<td>framebufferTexture2D(target,attachment,texTarget,tex,level)</td>
+<td>将二维纹理的指定 mip 层接入颜色槽，level=0 表示基本层级；不能更改默认画布的附件关系。</td>
+</tr>
+<tr>
+<td>checkFramebufferStatus(target)</td>
+<td>返回状态枚举，FRAMEBUFFER_COMPLETE 可用。缺附件、未分配有效存储、混用不匹配采样数等应先修复；绘制到不完整 FBO 会产生 INVALID_FRAMEBUFFER_OPERATION。</td>
+</tr>
+<tr>
+<td>blitFramebuffer(sx0,sy0,sx1,sy1,dx0,dy0,dx1,dy1,mask,filter)</td>
+<td>从读 FBO 的矩形传到写 FBO；坐标为起点和终点，mask 选要复制的缓冲位。本文用 COLOR_BUFFER_BIT 与 NEAREST；多样本源与目标矩形不匹配或写目标本身多样本会产生 INVALID_OPERATION。</td>
+</tr>
+<tr>
+<td>readPixels(x,y,w,h,format,type,dst)</td>
+<td>从 READ_FRAMEBUFFER 读矩形进调用方的数组；本例用 RGBA、UNSIGNED_BYTE、Uint8Array，一行需 96×4 字节。直接读非默认多样本 FBO 会产生 INVALID_OPERATION，故先解析。</td>
+</tr>
+<tr>
+<td>viewport(x,y,w,h) / clearColor(r,g,b,a) / clear(mask)</td>
+<td>设置绘制视口、归一化清除颜色、清当前绘制目标的指定缓冲。viewport 不能替代 blit 的目标矩形；clearColor 本身也不会执行清除。</td>
+</tr>
+<tr>
+<td>uniform1f(location,value) / drawArrays(mode,first,count)</td>
+<td>设置当前程序的浮点偏移，以本例窗口像素计；提交从 first 起的 count 个顶点。本例用 TRIANGLES、0、6。位置必须属于当前程序，计数不可为负。</td>
+</tr>
+<tr>
+<td>disable(cap) / getError()</td>
+<td>本例以 DITHER 关闭抖动，便于读数比较；getError 返回待处理的错误枚举或 NO_ERROR。</td>
+</tr>
+</tbody></table>
+<p>本例沿用<a href="30.html#api-appendix">第 30 章的程序与查询接口</a>，包括 canvas.getContext、createShader、shaderSource、compileShader、getShaderParameter、getShaderInfoLog、attachShader、deleteShader、createProgram、linkProgram、getProgramParameter、getProgramInfoLog、useProgram 和 getUniformLocation；它们的输入、返回值和诊断方式与前一章相同。实现约束可查 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">Khronos WebGL 2 规范</a> 与 <a href="https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glBlitFramebuffer.xhtml">OpenGL ES 帧缓冲复制参考</a>。</p>
+</article><div class="pager"><a href="30.html">← 30　在圆形舷窗里绘制一张完整航图</a><a href="32.html">32　给地图中的每个可见像素一个对象编号 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

@@ -1,0 +1,4 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>27 · 只更新六个高度值</title><link rel="stylesheet" href="../26/lab.css">
+<main><h1>只更新六个高度值</h1><p>画布放大一张 7 × 4 高度图。每次选择先把各格还原为 24，再把两行新数据写进 (2, 1) 起的区域。</p>
+<label>源数据与解包方式<select id="mode"><option value="tight">6 字节紧排行 · 对齐 1</option><option value="short">6 字节紧排行 · 对齐 4</option><option value="padded">7 字节含填充 · 对齐 4</option><option value="atlas">5 列源图 · 裁取 3 × 2</option></select></label>
+<canvas width="448" height="256" aria-label="七列四行高度图，灰度表示高度"></canvas><output id="report" aria-live="polite"></output><a href="../../chapters/27.html">返回第 27 章</a></main><script src="../26/common.js"></script><script src="patch.js"></script></html>

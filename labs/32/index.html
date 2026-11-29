@@ -1,0 +1,6 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>对象拾取 · 32</title><link rel="stylesheet" href="lab.css"></head>
+<body><main><a href="../../chapters/32.html">← 第 32 章</a><h1>同一个像素，读出对象编号</h1>
+<p>蓝色矩形是船体，黄色圆形是舱盖。点击图形或选择固定探针，检查遮挡处归谁。</p>
+<canvas width="560" height="264" aria-label="可点选蓝色船体和黄色舱盖的地图"></canvas>
+<div class="controls"><button data-point="background">背景</button><button data-point="hull">船体独占区</button><button data-point="overlap">重叠区</button><label><input type="checkbox" id="reverse">让船体盖在上面</label></div>
+<output id="result" aria-live="polite"></output></main><script type="module" src="main.js"></script></body></html>

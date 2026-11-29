@@ -32,6 +32,7 @@ python3 -m http.server 8784 --bind 127.0.0.1
 
 - `chapters/` 保存可编辑的 Markdown 正文及对应的浏览器阅读版 HTML。
 - `labs/01/` 至 `labs/16/` 是各章独立的原生实验。源码就在对应的 index.html 中，可直接修改并刷新。
+- `labs/26/` 至 `labs/33/` 是地图与模型编辑器的八个独立实验。每页提供固定探针或对照读数，可与本章的手算结果逐项比较。
 - `labs/walkthrough/` 提供逐步发送输入、累计时间、检查规则和实例数据的工作台；从各章页首或正文进入。
 - `labs/selection/` 是签字板迁移题。编辑 practice.js 后刷新，页面会在三种测试条件下分别核对像素和绘制状态。
 - 改完 Markdown 后，可在项目根目录执行 `node tools/build-book.mjs` 重新生成浏览器阅读版，构建工具也随书提供。
@@ -63,7 +64,7 @@ python3 -m http.server 8784 --bind 127.0.0.1
 - [15　先画进纹理，再处理整幅画](chapters/15.md)
 - [16　黑屏现场：抓住一帧，再重建上下文](chapters/16.md)
 
-### 实战篇
+### 实战篇 · 游戏
 
 - [17　从三角形实验到星港第一屏](chapters/17.md)
 - [18　按住移动与按下暂停，需要两种输入语义](chapters/18.md)
@@ -74,5 +75,16 @@ python3 -m http.server 8784 --bind 127.0.0.1
 - [23　把一艘船交给 Three.js，保留原来的世界坐标](chapters/23.md)
 - [24　替换整套渲染层：实例、离屏目标和资源释放](chapters/24.md)
 - [25　在同一张画布里增加可旋转的 3D 停靠舱](chapters/25.md)
+
+### 实战篇 · 地图与模型编辑器
+
+- [26　同一张海岸地图，怎样同时画出硬边和渐变？](https://samchowrock.github.io/wgl-practice/chapters/26.html)
+- [27　把六个高度值写进地图，为什么会少一个字节？](https://samchowrock.github.io/wgl-practice/chapters/27.html)
+- [28　镜像后消失的三角形：面朝向与背面剔除](https://samchowrock.github.io/wgl-practice/chapters/28.html)
+- [29　把斜面拉宽后，法线该往哪边转？](https://samchowrock.github.io/wgl-practice/chapters/29.html)
+- [30　在圆形舷窗里绘制一张完整航图](https://samchowrock.github.io/wgl-practice/chapters/30.html)
+- [31　把斜边画进多重采样附件，再还原成纹理](https://samchowrock.github.io/wgl-practice/chapters/31.html)
+- [32　给地图中的每个可见像素一个对象编号](https://samchowrock.github.io/wgl-practice/chapters/32.html)
+- [33　用 RxJS 接住高频指针，让 GPU 稍后交回编号](https://samchowrock.github.io/wgl-practice/chapters/33.html)
 
 [选读：WebGL 2 进阶资源与数据流](chapters/advanced.md) · [按任务查 API](chapters/api-index.md)

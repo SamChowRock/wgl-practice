@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" viewBox="0 0 720 340" role="img" aria-labelledby="title desc">
+<title id="title">两笔拾取的提交和交付时间线</title><desc id="desc">第一笔已提交才有新请求。下一次检查，已完成的第一笔被丢弃，槽位交给第二笔。第二笔完成并交付。</desc>
+<rect width="720" height="340" rx="12" fill="#122239"/>
+<g font-family="system-ui,sans-serif" fill="#e7efff"><text x="28" y="42" font-size="22">单槽读回：把提交与交付分开</text>
+<g font-size="16" fill="#b4c7e4"><text x="28" y="92">同一轮输入</text><text x="275" y="92">后续某一帧</text><text x="512" y="92">再后续某一帧</text></g>
+<path d="M32 112H678l-8 -5m8 5-8 5" stroke="#8bb4ff" fill="none" stroke-width="2"/>
+<g fill="#273d5b"><rect x="24" y="134" width="211" height="130" rx="8"/><rect x="264" y="134" width="215" height="130" rx="8"/><rect x="504" y="134" width="192" height="130" rx="8"/></g>
+<g font-size="16"><text x="37" y="167">先提交 #1 · 船体</text><text x="37" y="203">再请求 #2 · 舱盖</text><text x="37" y="240" fill="#ffcf88">槽位仍属于 #1</text>
+<text x="277" y="167">标记 #1 已就绪</text><text x="277" y="203">1 ≠ 2，丢弃旧读数</text><text x="277" y="240" fill="#ffcf88">复用槽位提交 #2</text>
+<text x="517" y="167">标记 #2 已就绪</text><text x="517" y="203">2 = 2，复制数据</text><text x="517" y="240" fill="#9ce5bf">面板收到舱盖编号</text></g>
+<text x="28" y="308" font-size="16" fill="#b4c7e4">任一次检查若仍未完成，保留标记，下帧再查。</text></g></svg>

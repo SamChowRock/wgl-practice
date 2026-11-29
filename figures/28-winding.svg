@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320" role="img" aria-labelledby="title desc">
+<title id="title">从屏幕前沿 A、B、C 走一圈</title><desc id="desc">左图 A 到 B 向右，转向 C 时左转。镜像后 A 到 B 向左，转向 C 时右转。两个图均以向上为正 y。</desc>
+<defs><marker id="m" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3L0 6Z" fill="#15374c"/></marker></defs>
+<rect width="800" height="320" rx="14" fill="#eff4ef"/>
+<g font-family="system-ui,sans-serif" fill="#15374c" text-anchor="middle">
+<g font-weight="bold" font-size="22"><text x="200" y="39">原件 · X 保持</text><text x="600" y="39">副本 · X 取反</text></g>
+<path d="M85 218H315L143 79Z" fill="#96dfc9"/><path d="M715 218H485L657 79Z" fill="#ffd7af"/>
+<g stroke="#15374c" fill="none" stroke-width="3" marker-end="url(#m)"><path d="M92 218H303"/><path d="M308 213L151 85"/><path d="M142 88L90 207"/><path d="M708 218H496"/><path d="M492 212L649 85"/><path d="M660 89L711 207"/></g>
+<g font-size="19"><text x="82" y="243">A</text><text x="317" y="243">B</text><text x="143" y="72">C</text><text x="717" y="243">A</text><text x="483" y="243">B</text><text x="657" y="72">C</text></g><g font-size="20"><text x="200" y="289">逆时针 · 二倍有向面积 +1.44</text><text x="600" y="289">顺时针 · 二倍有向面积 −1.44</text></g></g></svg>

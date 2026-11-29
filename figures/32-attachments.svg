@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" role="img" aria-labelledby="title desc">
+<title id="title">同一次覆盖判断留下颜色和编号</title><desc id="desc">在像素 320,132，船体先写入蓝色和 16777217，舱盖再覆盖为金色和 16777218。</desc>
+<rect width="720" height="320" rx="12" fill="#122239"/>
+<g font-family="system-ui,sans-serif" fill="#e7efff"><text x="30" y="43" font-size="22">跟踪重叠像素 (320, 132)</text>
+<g font-size="17" fill="#adbfda"><text x="30" y="90">写入顺序</text><text x="218" y="90">槽 0 · 可见颜色</text><text x="469" y="90">槽 1 · 对象编号</text></g>
+<g stroke="#46617f"><path d="M30 103H685 M30 155H685 M30 207H685 M30 259H685"/></g>
+<g font-size="18"><text x="30" y="138">清除附件</text><text x="30" y="191">绘制船体</text><text x="30" y="242">绘制舱盖</text>
+<rect x="218" y="119" width="43" height="24" rx="3" fill="#101b2d" stroke="#7887a1"/><text x="273" y="138">背景</text>
+<rect x="218" y="171" width="43" height="24" rx="3" fill="#2b75f0"/><text x="273" y="190">蓝色</text>
+<rect x="218" y="223" width="43" height="24" rx="3" fill="#faa62f"/><text x="273" y="242">金色</text>
+<g font-family="monospace"><text x="469" y="138">0</text><text x="469" y="190">16777217</text><text x="469" y="242">16777218</text></g></g>
+<text x="218" y="291" font-size="16" fill="#b5d0ff">复制到画布</text><text x="469" y="291" font-size="16" fill="#b5d0ff">读入 Uint32Array</text></g></svg>

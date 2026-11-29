@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="364" viewBox="0 0 800 364" role="img" aria-labelledby="title desc">
+<title id="title">沿 Y 轴看斜面的 XZ 截面</title><desc id="desc">原边切线为右一下移一。水平拉宽两倍后，切线右二下移一。此时法线应右半格上移一；将法线也拉宽会破坏直角。</desc>
+<defs><marker id="g" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#096752"/></marker><marker id="o" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#a44118"/></marker></defs>
+<rect width="800" height="364" rx="14" fill="#f2f5ef"/><g font-family="system-ui,sans-serif" fill="#17394a"><g font-size="23" font-weight="bold"><text x="38" y="45">缩放前</text><text x="428" y="45">沿 X 拉宽两倍</text></g>
+<g stroke="#afbfbb" fill="none"><path d="M45 199H335M147 291V78M417 199H757M506 291V78"/></g>
+<g font-size="16"><text x="325" y="221">X</text><text x="128" y="86">Z</text><text x="746" y="221">X</text><text x="484" y="86">Z</text></g>
+<g stroke="#193a4c" stroke-width="5"><path d="M65 117L229 281"/><path d="M422 157L670 281"/></g>
+<g stroke="#096752" stroke-width="4" marker-end="url(#g)"><path d="M147 199L216 130"/><path d="M506 199L540.5 130"/></g><path d="M506 199L644 130" stroke="#a44118" stroke-width="3" stroke-dasharray="7 4" marker-end="url(#o)"/>
+<g font-size="18"><text x="222" y="129" fill="#096752">N (1, 1)</text><text x="470" y="114" fill="#096752">正确 (½, 1)</text><text x="642" y="126" fill="#a44118">直接 (2, 1)</text><text x="36" y="326">斜面上的一步 T = (1, −1)</text><text x="428" y="326">同一步变成 T′ = (2, −1)</text></g></g></svg>

@@ -1,0 +1,154 @@
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css?v=699a4f4529fb"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">两个看起来很像、修法完全不同的浪费</a><a href="#section-2">从“交给我一个数组”到“先把它放在这个柜子里”</a><a href="#section-3">把一次同步等待拆成下一帧可以回答的问题</a><a href="#section-4">接上 RxJS，先把两个时钟画开</a><a href="#section-5">什么时候值得用，什么时候该保留同步版本？</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><details open><summary>实战篇 · 地图与模型编辑器</summary><a  href="26.html">26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a  href="27.html">27　把六个高度值写进地图，为什么会少一个字节？</a><a  href="28.html">28　镜像后消失的三角形：面朝向与背面剔除</a><a  href="29.html">29　把斜面拉宽后，法线该往哪边转？</a><a  href="30.html">30　在圆形舷窗里绘制一张完整航图</a><a  href="31.html">31　把斜边画进多重采样附件，再还原成纹理</a><a  href="32.html">32　给地图中的每个可见像素一个对象编号</a><a aria-current="page" href="33.html">33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/33/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="33.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</h1>
+<p>第 32 章里，一次点击，立刻读一个编号，体验很清楚。现在把交互改成悬停：指针扫过图形时，右边的属性面板跟着变。若把原来的点击处理器直接挂到 pointermove 上，每次输入都要得到一个已经写进 JS 数组的结果。GPU 此时可能还在执行前面的绘制。即使只取 16 字节，主线程也可能先等整串前置工作完成。</p>
+<p>先问产品上的一个问题：从船体到舱盖之间经过五个像素，你需要五份都显示出来吗？对悬停提示，只需要能说明<strong>当前指针</strong>的最新结果。对画笔轨迹、点击交易或回放记录，丢中间事件可能改变含义。本章的调度策略只适用于前一种需求。</p>
+<p><a href="../labs/33/index.html">打开异步拾取工作台</a>。它沿用第 32 章同一张编号图、同一组探针，把事件时间、提交时间和交付时间分开。实验里会主动展示旧结果被丢弃；没有必要靠快速挥动鼠标碰运气。</p>
+<figure><a href="../figures/33-run.png"><img loading="lazy" src="../figures/33-run.png" alt="第 33 章实验实测。两次请求先后到达，旧编号被丢弃，最新位置的舱盖编号才交付。"></a><figcaption>第 33 章实验实测。两次请求先后到达，旧编号被丢弃，最新位置的舱盖编号才交付。</figcaption></figure>
+<details class="inside-toc mobile-outline"><summary>本页目录（6）</summary><ol><li><a href="#section-1">两个看起来很像、修法完全不同的浪费</a></li><li><a href="#section-2">从“交给我一个数组”到“先把它放在这个柜子里”</a></li><li><a href="#section-3">把一次同步等待拆成下一帧可以回答的问题</a></li><li><a href="#section-4">接上 RxJS，先把两个时钟画开</a></li><li><a href="#section-5">什么时候值得用，什么时候该保留同步版本？</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">两个看起来很像、修法完全不同的浪费</h2>
+<p>等初始结果出现，点「重置计数」。先在纸上写四个数，顺序是请求、GPU 提交、已交付、已丢弃。然后用按钮重放下面的时序。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>你能控制的先后关系</th>
+<th>预期四个计数</th>
+<th>最终结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同一轮请求三处</td>
+<td>一个 JS 回调内连续送入背景、船体、重叠区；此时还没到下一帧</td>
+<td>3、1、1、0</td>
+<td>#3，16777218</td>
+</tr>
+<tr>
+<td>重置后「提交后换目标」</td>
+<td>先送入船体并立刻提交，再送入重叠区；两步发生在能轮询旧结果之前</td>
+<td>2、2、1、1</td>
+<td>#2，16777218</td>
+</tr>
+</tbody></table>
+<p>第一行省的是<strong>还没提交的工作</strong>。写三次 JS 变量，最后保留重叠区的坐标，只发起一次读回，所以没有已丢弃的 GPU 结果。第二行的第一份工作已经进了队列。删掉 JS 监听器也无法把那条读命令从队列中抽走；能选择的是完成后要不要把它写回面板。若把所有丢掉的输入都算成「旧结果」，只看一个“优化次数”就永远分不清改对了哪一处。</p>
+<h2 id="section-2">从“交给我一个数组”到“先把它放在这个柜子里”</h2>
+<p>第 5 章里，buffer 是 WebGL 管的一段字节存储。一个 target 说明当前的操作要把哪个绑定位置上的缓冲当成什么来用。顶点数据用过 ARRAY_BUFFER；现在希望把像素从读取帧缓冲装进缓冲，绑定位置叫 <strong>PIXEL_PACK_BUFFER</strong>，常简称 PBO。它是中转位置。取回 JS 数组仍然有成本，只是现在能够把这个步骤安排在稍后。</p>
+<p>先算容量：一像素 × 四个分量 × 每个 uint 四字节 = 16 字节。本实验创建一次这块存储，最多允许一笔尚未处理的请求占用它。这样就不会在旧读数还没被消费时覆写同一槽位。只想读一个物体，却申请一整帧大小的缓冲，是另一种浪费。</p>
+<pre><code class="language-js"><span class="token keyword">const</span> pack <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createBuffer</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> pack<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bufferData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> <span class="token number">16</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">STREAM_READ</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> <span class="token keyword">null</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> destination <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint32Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>这里传给 bufferData 的 16 是字节数，STREAM_READ 是用途提示。前者真的决定容量，后者不承诺某个延迟或固定的内存位置。下一步取第 32 章留下的整数附件。看清 readPixels 的最后一个参数：原先那个数组的位置换成了数字 0。对于这个重载，0 表示写到所绑定 PBO 的第 0 字节。</p>
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> pack<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span>x<span class="token punctuation">,</span> y<span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA_INTEGER</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_INT</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> <span class="token keyword">null</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> fence <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">fenceSync</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">SYNC_GPU_COMMANDS_COMPLETE</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">flush</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>读命令排在绘制之后。给已经排入队列的命令插一个标记（fence），标记就绪时，排在它之前的命令已经完成。标记要放在 <strong>readPixels 之后</strong>，否则它最多证明更早的事已经完成。解除绑定不会撤销已提交的读操作。最后用 flush 推动尚未发出的命令送去执行，调用返回时 GPU 仍可能忙碌。不要在此处宣布编号已经到达。</p>
+<h2 id="section-3">把一次同步等待拆成下一帧可以回答的问题</h2>
+<p>下一次浏览器交回控制权时，问「现在完成了吗？」。用 clientWaitSync 并给零超时：这次调用只查询，没完成就离开，下一个显示帧再来。JavaScript 在同一个事件循环任务内写 while 反复查不仅占满主线程，而且 WebGL 对同步对象何时能在客户端显出就绪还有事件循环约束。用一个大型忙等循环会破坏整个实验。</p>
+<pre><code class="language-js"><span class="token keyword">const</span> state <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">clientWaitSync</span><span class="token punctuation">(</span>fence<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span>state <span class="token operator">===</span> gl<span class="token punctuation">.</span><span class="token constant">TIMEOUT_EXPIRED</span><span class="token punctuation">)</span> <span class="token keyword">return</span><span class="token punctuation">;</span>  <span class="token comment">// 保留 fence 和占用中的缓冲</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span>state <span class="token operator">===</span> gl<span class="token punctuation">.</span><span class="token constant">WAIT_FAILED</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token function">Error</span><span class="token punctuation">(</span><span class="token string">'本轮读取失败'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">deleteSync</span><span class="token punctuation">(</span>fence<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token comment">// 走到这里是 ALREADY_SIGNALED 或 CONDITION_SATISFIED。</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> pack<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">getBufferSubData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> destination<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">PIXEL_PACK_BUFFER</span><span class="token punctuation">,</span> <span class="token keyword">null</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>getBufferSubData 把缓冲里的数据复制到给定数组，方法本身不会返回对象编号。只有 destination[0] 才是业务需要的数。如果已经知道请求过期，可以在完成查询成功后直接释放这次请求的占用，连复制都省掉。在任何情况下都应释放不再使用的同步对象。工作台在轮询失败时停止订阅并清理，绝不会把上一次成功的数据伪装成本次成功。</p>
+<p>一块 PBO 的代价也值得自己推导。假设第 N 帧发出，直到 N+3 帧才就绪，中间的指针事件只能覆盖待提交槽，不能往同一块内存再塞一份读回。这个上限控制了资源占用，也限制吞吐。如果产品确实需要同时保存两份结果，至少需要明确的空闲/占用表、每笔提交自己的标记和版本，以及缓冲用尽时的策略。仅把 PBO 数量改成 2 不会自动解决谁能覆写哪一块。</p>
+<h2 id="section-4">接上 RxJS，先把两个时钟画开</h2>
+<figure><a href="../figures/33-fence.svg"><img loading="lazy" src="../figures/33-fence.svg" alt="先提交船体，再请求舱盖。两个 GPU 标记分别就绪时，根据最新请求序号决定丢弃还是交付。"></a><figcaption>先提交船体，再请求舱盖。两个 GPU 标记分别就绪时，根据最新请求序号决定丢弃还是交付。</figcaption></figure>
+<p>从浏览器来的 pointermove 是<strong>输入流</strong>，animationFrames 是<strong>显示时钟</strong>。第 18 章按帧取最新方向，这次再多一层：同一时刻 GPU 可能还没有空槽。源码里用 fromEvent 把 DOM 事件变成 Observable；subscribe 注册处理函数后才开始监听。事件只更新 latest，显示帧依次完成两件事：轮询已有请求，然后在槽位空闲且有新坐标时提交。对象可见性固定，因此这份工作台只在初始化时绘制地图。</p>
+<pre><code class="language-js"><span class="token comment">// request/poll/submit 的完整实现可在本页工作台源码中逐行调试。</span>
+subscriptions<span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span><span class="token function">fromEvent</span><span class="token punctuation">(</span>canvas<span class="token punctuation">,</span> <span class="token string">'pointermove'</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">subscribe</span><span class="token punctuation">(</span><span class="token parameter">event</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  <span class="token function">request</span><span class="token punctuation">(</span><span class="token function">pixelAt</span><span class="token punctuation">(</span>canvas<span class="token punctuation">,</span> event<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>   <span class="token comment">// latest = {point, version: ++version}</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+subscriptions<span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span><span class="token function">animationFrames</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">subscribe</span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>active<span class="token punctuation">)</span> <span class="token function">poll</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>               <span class="token comment">// 就绪且版本匹配才改面板</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>active <span class="token operator">&amp;&amp;</span> latest<span class="token punctuation">)</span> <span class="token function">submit</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>  <span class="token comment">// 拿走 latest，留下 active 与 fence</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>为什么比较版本，不能仅比较当前的 x、y？指针从 A 到 B 再回到 A，坐标可以相同，却发生了三次输入。在真实编辑器里中途还可能删除对象或切换视图。工作台给每次请求分配递增序号；完成时只在 job.version === currentVersion 时交付。指针离开画布时，pointerleave 把 currentVersion 和待提交坐标一起设为 null，清空悬停提示。在途工作仍正常轮询完成，它不能再把旧面板弹回来。这个失效动作没有添加拾取请求，因此不会虚增「请求」计数。如果地图本身能编辑，还应把场景版本纳入判断，场景变化时重新渲染编号图并请求当前位置。否则鼠标停着不动，面板就可能指向已经被删除的舱盖。</p>
+<p>打开<a href="../labs/33/main.js">调度源码</a>，找到 poll 中的版本判断，在本地副本临时改成总是通过。重置后点「提交后换目标」。旧结果也会被交付，计数变成 2、2、2、0。机器快时你未必肉眼看见面板闪一下，计数仍能证明错误。改回原条件再试。只保留结果截图而没有请求和交付记录，往往很难排查这种按时序触发的问题。</p>
+<h2 id="section-5">什么时候值得用，什么时候该保留同步版本？</h2>
+<p>把场景换成材质编辑器。用户单击吸管时想要所点那一帧那一点的颜色，输入量很低；是否值得增加异步资源、版本与时钟管理，应先量点击延迟和主线程停顿。另一项需求是指针扫过数万个不规则对象时不断更新轻量提示，此时每次 move 同步读回更可能造成阻塞。先用相同模型、DPR、轨迹比较主线程事件耗时、输入到<strong>正确结果</strong>的延迟、提交数和丢弃数。GPU 软件后端也能验证正确性，却不能代替目标机的性能数据。</p>
+<p>再做一个决定：若用户持续移动，GPU 又始终慢两帧，严格的最新版本策略可能一直丢弃，直到指针停下。产品可以选择保留上一次标注并显示正在更新，也可以接受带小幅位置误差的历史结果。这个取舍来自提示语义。若对象对应删除、付款等命令，应为点击单独保存请求身份和当时的场景，不能直接使用“最新悬停编号”执行动作。</p>
+<p><strong>自检题。</strong> 假设吸管现在要读可见颜色，继续使用同一 FBO 的两张附件和同一块 16 字节缓冲，怎样复用这条异步管线？提交读回前在当前读 FBO 调用 gl.readBuffer(gl.COLOR_ATTACHMENT0)，改读已经画好的 RGBA8 颜色。将 readPixels 的格式改为 RGBA、类型改为 UNSIGNED_BYTE，JS 接收数组改为 Uint8Array(4)，面板按红、绿、蓝、透明度展示四个字节。恢复对象拾取时重新选择槽 1 和相应整数格式。缓冲 16 字节只是富余，可缩成 4 字节；fence 的位置、版本比较与 RxJS 两个时钟仍然成立。这个判断把“怎样解释四个分量”从“什么时候交付结果”里拆开了。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">从像素读端提交到缓冲</a></li><li><a href="#api-topic-2">查询完成与释放所有权</a></li><li><a href="#api-topic-3">RxJS 在工作台里具体负责哪段生命周期？</a></li></ul></details>
+<h3 id="api-topic-1">从像素读端提交到缓冲</h3>
+<table>
+<thead>
+<tr>
+<th>签名与返回</th>
+<th>参数、单位、状态和常见失误</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>createBuffer() → WebGLBuffer 或 null</code>；<code>bindBuffer(target,b) → undefined</code></td>
+<td>target=PIXEL_PACK_BUFFER 选定上下文的像素读回目的绑定；b=null 解开。上传纹理用的 PIXEL_UNPACK_BUFFER 是另一个方向。在这个绑定上创建和使用本章的专用缓冲。</td>
+</tr>
+<tr>
+<td><code>bufferData(target,byteSize,usage) → undefined</code></td>
+<td>传整数时按字节分配或重定存储。STREAM_READ 表示写入后由应用读取的一种使用意图。本章在空闲的初始化阶段分配 16 字节。</td>
+</tr>
+<tr>
+<td><code>readPixels(x,y,w,h,format,type,dstByteOffset) → undefined</code></td>
+<td>左下像素坐标和整数宽高从当前读 FBO 的当前读附件裁取，最后一个整数是 PBO 内的<strong>字节偏移</strong>。这个重载要求已绑定 PBO，空间足够且偏移符合分量类型的对齐。偏移 4 加 16 字节数据超出本例容量。绑定着 PBO 时也不能改传 JS 数组重载。</td>
+</tr>
+<tr>
+<td><code>getBufferSubData(target,srcByteOffset,dst[,dstOffset,length]) → undefined</code></td>
+<td>从当前绑定缓冲的源字节位置开始复制；可选 dstOffset、length 对 TypedArray 按<strong>元素</strong>计算。例中目的为 Uint32Array(4)，全部复制。把 16 当作要复制的元素数就需要 64 字节。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">查询完成与释放所有权</h3>
+<table>
+<thead>
+<tr>
+<th>签名与返回</th>
+<th>怎样填、何时使用及边界</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fenceSync(condition,flags) → WebGLSync 或 null</code></td>
+<td>当前可用条件是 SYNC_GPU_COMMANDS_COMPLETE，flags=0。标记覆盖其之前的命令；创建失败应停下并清理。它没有附带业务位置或 ID，应用自己保存对应请求。</td>
+</tr>
+<tr>
+<td><code>flush() → undefined</code></td>
+<td>无参数，推动已排队工作发往执行端。用在读回和 fence 都排好之后，不提供完成结果。</td>
+</tr>
+<tr>
+<td><code>clientWaitSync(sync,flags,timeout) → GLenum</code></td>
+<td>sync 来自同一上下文，本例 flags=0，timeout 是纳秒、这里传 0。TIMEOUT_EXPIRED 留到下帧，ALREADY_SIGNALED 和 CONDITION_SATISFIED 都允许继续，WAIT_FAILED 走失败清理。</td>
+</tr>
+<tr>
+<td><code>deleteSync(sync)</code>、<code>deleteBuffer(b) → undefined</code></td>
+<td>poll 完成时销毁这笔标记；工作台停止时释放在途标记和它拥有的缓冲。不要在仍计划读取数据时删除它，也不要把已删除的标记带到下一帧。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-3">RxJS 在工作台里具体负责哪段生命周期？</h3>
+<table>
+<thead>
+<tr>
+<th>调用与返回</th>
+<th>输入与场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fromEvent(target,&#39;pointermove&#39;) → Observable&lt;PointerEvent&gt;</code></td>
+<td>target 是这张 canvas，产生浏览器事件；坐标仍是 CSS 坐标，需要第 32 章的换算。事件快慢与 GPU 就绪没有因果关系。</td>
+</tr>
+<tr>
+<td><code>animationFrames() → Observable&lt;{timestamp,elapsed}&gt;</code></td>
+<td>无参数形式按浏览器显示帧发出毫秒时间信息，这里只使用通知作为轮询机会。后台标签页的帧可能暂停，不能把一帧假设为固定 16 ms。</td>
+</tr>
+<tr>
+<td><code>observable.subscribe(next) → Subscription</code>；<code>new Subscription()</code>、<code>add(childOrCleanup)</code>、<code>unsubscribe()</code></td>
+<td>订阅才启动监听；父订阅用 add（返回 void）接管子订阅或清理函数，unsubscribe（返回 void）停止事件、帧与本实验持有的 PBO。退订不会撤销 GPU 已经接收的命令。</td>
+</tr>
+</tbody></table>
+<p>回看<a href="32.html">上一章的整数附件</a>，再对照 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2 的同步对象、像素读取和缓冲读取定义</a> 与 <a href="https://rxjs.dev/api/index/function/animationFrames">RxJS animationFrames</a>。</p>
+<p class="start"><a href="retrieval.html#task-13">试做地图编辑器的三道交付验收题</a>。先写自己的预测，再看提示。</p></article><div class="pager"><a href="32.html">← 32　给地图中的每个可见像素一个对象编号</a><a href="advanced.html">选读　把每帧反复搬运的数据留在 GPU →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

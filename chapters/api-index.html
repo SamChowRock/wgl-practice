@@ -1,8 +1,8 @@
 <!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>API 索引　从当前要做的事回到案例</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css?v=699a4f4529fb"></head><body>
 <header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
-<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">一时叫不出 API 名，可以从现象反查</a><a href="#section-2">开一张画布，定位一个像素</a><a href="#section-3">编译、传参和定位数据</a><a href="#section-4">提交几何，控制遮挡与合成</a><a href="#section-5">上传纹理，切换输出</a><a href="#section-6">在多个程序、附件和缓冲之间传递结果</a><a href="#section-7">读取按键、推进时间和清理订阅（RxJS）</a><a href="#section-8">用 Three.js 表达同一帧</a><a href="#section-9">直接去一章的 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a href="api-index.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>API 索引　从当前要做的事回到案例</h1>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">一时叫不出 API 名，可以从现象反查</a><a href="#section-2">开一张画布，定位一个像素</a><a href="#section-3">编译、传参和定位数据</a><a href="#section-4">提交几何，控制遮挡与合成</a><a href="#section-5">上传纹理，切换输出</a><a href="#section-6">在多个程序、附件和缓冲之间传递结果</a><a href="#section-7">读取按键、推进时间和清理订阅（RxJS）</a><a href="#section-8">用 Three.js 表达同一帧</a><a href="#section-9">直接去一章的 API 附录</a><a href="#section-10">编辑器里看到这些现象，先查什么？</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><details ><summary>实战篇 · 地图与模型编辑器</summary><a  href="26.html">26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a  href="27.html">27　把六个高度值写进地图，为什么会少一个字节？</a><a  href="28.html">28　镜像后消失的三角形：面朝向与背面剔除</a><a  href="29.html">29　把斜面拉宽后，法线该往哪边转？</a><a  href="30.html">30　在圆形舷窗里绘制一张完整航图</a><a  href="31.html">31　把斜边画进多重采样附件，再还原成纹理</a><a  href="32.html">32　给地图中的每个可见像素一个对象编号</a><a  href="33.html">33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a href="api-index.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>API 索引　从当前要做的事回到案例</h1>
 <p>查参数时先问三个问题：这个数的单位是什么？调用改变哪个对象或上下文状态？下一次绘制会从哪里读它？下表采用教材实际用到的调用形式，省略共同的 <code>gl.</code> 前缀。每行末尾链接到有解释或可运行实验的章节。</p>
-<details class="inside-toc mobile-outline"><summary>本页目录（9）</summary><ol><li><a href="#section-1">一时叫不出 API 名，可以从现象反查</a></li><li><a href="#section-2">开一张画布，定位一个像素</a></li><li><a href="#section-3">编译、传参和定位数据</a></li><li><a href="#section-4">提交几何，控制遮挡与合成</a></li><li><a href="#section-5">上传纹理，切换输出</a></li><li><a href="#section-6">在多个程序、附件和缓冲之间传递结果</a></li><li><a href="#section-7">读取按键、推进时间和清理订阅（RxJS）</a></li><li><a href="#section-8">用 Three.js 表达同一帧</a></li><li><a href="#section-9">直接去一章的 API 附录</a></li></ol></details><h2 id="section-1">一时叫不出 API 名，可以从现象反查</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（10）</summary><ol><li><a href="#section-1">一时叫不出 API 名，可以从现象反查</a></li><li><a href="#section-2">开一张画布，定位一个像素</a></li><li><a href="#section-3">编译、传参和定位数据</a></li><li><a href="#section-4">提交几何，控制遮挡与合成</a></li><li><a href="#section-5">上传纹理，切换输出</a></li><li><a href="#section-6">在多个程序、附件和缓冲之间传递结果</a></li><li><a href="#section-7">读取按键、推进时间和清理订阅（RxJS）</a></li><li><a href="#section-8">用 Three.js 表达同一帧</a></li><li><a href="#section-9">直接去一章的 API 附录</a></li><li><a href="#section-10">编辑器里看到这些现象，先查什么？</a></li></ol></details><h2 id="section-1">一时叫不出 API 名，可以从现象反查</h2>
 <table>
 <thead>
 <tr>
@@ -340,10 +340,69 @@
 <p>进一步核对平台约定可查 <a href="https://registry.khronos.org/webgl/specs/2.0.0/">WebGL 2.0 规范</a>、<a href="https://rxjs.dev/api/operators/withLatestFrom">RxJS withLatestFrom</a>、<a href="https://threejs.org/docs/pages/InstancedMesh.html">Three.js InstancedMesh</a> 与 <a href="https://threejs.org/docs/pages/WebGLRenderer.html">Three.js WebGLRenderer</a>。</p>
 <h2 id="section-9">直接去一章的 API 附录</h2>
 <ul>
-<li><a href="00.html#api-appendix">00 画布与上下文</a> · <a href="01.html#api-appendix">01 尺寸与清屏</a> · <a href="02.html#api-appendix">02 从顶点到像素</a> · <a href="03.html#api-appendix">03 阶段编译</a> · <a href="04.html#api-appendix">04 链接与绘制</a></li>
-<li><a href="05.html#api-appendix">05 缓冲与局部更新</a> · <a href="06.html#api-appendix">06 属性与字节布局</a> · <a href="07.html#api-appendix">07 插值与 uniform</a> · <a href="08.html#api-appendix">08 索引</a> · <a href="09.html#api-appendix">09 指针与像素</a></li>
-<li><a href="10.html#api-appendix">10 矩阵与变换</a> · <a href="11.html#api-appendix">11 纹理与采样</a> · <a href="12.html#api-appendix">12 透视与深度</a> · <a href="13.html#api-appendix">13 透明合成</a> · <a href="14.html#api-appendix">14 实例</a> · <a href="15.html#api-appendix">15 离屏处理</a> · <a href="16.html#api-appendix">16 诊断与恢复</a></li>
-<li><a href="17.html#api-appendix">17 原生渲染入口</a> · <a href="18.html#api-appendix">18 RxJS 输入</a> · <a href="19.html#api-appendix">19 时钟与步进</a> · <a href="20.html#api-appendix">20 游戏规则</a> · <a href="21.html#api-appendix">21 批量绘制</a> · <a href="22.html#api-appendix">22 生命周期</a></li>
-<li><a href="23.html#api-appendix">23 Three.js 几何与相机</a> · <a href="24.html#api-appendix">24 材质、实例与目标</a> · <a href="25.html#api-appendix">25 三维窗口与点选</a> · <a href="advanced.html#api-appendix">GPU 数据流</a> · <a href="retrieval.html#api-appendix">迁移练习</a></li>
+<li><p><a href="00.html#api-appendix">00 画布与上下文</a> · <a href="01.html#api-appendix">01 尺寸与清屏</a> · <a href="02.html#api-appendix">02 从顶点到像素</a> · <a href="03.html#api-appendix">03 阶段编译</a> · <a href="04.html#api-appendix">04 链接与绘制</a></p>
+</li>
+<li><p><a href="05.html#api-appendix">05 缓冲与局部更新</a> · <a href="06.html#api-appendix">06 属性与字节布局</a> · <a href="07.html#api-appendix">07 插值与 uniform</a> · <a href="08.html#api-appendix">08 索引</a> · <a href="09.html#api-appendix">09 指针与像素</a></p>
+</li>
+<li><p><a href="10.html#api-appendix">10 矩阵与变换</a> · <a href="11.html#api-appendix">11 纹理与采样</a> · <a href="12.html#api-appendix">12 透视与深度</a> · <a href="13.html#api-appendix">13 透明合成</a> · <a href="14.html#api-appendix">14 实例</a> · <a href="15.html#api-appendix">15 离屏处理</a> · <a href="16.html#api-appendix">16 诊断与恢复</a></p>
+</li>
+<li><p><a href="17.html#api-appendix">17 原生渲染入口</a> · <a href="18.html#api-appendix">18 RxJS 输入</a> · <a href="19.html#api-appendix">19 时钟与步进</a> · <a href="20.html#api-appendix">20 游戏规则</a> · <a href="21.html#api-appendix">21 批量绘制</a> · <a href="22.html#api-appendix">22 生命周期</a></p>
+</li>
+<li><p><a href="23.html#api-appendix">23 Three.js 几何与相机</a> · <a href="24.html#api-appendix">24 材质、实例与目标</a> · <a href="25.html#api-appendix">25 三维窗口与点选</a> · <a href="advanced.html#api-appendix">GPU 数据流</a> · <a href="retrieval.html#api-appendix">迁移练习</a></p>
+</li>
+<li><p><a href="26.html#api-appendix">26 采样器</a> · <a href="27.html#api-appendix">27 像素解包</a> · <a href="28.html#api-appendix">28 朝向与剔除</a> · <a href="29.html#api-appendix">29 法线矩阵</a></p>
+</li>
+<li><p><a href="30.html#api-appendix">30 模板选区</a> · <a href="31.html#api-appendix">31 多样本解析</a> · <a href="32.html#api-appendix">32 整数拾取</a> · <a href="33.html#api-appendix">33 异步读回</a></p>
+</li>
 </ul>
+<h2 id="section-10">编辑器里看到这些现象，先查什么？</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>先分清哪两个量</th>
+<th>回到接口与实际探针</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>像素预览和平滑预览一起变化</td>
+<td>纹理存储属于对象，采样覆盖取决于单元上绑定的 sampler</td>
+<td><a href="26.html#api-appendix">createSampler、samplerParameteri、bindSampler</a></td>
+</tr>
+<tr>
+<td>笔刷第一行正确，第二行错位</td>
+<td>目的纹理坐标以纹素计，源的行距还受字节对齐影响</td>
+<td><a href="27.html#api-appendix">pixelStorei、texSubImage2D</a></td>
+</tr>
+<tr>
+<td>网格镜像后单面消失</td>
+<td>改变绕序会改变 front/back 判定，法线只参与着色</td>
+<td><a href="28.html#api-appendix">frontFace、cullFace</a></td>
+</tr>
+<tr>
+<td>斜面拉伸后光照反向</td>
+<td>位置按模型矩阵变换，法线需与变换后的切线垂直</td>
+<td><a href="29.html#api-appendix">uniformMatrix3fv、inverse、transpose</a></td>
+</tr>
+<tr>
+<td>舷窗外也出现航线</td>
+<td>写入模板标签、比较标签、写入颜色是独立步骤</td>
+<td><a href="30.html#api-appendix">stencilMask、stencilFunc、stencilOp</a></td>
+</tr>
+<tr>
+<td>默认画布边缘平滑，离屏图标出现锯齿</td>
+<td>离屏存储有自己的采样数，要从多样本源解析到单样本目标</td>
+<td><a href="31.html#api-appendix">getInternalformatParameter、renderbufferStorageMultisample、blitFramebuffer</a></td>
+</tr>
+<tr>
+<td>同色对象不能区分</td>
+<td>显示槽与编号槽分开，明确被读取的整数附件和目标数组</td>
+<td><a href="32.html#api-appendix">drawBuffers、clearBufferuiv、readBuffer、uniform1ui</a></td>
+</tr>
+<tr>
+<td>悬停面板偶尔退回到前一个物体</td>
+<td>读工作完成和结果仍对应最新请求，是两项条件</td>
+<td><a href="33.html#api-appendix">PIXEL_PACK_BUFFER、fenceSync、clientWaitSync、getBufferSubData</a></td>
+</tr>
+</tbody></table>
 </article><div class="pager"><a href="advanced.html">← 选读　把每帧反复搬运的数据留在 GPU</a><a href="retrieval.html">换一个项目，你会从哪里下手？ →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

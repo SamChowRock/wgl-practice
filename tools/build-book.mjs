@@ -14,8 +14,8 @@ marked.use({renderer: {
     return `<pre><code class="language-${lang}">${tokens}\n</code></pre>\n`;
   }
 }});
-const groups=[['基础篇 · 管线与第一次绘制',1,4],['基础篇 · 顶点数据与几何',5,8],['基础篇 · 坐标、表面与空间',9,13],['基础篇 · 组织和诊断一帧',14,16],['实战篇 · 原生 WebGL 2 与 RxJS',17,22],['实战篇 · 迁移到 Three.js',23,25]];
-const entries=['00',...Array.from({length:25},(_,i)=>String(i+1).padStart(2,'0')),'advanced','api-index'];
+const groups=[['基础篇 · 管线与第一次绘制',1,4],['基础篇 · 顶点数据与几何',5,8],['基础篇 · 坐标、表面与空间',9,13],['基础篇 · 组织和诊断一帧',14,16],['实战篇 · 原生 WebGL 2 与 RxJS',17,22],['实战篇 · 迁移到 Three.js',23,25],['实战篇 · 地图与模型编辑器',26,33]];
+const entries=['00',...Array.from({length:groups.at(-1)[2]},(_,i)=>String(i+1).padStart(2,'0')),'advanced','api-index'];
 const hasRetrieval = existsSync('chapters/retrieval.md');
 if (hasRetrieval) entries.push('retrieval');
 const docs=Object.fromEntries(entries.map(n=>[n,read('chapters/'+n+'.md','utf8')]));
@@ -39,9 +39,10 @@ return s+(hasRetrieval ? '<a href="retrieval.html">跨场景检索练习</a>' : 
 function practiceLinks(n) {
   const chapter = Number(n);
   if (!chapter) return '';
-  const finished = chapter <= 16 ? '../labs/'+n+'/index.html' : '../game/index.html?chapter='+chapter;
+  const hasLab = existsSync('labs/'+n+'/index.html');
+  const finished = hasLab ? '../labs/'+n+'/index.html' : '../game/index.html?chapter='+chapter;
   let primary = finished;
-  let label = chapter <= 16 ? '打开本章实验' : '打开本章游戏';
+  let label = hasLab ? '打开本章实验' : '打开本章游戏';
   const fromStart = existsSync('labs/'+n+'/start.html');
   if (fromStart) {
     primary = '../labs/'+n+'/start.html';
@@ -57,6 +58,7 @@ const checkpoints = {
   '09': ['task-1','试做签字板、材质编辑器与几何编辑题'],
   '16': ['task-5','试做坐标、纹理与合成题'],
   '25': ['task-9','试做性能、时钟、恢复与迁移题'],
+  '33': ['task-13','试做地图编辑器的三道交付验收题'],
 };
 for(const [i,n] of entries.entries()){
 let html=marked.parse(docs[n]).replace(/href="([^"]*?)\.md(#[^"]+)?"/g,(_,p,h)=>'href="'+p+'.html'+(h||'')+'"').replace(/<p><img src="([^"]+)" alt="([^"]*)"\s*\/?><\/p>/g,(_,src,alt)=>'<figure><a href="'+src+'"><img loading="lazy" src="'+src+'" alt="'+alt+'"></a><figcaption>'+alt+'</figcaption></figure>');
@@ -100,5 +102,5 @@ let cards='<section class="toc-group"><h2>全书导读</h2><div class="cards"><a
 for(const [g,a,b] of groups){cards+='<section class="toc-group"><h2>'+g+'</h2><div class="cards">';
 for(let i=a;i<=b;i++){const n=String(i).padStart(2,'0');cards+='<a href="chapters/'+n+'.html"><span class="num">'+n+'</span>'+titles[n].replace(/^\d+\s*/,'')+'</a>';}cards+='</div></section>';}
 const retrievalLink=hasRetrieval?'<a href="chapters/retrieval.html">跨场景检索练习 · 先判断，再展开解法</a>':'';
-const hero='<section class="hero"><div><h1>从前端到<br>WebGL 2</h1><p>从画布上的第一个三角形开始，亲手追踪顶点、纹理和每一条绘制命令。用 RxJS 完成《星港回收》，再用 Three.js 重做同一帧画面。</p><div class="actions"><a class="button" href="chapters/00.html">从第零章开始</a><a href="game/index.html?chapter=25">运行最终游戏 →</a></div></div><a href="chapters/25.html"><img class="shot" alt="最终游戏中的星港与可旋转停靠舱" src="figures/25-run.png"></a></section>';
+const hero='<section class="hero"><div><h1>从前端到<br>WebGL 2</h1><p>从画布上的第一个三角形开始，亲手追踪顶点、纹理和每一条绘制命令。用 RxJS 完成《星港回收》，再用 Three.js 重做同一帧画面。随后为地图与模型编辑器实现笔刷、选区和对象拾取。</p><div class="actions"><a class="button" href="chapters/00.html">从第零章开始</a><a href="game/index.html?chapter=25">运行最终游戏 →</a></div></div><a href="chapters/25.html"><img class="shot" alt="最终游戏中的星港与可旋转停靠舱" src="figures/25-run.png"></a></section>';
 write('index.html',shell('从前端到 WebGL 2 · 图解与实验','','<main>'+hero+'<div class="toc" id="contents">'+local+cards+'<section class="toc-group"><h2>查阅与扩展</h2><div class="cards">'+retrievalLink+'<a href="chapters/api-index.html">按任务查 API 与参数</a><a href="chapters/advanced.html">UBO、纹理数组、多渲染目标与 Transform Feedback</a></div></section><footer>实验依赖随书提供 · RxJS 7.8.2 · Three.js r170</footer></div></main>'));

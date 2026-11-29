@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>28 · 镜像后的三角形去哪了？</title><style>*{box-sizing:border-box}body{background:#f7f5ef;color:#172f35;font:17px/1.55 system-ui,sans-serif;max-width:920px;margin:32px auto;padding:0 20px}h1{font-size:clamp(24px,4vw,40px);margin:8px 0}.stage{background:#0a1726;color:#f5f5f2;border-radius:12px;overflow:hidden}.labels{display:flex;text-align:center;font-weight:600;padding:12px 0 4px}.labels span{width:50%}canvas{width:100%;display:block;height:auto}.controls{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center;background:white;border:1px solid #bfccc8;padding:15px;border-radius:8px;margin:18px 0}input,select{font:inherit;accent-color:#137b69}pre{white-space:pre-wrap;font:15px/1.7 ui-monospace,monospace;background:#e8efe9;padding:12px 16px;border-radius:8px}a{color:#15665e}</style></head>
+<body><a href="../../chapters/28.html">返回第 28 章</a><h1>镜像后的三角形去哪了？</h1><p>青绿是正面，橙色是背面。先让两面都画出来，再打开剔除。</p>
+<div class="stage"><div class="labels"><span>原件 · 固定 CCW</span><span>副本 · 可调正面</span></div><canvas width="800" height="320" aria-label="镜像后的三角形去哪了？双视口对照"></canvas></div>
+<div class="controls"><label><input id="mirror" type="checkbox" checked> 镜像副本 X</label><label><input id="cull" type="checkbox"> 剔除背面</label><label>副本正面 <select id="front"><option>CCW</option><option>CW</option></select></label></div><pre id="status" aria-live="polite"></pre><script>
+"use strict";
+const canvas = document.querySelector("canvas");
+const statusLine = document.querySelector("#status");
+const gl = canvas.getContext("webgl2",{alpha:false,antialias:false});
+if (!gl) { statusLine.textContent = "未取得 WebGL 2 上下文"; throw Error(statusLine.textContent); }
+function compile(type, text) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, text); gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+    throw Error(gl.getShaderInfoLog(shader));
+  return shader;
+}
+function makeProgram(vs,fs) {
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER,vs));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  return program;
+}
+function attribute(slot, data, size) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(slot);
+  gl.vertexAttribPointer(slot,size,gl.FLOAT,false,0,0);
+  return b;
+}
+function begin() {
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clearColor(.04,.09,.15,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+
+const vertex = `#version 300 es
+layout(location=0) in vec2 position;
+uniform float signX;
+void main(){ gl_Position = vec4(position.x * signX, position.y, 0.0, 1.0); }`;
+const fragment = `#version 300 es
+precision highp float;
+out vec4 color;
+void main(){
+  color = gl_FrontFacing ? vec4(0.22,0.84,0.71,1.0) : vec4(1.0,0.56,0.27,1.0);
+}`;
+const program = makeProgram(vertex,fragment);
+gl.useProgram(program);
+const signAt = gl.getUniformLocation(program,"signX");
+const positions = [-0.6,-0.5, 0.6,-0.5, -0.3,0.7];
+attribute(0,positions,2);
+const mirror = document.querySelector("#mirror");
+const cull = document.querySelector("#cull");
+const front = document.querySelector("#front");
+function panel(index,sign,winding) {
+  gl.viewport(index*400,0,400,320);
+  gl.frontFace(winding);
+  gl.uniform1f(signAt,sign);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  const pixel = new Uint8Array(4);
+  gl.readPixels(index*400+200,140,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  const [ax,ay,bx,by,cx,cy] = positions;
+  const area2 = sign*((bx-ax)*(cy-ay)-(by-ay)*(cx-ax));
+  const sample = pixel[1]>150 ? "正面（青绿）" : pixel[0]>180 ? "背面（橙色）" : "背景";
+  return `NDC 二倍有向面积 ${area2.toFixed(2)}　探针 ${sample}`;
+}
+function render() {
+  begin();
+  if(cull.checked) gl.enable(gl.CULL_FACE);
+  else gl.disable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  const left = panel(0,1,gl.CCW);
+  const right = panel(1,mirror.checked ? -1 : 1,gl[front.value]);
+  statusLine.textContent = "原件　"+left+"\n副本　"+right;
+}
+document.querySelector(".controls").addEventListener("input",render);
+render();
+</script></body></html>

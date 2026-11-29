@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>在舷窗内显示航图</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ec;color:#18312f;font:16px/1.65 system-ui,sans-serif}main{max-width:870px;margin:36px auto;padding:0 20px}h1{font-size:clamp(1.6rem,4vw,2.5rem);line-height:1.2;margin-bottom:.5em}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}section{display:flex;gap:1em;flex-wrap:wrap;margin:1em 0}select{font:inherit;padding:4px 8px;border:1px solid #879e97;border-radius:4px;background:white}canvas{display:block;width:100%;height:auto;background:#101822;image-rendering:pixelated}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e3e9e3;padding:14px;font:14px/1.65 ui-monospace,monospace}
+</style>
+<main><h1>在舷窗内显示航图</h1><p>航图覆盖整张画布。改变模板比较方式，观察左、中、右三个探针能否收到航图的红通道。</p><section><label>内容遍 <select id="mode"><option value="inside">选区内</option><option value="outside">选区外</option><option value="all">关闭模板测试</option><option value="empty">禁止写入选区</option></select></label>
+<label>舷窗中心 <select id="center"><option value="240">中间</option><option value="120">左侧</option></select></label></section>
+<canvas width="480" height="240" aria-label="在舷窗内显示航图的渲染结果"></canvas><pre id="status" aria-live="polite"></pre><a href="../../chapters/30.html">返回第 30 章</a></main>
+<script type="module">
+const canvas = document.querySelector('canvas');
+const status = document.querySelector('#status');
+const gl = canvas.getContext('webgl2', {stencil:true, depth:false, antialias:false, alpha:false});
+try {
+if (!gl) throw Error('浏览器未提供 WebGL 2 上下文。');
+
+function program(vertex, fragment) {
+  const p = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\n' + source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+const bits = gl.getParameter(gl.STENCIL_BITS);
+if (!bits) throw Error('当前绘图缓冲没有模板位。');
+const p = program(`void main(){
+  vec2 pos[3] = vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));
+  gl_Position=vec4(pos[gl_VertexID],0,1);
+}`, `precision highp float;
+uniform int layer;
+uniform float cx;
+out vec4 color;
+void main(){
+  vec2 xy=gl_FragCoord.xy;
+  if(layer==0 && distance(xy,vec2(cx,120))>84.) discard;
+  float grid=step(mod(xy.x,24.),1.)+step(mod(xy.y,24.),1.);
+  float route=1.-smoothstep(1.,3.,abs(xy.y-120.-36.*sin(xy.x*.027)));
+  float dotMark=1.-smoothstep(3.,5.,distance(xy,vec2(240.,120.+36.*sin(240.*.027))));
+  color=vec4(1.,.39+.25*min(grid,1.)+.28*route,.20+.58*dotMark,1.);
+}`);
+gl.useProgram(p);
+const layer = gl.getUniformLocation(p,'layer');
+const cx = gl.getUniformLocation(p,'cx');
+function draw() {
+  const mode = document.querySelector('#mode').value;
+  gl.viewport(0,0,480,240);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.colorMask(true,true,true,true);
+  gl.stencilMask(0xff);
+  gl.clearColor(16/255,24/255,34/255,1);
+  gl.clearStencil(0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+
+  gl.enable(gl.STENCIL_TEST);
+  gl.colorMask(false,false,false,false);
+  gl.stencilMask(mode==='empty' ? 0 : 1);
+  gl.stencilFunc(gl.ALWAYS,1,1);
+  gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+  gl.uniform1f(cx,Number(document.querySelector('#center').value));
+  gl.uniform1i(layer,0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  gl.colorMask(true,true,true,true);
+  gl.stencilMask(0);
+  gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
+  gl.stencilFunc(mode==='outside' ? gl.NOTEQUAL : gl.EQUAL,1,1);
+  if (mode==='all') gl.disable(gl.STENCIL_TEST);
+  gl.uniform1i(layer,1);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.disable(gl.STENCIL_TEST);
+  gl.stencilMask(0xff);
+  const red = [120,240,360].map(x => {
+    const rgba = new Uint8Array(4);
+    gl.readPixels(x,120,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+    return rgba[0];
+  });
+  status.textContent = '模板位数 '+bits+'  ·  横向探针 y = 120（左下原点）\n'
+    +'列 x       120   240   360\n红通道 R   '+red.map(n=>String(n).padStart(3)).join('   ')
+    +'\n背景 R = 16，航图 R = 255。';
+}
+
+draw();
+document.querySelector('section').addEventListener('change', draw);
+} catch (error) { status.textContent = error.message; throw error; }
+</script></html>

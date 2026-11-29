@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="250" viewBox="0 0 840 250" role="img" aria-labelledby="title"><title id="title">斜边覆盖一个像素内四个样本中的两个，示意解析后为中灰</title>
+<rect width="840" height="250" rx="10" fill="#eef2eb"/>
+<g font-family="system-ui,sans-serif" fill="#193532"><text x="24" y="38" font-size="23" font-weight="bold">跟踪斜边上的一个像素</text>
+<rect x="34" y="66" width="136" height="136" fill="#152124"/><path d="M34 66H138L67 202H34Z" fill="white"/>
+<rect x="34" y="66" width="136" height="136" fill="none" stroke="#466360"/><g fill="#d86733" stroke="#73300c"><circle cx="57" cy="95" r="6"/><circle cx="143" cy="112" r="6"/><circle cx="70" cy="165" r="6"/><circle cx="125" cy="182" r="6"/></g>
+<g font-size="18"><text x="201" y="103">4 个样本 · 2 白、2 黑</text><text x="201" y="143">红通道约 (255 + 255 + 0 + 0) / 4</text><text x="201" y="185">同尺寸颜色解析 → 单样本纹理</text></g>
+<rect x="602" y="66" width="136" height="136" fill="#808080"/><text x="670" y="141" text-anchor="middle" fill="white" font-size="22">R ≈ 128</text>
+<text x="30" y="231" font-size="15">点位为覆盖示意。硬件的样本位置与该像素的实际覆盖数由实现决定。</text></g></svg>

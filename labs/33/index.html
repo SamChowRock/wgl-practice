@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>异步拾取 · 33</title><link rel="stylesheet" href="../32/lab.css"></head>
+<body><main><a href="../../chapters/33.html">← 第 33 章</a><h1>指针已经移动，哪次拾取还能交付？</h1>
+<p>移动指针观察编号。按钮可以重放固定输入，即使没有鼠标也能比较请求数和实际提交数。</p>
+<canvas width="560" height="264" aria-label="蓝色船体与黄色舱盖"></canvas>
+<div class="controls"><button id="burst">同一轮请求三处</button><button id="stale">提交后换目标</button><button id="reset">重置计数</button></div>
+<output id="stats"></output><output id="result" aria-live="polite"></output><output id="log"></output></main>
+<script src="../../game/vendor/rxjs.umd.min.js"></script><script type="module" src="main.js"></script></body></html>

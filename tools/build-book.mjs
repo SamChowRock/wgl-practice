@@ -1,6 +1,9 @@
 import {readFileSync as read,writeFileSync as write,existsSync} from 'node:fs';
 import {marked} from './vendor/marked.esm.js';
 import Prism from './vendor/prism.cjs';
+import {createHash} from 'node:crypto';
+
+const cssVersion = createHash('sha256').update(read('book.css')).digest('hex').slice(0, 12);
 
 const codeLanguages = new Map([['js', 'javascript'], ['html', 'markup'], ['glsl', 'glsl'], ['sh', 'bash']]);
 marked.use({renderer: {
@@ -19,7 +22,7 @@ const docs=Object.fromEntries(entries.map(n=>[n,read('chapters/'+n+'.md','utf8')
 const titles=Object.fromEntries(entries.map(n=>[n,docs[n].split('\n')[0].replace(/^# /,'')]));
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 function shell(title,dir,body){
-return `<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><script src="${dir}theme.js"></script><link rel="stylesheet" href="${dir}book.css"></head><body>
+return `<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><script src="${dir}theme.js"></script><link rel="stylesheet" href="${dir}book.css?v=${cssVersion}"></head><body>
 <header class="bar"><div><a href="${dir}index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="${dir}index.html#contents">全书目录</a><a href="${dir}chapters/api-index.html">查 API</a><a href="${dir}chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
 ${body}<script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>`;
 }

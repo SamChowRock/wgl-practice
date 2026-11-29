@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>10　箭头绕谁旋转</title><style>
+*{box-sizing:border-box}body{margin:2rem auto;padding:0 1rem;max-width:820px;background:#102438;color:#f0f6fa;font:16px/1.6 system-ui}canvas{display:block;width:min(100%,640px);height:auto;aspect-ratio:2;outline:1px solid #789;margin:16px 0;touch-action:none}label{display:inline-block;margin:4px 16px 4px 0}pre{white-space:pre-wrap;color:#bdeade}input,select{vertical-align:middle}</style>
+<h1>10　箭头绕谁旋转</h1><label>角度 <input id="angle" type="range" min="-180" max="180" value="90"></label><label>相机 X <input id="eye" type="range" min="-1" max="1" step=".05" value="0"></label><label><input id="swap" type="checkbox">改用 R × T</label><canvas id="screen" width="640" height="320"></canvas><pre id="out" aria-live="polite"></pre>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("screen"), out = $("out");
+const gl = canvas.getContext("webgl2", {alpha:false, antialias:false});
+if (!gl) {out.textContent="需要 WebGL 2，请检查浏览器图形加速。"; throw Error(out.textContent);}
+function shader(type,source) {
+  const s=gl.createShader(type); gl.shaderSource(s,source); gl.compileShader(s);
+  if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const program=gl.createProgram();
+gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
+in vec2 position;uniform mat4 mvp;void main(){gl_Position=mvp*vec4(position,0.,1.);}`));
+gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+out vec4 color; uniform vec4 ink; void main(){color=ink;}`));
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+gl.bindVertexArray(gl.createVertexArray());
+function attr(name,data,size){
+  const loc=gl.getAttribLocation(program,name);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);
+}
+const uni = name => gl.getUniformLocation(program,name);
+function pixel(x,y){const p=new Uint8Array(4);gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return Array.from(p);}
+
+function mul(a,b){const c=new Float32Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++)for(let k=0;k<4;k++)c[col*4+row]+=a[k*4+row]*b[col*4+k];return c;}
+function T(x,y,z){return [1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];}
+function S(x,y,z){return [x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];}
+function Rz(a){const c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1];}
+
+attr("position",[0, -0.12, 0.35, -0.12, 0, 0.12, 0, 0.12, 0.35, -0.12, 0.35, 0.12, 0.35, -0.23, 0.6, 0, 0.35, 0.23],2);
+function draw(){
+  const a=Number($("angle").value)*Math.PI/180, eye=Number($("eye").value);
+  const move=T(.6,0,0),rot=Rz(a);
+  const model=$("swap").checked?mul(rot,move):mul(move,rot);
+  const view=T(-eye,0,0),proj=S(.5,1,1);
+  const mvp=mul(proj,mul(view,model));
+  gl.viewport(0,0,640,320);gl.clearColor(.05,.12,.18,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniformMatrix4fv(uni("mvp"),false,mvp);gl.uniform4f(uni("ink"),1,.66,.12,1);gl.drawArrays(gl.TRIANGLES,0,9);
+  const tip=m=>[m[0]*.6+m[12],m[1]*.6+m[13]].map(v=>v.toFixed(3)).join(", ");
+  out.textContent=`局部箭尖 (0.6, 0) → 世界 (${tip(model)}) → 观察 (${tip(mul(view,model))}) → NDC (${tip(mvp)})`;
+}
+document.oninput=draw;draw();
+
+</script></html>

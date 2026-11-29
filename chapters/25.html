@@ -1,0 +1,233 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>25　在同一张画布里增加可旋转的 3D 停靠舱</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details open><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a aria-current="page" href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=25">打开分步实验</a><a href="../game/index.html?chapter=25">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="25.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>25　在同一张画布里增加可旋转的 3D 停靠舱</h1>
+<p><a href="../game/index.html?chapter=25&engine=three">打开最终成品</a> · <a href="../game/three-renderer.js">预览场景、相机、视口与灯光</a></p>
+<p>在最终成品里转动“停靠舱视角”滑块。右下角能看到八边环状舱体与中心模块，从不同方向可以看到它的厚度、内壁和受光面。主视图仍是俯视星图。点击“暂停 / 继续”，再拖滑块（若用 P，先点画布让键盘焦点离开滑条）：船位与时间冻结，舱体仍能被观察。这是一个真实的产品要求：玩家打开信息面板后，世界暂停，而 UI 中模型的相机仍要响应交互。</p>
+<figure><a href="../figures/25-run.png"><img loading="lazy" src="../figures/25-run.png" alt="最终游戏，主视图与右下角可转动的三维停靠舱共用一张画布"></a><figcaption>最终游戏，主视图与右下角可转动的三维停靠舱共用一张画布</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（10）</summary><ol><li><a href="#section-1">一张页面要显示两个世界，先写清共享的东西</a></li><li><a href="#section-2">从“我想看见什么”推导相机和网格</a></li><li><a href="#section-3">手算检视窗口的投影范围，再填写相机参数</a></li><li><a href="#section-4">先定两套视图各自需要什么</a></li><li><a href="#section-5">画第二个视图时，为什么需要两种矩形？</a></li><li><a href="#section-6">把屏幕划成两个所有权明确的矩形</a></li><li><a href="#section-7">结业需求的可实现解法：检视一枚能源，退出后继续同一局</a></li><li><a href="#section-8">用三次修改独立验收</a></li><li><a href="#section-9">把这套能力带到下一个项目</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">一张页面要显示两个世界，先写清共享的东西</h2>
+<p><a href="../labs/walkthrough/index.html?chapter=25">打开双视口分步实验</a>。浅绿大区域代表主视图，右下方蓝灰色方块代表一个独立的检视窗。点中央舱体，报告给出“中心舱”和射线距离；点方块外的绿地，报告显示主视图区，检视器不处理这次事件。然后按“切换裁剪”，观察哪部分背景被擦掉。仅靠这一张图就能分别验证三个约定：谁拥有这一块屏幕，哪台相机解释这一块坐标，以及清除操作可以触及哪里。</p>
+<figure><a href="../figures/25-workshop.png"><img loading="lazy" src="../figures/25-workshop.png" alt="小窗转动后点其中心，局部坐标为零，射线命中中心舱"></a><figcaption>小窗转动后点其中心，局部坐标为零，射线命中中心舱</figcaption></figure>
+<p>先在纸上列两个视图的输入。主空间需要飞船、能源、碎片、地图相机和游戏时间。检视空间只需要当前展示的舱体、绕行角度、光照和小窗矩形。两个空间共享同一 canvas、像素尺寸、WebGL 上下文与一帧绘制机会。暂停时要求地图时间静止，但检视摄像机仍可改变角度，所以“是否推进世界”不能同时控制整个 render 的执行。本书游戏时钟在暂停阶段跳过 update，仍然组织一帧和绘制，两种要求便可同时成立。若以后改成按需渲染，也要把“相机角度改变”和“画布尺寸改变”算作重绘原因，不能只观察世界时间是否走动。</p>
+<p>也有人会问要不要开两张画布。比如一个嵌入独立网页的小三维商品卡片，有完全不同的挂载与卸载时机，单独用一个渲染器会比较直接。但在同一个游戏画面上，把同样的几何或材料交给两台互不相干的上下文，GPU 资源需要分别管理；如果每个小窗还另开一个运行世界的时钟，就更容易让游戏跑两倍。本章只有一个附属小窗、共享帧节奏和页面尺寸，因此用两台相机依次画到一个输出就够。做决定的依据是对象归属与工作量，而非“有几个相机就要几张 canvas”。</p>
+<h2 id="section-2">从“我想看见什么”推导相机和网格</h2>
+<p>主视图中的双环只是符号，始终从上面看，玩家用它估计距离。右侧希望用户看到环的内外两面、管子的厚度和一个处于环内的核心。把地图上的一圈线加粗，仅改变描边的宽度，转到侧面时仍会露出平面本质。我们要描述一个有体积的表面。可将一个半径为 r 的小圆，沿半径为 R 的大圆转一圈。任取两个角 u、v，就能得到表面的一点：</p>
+<pre><code class="language-text">x = (R + r·cos(v)) · cos(u)
+y = (R + r·cos(v)) · sin(u)
+z = r · sin(v)
+</code></pre>
+<p>把 R=1、r=0.21 代进去，u=0、v=0 时外缘位于 (1.21,0,0)；同一 u 上 v 为半周时内缘在 (0.79,0,0)；v 为四分之一周时管子顶部在 (1,0,0.21)。离散地采样两个角，将相邻四点连成两个三角形，就能用第 8 章的索引思路生成模型。Three.js 已经提供这样的环面几何 <code>TorusGeometry(radius, tube, radialSegments, tubularSegments)</code>。现在再看这组参数，其含义可以从构造过程反推：第一个是大圆中心线的半径，第二个是小圆的半径，后两个分别决定小圆截面与大圆路径采多少段。游戏取 14 和 8，因此大环轮廓明显是八边形，截面相对圆滑。将两者交换会改变完全不同的曲面边缘，放大圆环可以检查。</p>
+<p>中心模块需要六个矩形面，沿三个轴各占一定长度，因此选 <code>BoxGeometry(width,height,depth)</code>。三个参数都是完整边长，局部原点在中心，0.72×0.72×0.6 的箱体在 x 方向是 −0.36 到 +0.36。若目标是让它转动时跟随舱体而非独立沿世界轴移动，模型层级也要记录这个关系。<code>station.add(hub)</code> 使 hub 的姿态相对于外环解释。把外环绕 z 旋转时，中心块的朝向会跟随；若将两者分别加入 scene，旋转 station 不会旋转 hub。在新增一个偏离中心的天线时，这个差异格外明显：天线沿世界坐标固定和焊在舱体上随之转动，是两种不同的产品要求。</p>
+<p>怎样判断外形本身有无问题？先在分步实验中使用 <code>MeshNormalMaterial</code>。第 12 章里的法线给出表面朝向，这个检查材质把朝向映射为颜色，所以即使没布灯也能看出截面是否光滑、面是否朝着预期方向。它不表达金属材质或真实漆色，仅适合这个诊断。确认几何以后，再到游戏使用 <code>MeshStandardMaterial</code>。金属度和粗糙度参数改变光照模型对镜面反射的处理；随手加高环境光不能代替正确的法线。一个简单检查是换成对光照不敏感的纯色材质：形状在、着色全黑时先查灯与材质；两种都看不到，先查几何可见性、相机与裁剪。</p>
+<h3>让同一盏灯照出可信的凹凸关系</h3>
+<p>想要一面亮一面暗，须先明确光的方向。一个远处光源可近似为所有入射方向相同，Three.js 用 <code>DirectionalLight</code> 描述。颜色决定光谱取样，强度是亮度参数；位置与目标之间的方向决定照射方向。只改灯的 rotation 属性并不能像转动相机那样改变它指向谁。默认目标在原点，游戏把灯放到 (3,4,6) 并照向原点。单位的表面到光源方向近似为 (3,4,6)/√61；正朝 +Z 的表面与它的点积大约 0.77，而朝 −Z 的表面直射贡献被夹到零。没有间接环境贡献时后面会很暗。于是项目添加 <code>AmbientLight</code> 来保留全局底色；它没有空间方向，无法独自表现“光从右上角来”。这个推导给出了两类灯的选择依据。</p>
+<p>做两个可区分的改动。第一，只把观察相机转 90°，灯和模型都固定；你会看见不同面，固定面相对灯的方向没变。第二，把灯从 (3,4,6) 移到 (−3,4,−6) 而相机固定；表面亮暗关系应跟着变。若你把灯设为相机的子对象，第一种动作也会改变光的世界方向，产品可能故意想要这种“头灯”效果。本书选择固定场景灯，让读者能从变化推断到底转动了谁。光照实验只对使用光照计算的材质有效，原生游戏中直接输出实例颜色的平面飞船不会突然出现阴影。</p>
+<h2 id="section-3">手算检视窗口的投影范围，再填写相机参数</h2>
+<p>玩家想知道物体在镜头里占多大。想象眼睛到模型中心距离为 d，垂直视场角为 f，经过中心且垂直于观察方向的平面上，一半的可见高度是 d×tan(f/2)。这来自眼睛、视线和画面上边缘组成的直角三角形。用游戏参数，水平绕行半径 3.2、高度 1.7，则眼睛到中心距离约 √(3.2²+1.7²)=3.62。f=38° 时可见总高度约 2×3.62×tan(19°)≈2.49。舱体外直径 2.42，因此它能占据小窗的大部分空间。物体前后各点有不同深度，实际投影还受朝向影响；刚才的数值是通过中心的截面估算。若要给所有姿态的完整三维包围球留边，应该用包围球张角或实际投影边界核对，而非一概把直径代进平面宽度。</p>
+<p>如果视场缩到 20° 而距离不变，中心平面的可见高度只剩约 1.28，舱体更容易超框。将相机向后拉可恢复整体占比，但是透视强弱与近远部分的相对大小也会改变。这一变化在小正交图标里不会出现。你可以用这个简单公式在产品评审时直接回答“为什么加宽视口没修好上下被裁掉”，因为垂直视场和相机距离才直接决定垂直覆盖范围。</p>
+<p>给定小窗是正方形，所以透视相机的 aspect=1。若需求改成 240×120 的横向预览，应把 aspect 设成 2 并重算投影矩阵，同时设置相同宽高的 viewport。在只有 viewport 变宽、相机仍认为视野是正方形时，几何相同的归一化覆盖范围会被横向拉伸。先用一个正面的方形面板测试是否仍是正方形，再用复杂舱体。近远裁剪取 0.1 和 20，包住这段观察距离及模型半径；跨度越夸张，定点深度缓冲在远处越不容易分清很近的两个面。两张相机分别有自己的投影参数，HUD 或滑条的 CSS 尺寸没有资格直接修改主世界的近裁剪面。</p>
+<h2 id="section-4">先定两套视图各自需要什么</h2>
+<p>主星图使用正交相机，距离变化不会产生近大远小，玩家容易估计碰撞距离。检视图要表达厚度，采用透视相机、一个有厚度的圆环和一个箱形核心。主视图的青色双环是世界地图图标；右下角是同一设施的三维表现。这两份几何解决不同尺度的观察任务，资源分别由各自场景持有，一块 GPU 和一个渲染器可以依次画它们。</p>
+<pre><code class="language-js">const orbit = new T.PerspectiveCamera(38, 1, 0.1, 20);
+orbit.position.set(3.2*Math.sin(angle), 1.7, 3.2*Math.cos(angle));
+orbit.lookAt(0,0,0);
+</code></pre>
+<p>38 是垂直视场角，单位为度；宽高比 1 对应方形小窗；0.1 和 20 是观察空间的近、远裁剪距离。不要把近端直接设为 0。滑块的角度按弧度参与 sin、cos，所以从 0 到约 6.28 绕行一周，水平半径一直是 3.2。灯固定在场景中，固定物体某一面的受光来自法线与光的关系；转动相机会改变可见表面和高光位置。用没有方向变化的纯色材质做一个对照，更容易分清模型几何与光照的责任。</p>
+<h2 id="section-5">画第二个视图时，为什么需要两种矩形？</h2>
+<p>主场景和全屏后处理先完成。预览的边长取画布较短边的 36%，右边和底边各留 12 个绘图像素。假设画布是 1000×500，小窗边长为 180，左下角是 <code>(808,12)</code>。WebGL 的视口原点在左下，所以这组数恰好把它放在右下角。</p>
+<pre><code class="language-js">renderer.setScissorTest(true);
+renderer.setScissor(808,12,180,180);
+renderer.setViewport(808,12,180,180);
+renderer.clear();
+renderer.render(previewScene, orbit);
+renderer.setScissorTest(false);
+renderer.setViewport(0,0,1000,500);
+</code></pre>
+<p>viewport 决定投影结果映射到哪块区域，scissor 限制实际能够改写的像素。预览需要独立的背景和干净的深度，先清这个小窗。如果只设 viewport 就 clear，主星图也会被擦掉。回到第 1 章的第一个实验，现在就知道为什么当时要保留“清屏范围与视口”的区别。最后恢复 scissor 和 viewport，下一帧才能重新覆盖整张画布。</p>
+<figure><a href="../figures/25-viewport.svg"><img loading="lazy" src="../figures/25-viewport.svg" alt="1000×500 绘图缓冲区里两个视口的像素边界"></a><figcaption>1000×500 绘图缓冲区里两个视口的像素边界</figcaption></figure>
+<h2 id="section-6">把屏幕划成两个所有权明确的矩形</h2>
+<p>假设整个画布的绘图缓冲区宽 600、高 300。分步实验的小窗边长 150，距离右边和底边各 12，所以左下角为 (438,12)，右边界为 588，上边界为 162。x 在 [438,588)、y 在 [12,162) 的绘图点归预览。这里选半开区间有个实际好处：两块相邻小窗共用一条边时，一个点只会被分到其中一边。若两个窗口相互重叠，还应规定最上层优先，例如按与绘制相反的次序命中检测。坐标变换只解决“点在哪里”，层级才决定“谁应该获得事件”。</p>
+<p>将两个矩形写成能复用的普通函数，而不是把四个数字散落在渲染、点选和样式代码里。先把小窗边长固定为 150；当画布变小，保证两个外边距和可用像素之间的关系。下例针对常见的大于 2 像素的缓冲，调用者对零尺寸画布应直接跳过绘制。训练目标是让同一份矩形同时驱动裁剪、视口与输入路由。</p>
+<pre><code class="language-js">function previewRect(width, height) {
+  const shortest = Math.min(width, height);
+  const pad = Math.min(12, Math.floor(shortest / 6));
+  const size = Math.min(150, shortest - 2 * pad);
+  return {left:width-pad-size, bottom:pad, width:size, height:size};
+}
+function belongs(point, rect) {
+  return point.x &gt;= rect.left &amp;&amp; point.x &lt; rect.left + rect.width &amp;&amp;
+         point.y &gt;= rect.bottom &amp;&amp; point.y &lt; rect.bottom + rect.height;
+}
+const box = previewRect(600,300);
+console.table([[437.9,80],[438,12],[513,87],[588,80]].map(([x,y]) =&gt; ({
+  x,y,selected:belongs({x,y},box)
+})));
+</code></pre>
+<p>四个结果依次是 false、true、true、false。第三个点正好是小窗中心。把主区域暂时涂成红色，再只清小窗为蓝色，应该看到只有小窗变蓝。在 Three.js 中先 setViewport 并不保证 clear 只发生在小窗；裁剪测试需要明确启用和设定四个边界。若只对深度执行清除，则目标颜色仍保留，只有深度比较的历史清空。因此“我想保留主图像，但是预览不要被上一遍的深度遮住”与“我想给小窗换一个独立背景”是两种清除目标。游戏需要后者，同时清理深度，故使用带裁剪的完整 clear。多个小视口共享同一深度缓冲时，这个区别也适用于模型编辑器里的顶视、侧视和透视视窗。</p>
+<h3>从 DOM 点击到小窗相机里的射线</h3>
+<p>页面给你的 clientX、clientY 是相对于视口左上的 CSS 像素。分步画布没有边框、内边距和 CSS 变换，所以它的边界矩形即可给出屏幕坐标的换算。先用相对画布的比例映射到绘图缓冲，得到左下原点的连续坐标，再减去小窗的左下角，得到小窗内部的像素位置。最后映射到 −1 到 +1。假如绘图点为 (513,87)，它在小窗内是 (75,75)，归一化为 (0,0)。拿整张画布宽高直接归一化会得到约 (0.71,−0.42)，这条射线在预览相机里偏向右下，即使主视图的点选完全正常，也会经常选不中小窗中的物体。</p>
+<pre><code class="language-js">function pointInPreview(event, canvas, viewport) {
+  const bounds = canvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
+  const y = (bounds.bottom - event.clientY) * canvas.height / bounds.height;
+  if (!belongs({x,y}, viewport)) return null;
+  return {
+    nx: 2 * (x - viewport.left) / viewport.width - 1,
+    ny: 2 * (y - viewport.bottom) / viewport.height - 1
+  };
+}
+</code></pre>
+<p>为什么此处没有像第 9 章读取像素时那样做 <code>height - 1 - row</code>？我们此处输入的是连续点，在投影平面上确定一条光线；点恰好在中央时应映到零。读像素则要给一个离散的行列索引，合法行是 0 到 height−1。选择数值模型的依据是下一个操作接受的是什么。若小窗边界还含 CSS 圆角或被其他元素盖住，几何矩形内的点也未必交给该窗口：可以先由 DOM 根据真正的可交互层路由，再做内部坐标转换。这仍然是“坐标换算”和“事件所有权”的区分。</p>
+<p>目前我们能知道鼠标落在小窗的哪个比例位置，却不知道沿这个方向首先遇到三维模型的哪一面。相机把同一条视线上的不同距离都投影到同一屏幕点，所以二维坐标本身还原不出唯一三维位置。若要得到“点到了外环还是中心块”，需要沿这条视线与候选物体相交，并取最近可命中的表面。这才是选择 Three.js <strong>射线拾取</strong>的理由。<code>Raycaster</code> 保存射线及查询条件，<code>setFromCamera(ndc, camera)</code> 用这台相机当前的投影和世界变换建立射线；透视相机的射线从观察位置出发，正交相机中各屏幕点射线互相平行、起点不同。调用者必须传<strong>用于绘制该视口的相机</strong>，不能因为主相机恰在外层作用域就把它代进去。</p>
+<pre><code class="language-js">// 在预览场景构建后创建一次，重复点选时复用。
+const picker = new T.Raycaster();
+function inspectAt(event, canvas, viewport, camera, station) {
+  const point = pointInPreview(event, canvas, viewport);
+  if (point === null) return {view:&#39;map&#39;};
+  picker.setFromCamera(new T.Vector2(point.nx, point.ny), camera);
+  const hits = picker.intersectObjects([station], true);
+  if (!hits.length) return {view:&#39;preview&#39;, label:&#39;背景&#39;};
+  const closest = hits[0];
+  return {view:&#39;preview&#39;, label:closest.object.name, distance:closest.distance};
+}
+</code></pre>
+<p>这里给出父模型列表并让查询递归遍历其子对象。分步实验为物体设置了可读的 name。将这段复制到正式游戏时，先给 station.name 与 hub.name 分别赋值，或用业务 ID 映射命中的对象，否则 Three.js 默认的空名字无法区分零件。游戏里 hub 是 station 的孩子，若关掉递归并只给 station，点击环中间的中心块可能得空结果；分步实验则将两个模型分别传入列表，用 false 就够。intersectObjects 按距离由近到远返回交点。最近几何不一定等于最终用户心中的可点选物体：透明玻璃可能应允许选背后的零件，存在 alpha 裁切的复杂纹理时几何相交也未必代表那个片元可见。此时要给候选集加业务层过滤，或采用显式渲染对象编号的拾取方案。你应先问想选“几何上最近”还是“最终合成像素对应的对象”，再选 CPU 射线或 GPU 读回。</p>
+<h3>三项只改变一个条件的点选实验</h3>
+<ol>
+<li><strong>先看小窗中心。</strong> 点击预览几何中心附近，实验会列出局部 NDC、命中名字与射线距离。中心射线对准 lookAt 的世界原点，所以即使小窗在画布右下，中心块也能被命中。如果报出的坐标接近 (0.7,−0.4)，先修局部视口换算；如果报 (0,0) 但交点总为空，查传入的相机、候选集、层级及更新后的矩阵。</li>
+<li><strong>只转镜头，再点同一处。</strong> 视线仍穿过原点，距离可能改变，因为中心块露给镜头的面与夹角变化。右下角小窗的矩形没有改变，不应重新计算世界实体的拾取半径。边缘某处从环变成背景可能是正常的轮廓投影变化。</li>
+<li><strong>只缩页面宽度。</strong> 在窄屏上画布按比例显示，绘图缓冲分辨率仍固定。点几何中心应依然返回局部零附近。若只在窄屏错，优先检查是否把 CSS 坐标直接除以缓冲宽度，或把 12 个缓冲像素的边距误当作 12 CSS 像素。整数像素的边界附近存在取样差异，所以用中心作首次校准，再用靠边目标检查误差。</li>
+</ol>
+<h2 id="section-7">结业需求的可实现解法：检视一枚能源，退出后继续同一局</h2>
+<p>把“为选中能源打开检查窗”分成三个由不同代码拥有的决定。世界负责能源身份和已收集合，UI 控制器负责看哪一个以及是否打开，渲染器负责把这个身份映射为三维几何。世界层不应该依赖 DOM 元素 id，也不要把 Three.js Mesh 存到 world 后再尝试序列化回放。先定义一份 UI 状态：closed 或带选中 id 的 open，并保存打开前游戏是否处于 playing。打开时如正在玩，调用暂停转换并重置时间基准；如果原本已经暂停，就保持暂停。退出时只有自己曾暂停过这局才恢复。否则用户主动暂停、查看模型再关闭，游戏会意外开始走动。</p>
+<pre><code class="language-js">let inspector = null;
+function openInspector(id) {
+  if (inspector !== null) {
+    inspector.id = id;             // 只换选中对象，保留刚打开时的恢复意图
+    return;
+  }
+  const shouldResume = world.phase === &#39;playing&#39;;
+  if (shouldResume) {
+    world = togglePause(world);
+    resetClock();
+  }
+  inspector = {id, shouldResume};
+}
+function closeInspector() {
+  if (inspector === null) return;
+  const {shouldResume} = inspector;
+  inspector = null;
+  if (shouldResume &amp;&amp; world.phase === &#39;paused&#39;) {
+    world = togglePause(world);
+    resetClock();
+  }
+}
+</code></pre>
+<p>把这里的 world、resetClock 和 togglePause 放在现有控制器作用域，选择命令可以来自 DOM 列表或小窗点选。检视打开期间要定义 P 与 R 的行为，例如禁用 P，R 先关闭检视并丢掉恢复意图，再新建世界。否则重开新世界后，旧检视窗口的关闭回调仍可能恢复上一局的阶段。游戏已经完成或失败时，检视也可以打开，但 shouldResume 为 false，关闭时保留终局。这个小需求让“UI 状态是否应放进业务状态机”变得具体：能影响世界时间的动作要与世界阶段协商，纯粹的相机角度变化只需通知绘制。</p>
+<p>显示能源的形状可以复用一个几何和材质，通过颜色或旋转区分 id。不要每拖动一像素就重新创建整个检视场景。创建时机有三种：启动时预建，首次打开时懒加载，或随模型更换异步加载。若用最后一种，快速从能源 A 切到 B 时，A 的加载可能后返回。给请求附上选中身份或代号，回调写入前核对仍然是当前请求，否则释放本次结果；用生命周期或取消信号处理已经关闭的窗口。这里真正需要防止的是旧结果覆盖新界面，渲染频率本身解决不了异步竞争。</p>
+<h3>在成品副本接通控件、选中项和右下角模型</h3>
+<p>在项目副本中选择第 25 章 Three.js 入口。先保留原版停靠舱；打开检视时才把它换成菱形能源，关闭时切回停靠舱。这里做的是可翻阅的能源图鉴，允许查看已回收的能源，因而打开窗口不改变世界中的 collected。若产品要玩家只能检查屏幕上尚未回收的能源，应另加领域条件。</p>
+<p><strong>第一处改动在 game/index.html。</strong> 在“停靠舱视角”滑条旁增加选项与关闭按钮。空项表示仍在看停靠舱，值为零是合法的第一枚能源，判断时要明确比较空字符串。不要把编号 0 当成“未选中”。</p>
+<pre><code class="language-html">&lt;label id=&quot;inspectLabel&quot;&gt;检视
+  &lt;select id=&quot;inspectChoice&quot;&gt;
+    &lt;option value=&quot;&quot;&gt;停靠舱&lt;/option&gt;
+    &lt;option value=&quot;0&quot;&gt;能源 A&lt;/option&gt;&lt;option value=&quot;1&quot;&gt;能源 B&lt;/option&gt;
+    &lt;option value=&quot;2&quot;&gt;能源 C&lt;/option&gt;
+  &lt;/select&gt;
+&lt;/label&gt;
+&lt;button type=&quot;button&quot; id=&quot;inspectClose&quot; hidden&gt;返回停靠舱&lt;/button&gt;
+</code></pre>
+<p><strong>第二处改动在 game/main.js。</strong> 把上文 inspector、openInspector、closeInspector 放在控制器模块内。把下面这段放在三个函数之后、游戏启动之前。syncInspector 只负责 DOM，世界暂停由前面的控制器处理。键盘和按钮最终都通过同一个 pause 函数；在它最开头加 <code>if (inspector !== null) return;</code>。改原先的 fresh 函数，为 <code>inspector = null; syncInspector(); world = newWorld(); resetClock();</code>。这样在检视期间按 R，新局不会继承旧窗口的“关闭后恢复”标志。</p>
+<pre><code class="language-js">const canInspect = stage===25 &amp;&amp; engine===&#39;three&#39;;
+function syncInspector() {
+  $(&#39;inspectLabel&#39;).hidden = !canInspect;
+  $(&#39;inspectClose&#39;).hidden = inspector===null;
+  $(&#39;inspectChoice&#39;).value = inspector===null ? &#39;&#39; : String(inspector.id);
+  $(&#39;pause&#39;).disabled = stage&lt;18 || inspector!==null;
+}
+listen($(&#39;inspectChoice&#39;),&#39;change&#39;,()=&gt;{
+  const value = $(&#39;inspectChoice&#39;).value;
+  if (value===&#39;&#39;) closeInspector();
+  else openInspector(Number(value));
+  syncInspector();
+});
+listen($(&#39;inspectClose&#39;),&#39;click&#39;,()=&gt;{
+  closeInspector();
+  syncInspector();
+});
+syncInspector();
+</code></pre>
+<p>最后，在 tick 调用 renderer.render 时，把 <code>inspectId: inspector?.id ?? null</code> 加到现有 options 对象内，保留原来的 batch、post、preview、orbit。原生路径会忽略这项。到这里，先在 select 聚焦时用鼠标试 A→B→关闭：打开后 HUD 应显示暂停，切换不恢复，关闭后恢复原阶段。三维图形此时还不该变化。select 保有焦点时游戏屏蔽键盘快捷键，因此若要测试 R，请先点击画布，或用已有“重新开始”按钮。</p>
+<p><strong>第三处改动在 game/three-renderer.js。</strong> 在创建 station 和 hub 并把它们加进 previewScene 后面，放入一枚八面体：从一条水平菱形轮廓分别连到上下顶点，得到有厚度的晶体。预先建一个对象，换能源时只改颜色。下面三个色值分别对应 A、B、C，只承担图鉴区分，保留主地图上能源的统一金色。</p>
+<pre><code class="language-js">const crystal = new T.Mesh(
+  new T.OctahedronGeometry(0.86),
+  new T.MeshStandardMaterial({color:0xffbd48,roughness:0.35})
+);
+const crystalColors = [0xffbd48,0x60e1ca,0xe47ad0];
+crystal.visible = false;
+previewScene.add(crystal);
+</code></pre>
+<p>在 <code>if(options.preview)</code> 分支内、绘制 previewScene <strong>之前</strong>，增加下面几行。station 是 hub 的父节点，隐藏它也会隐藏中心块。关闭图鉴后保留晶体几何待下次复用；彻底销毁渲染器时，把 crystal 加到原本 <code>[quad,station,hub]</code> 的释放循环中。</p>
+<pre><code class="language-js">const selected = options.inspectId;
+const showCrystal = Number.isInteger(selected) &amp;&amp;
+                    selected&gt;=0 &amp;&amp; selected&lt;crystalColors.length;
+station.visible = !showCrystal;
+crystal.visible = showCrystal;
+if (showCrystal) crystal.material.color.setHex(crystalColors[selected]);
+</code></pre>
+<p>回到刚才同一组动作。打开 A 应出现暖黄晶体，换 B 时只改为青色，转滑条能观察不同受光面；关闭回到原环形设施。若 HUD 正确而预览始终为圆环，先在 preview 分支查 options.inspectId。如果它一直是 null，去控制器检查选中项有没有随 frame options 一起交付；若它从 0 变成 1 但画面形状未换，查 visible 设在正确场景里哪个节点上。只改 sceneFrame 的能源组会影响主地图的菱形，不能使另一个场景自动出现晶体。这个分界正是同一帧可以拥有不同视图而仍共用一份世界的原因。</p>
+<p>交付时先演示这条序列：游戏运行→打开 A→转角度→换到 B→关闭，船位在检视期间保持原值，恢复第一帧没有跳跃；再演示原本暂停→打开 A→关闭，结果仍是暂停；最后检视打开时重开，验证没有上一局的能源选择残留。把每个阶段当前拥有的时钟、可用输入与可复用资源列成表，就能发现任何一条无法用现有状态表达的需求。</p>
+<h2 id="section-8">用三次修改独立验收</h2>
+<p><strong>第一次，只改变外观。</strong> 把 <code>TorusGeometry(1,0.21,14,8)</code> 的最后一个参数从 8 调到 32，再转动镜头。大环沿周向更圆滑，但主地图的停靠半径、拾取判定和核心航线都不应变化。生成新几何替换旧几何时，运行期替换要对旧资源调用 dispose。</p>
+<p><strong>第二次，改变规则。</strong> 把停靠成功半径从 30 缩到 16，实际观察“进入地图圆环却还没有完成”。修正策略是给地图画出与规则同源的边界提示。合理做法是把设施位置与可停靠半径列为世界配置，让主视图读取；检视图的镜头距离可保留独立配置。这样业务上要改变的值有清楚的归属。</p>
+<p><strong>第三次，定位回归。</strong> 暂时去掉关闭 scissor 的语句，再逐帧观察主画面能否恢复。在当前代码里，下一遍仍会设 viewport，但 scissor 继续限制写入；绑定不同渲染目标还可能触发框架自己的状态切换。抓取一帧，直接核对目标绑定、scissor 和 clear 的范围；比根据最后一张坏图猜测更可靠。</p>
+<h2 id="section-9">把这套能力带到下一个项目</h2>
+<p>现在给你一个“商品详情页里放可转动模型”的需求。你已经有依据选择工具：主工作是模型、相机、灯光和交互时，Three.js 能复用很多成熟能力；若需求变成特殊采样、自定义顶点格式或大量专用实例，仍可以读着色器、检查帧缓冲和上传策略。再遇到一个响应式界面，先写清输入和时钟的所有权。模型是否能被旋转、世界是否推进、画布是否需要重绘，是三个可以独立验证的条件。</p>
+<p><strong>结业作业</strong>　在不增加第二个动画循环的前提下，加一个“能源检视”切换：主游戏暂停，右下角显示选中的能源，允许旋转，退出后恢复原有船位。交付时附一张正常图、一张故障图、一张单帧绘制顺序图，并说清楚哪份状态归世界、哪份状态归 UI、哪些 GPU 资源可以复用。能把这个需求从设计走到定位故障，就已经超出了复刻示例的范围。</p>
+<p><a href="https://threejs.org/docs/pages/WebGLRenderer.html">Three.js WebGLRenderer 的视口与裁剪接口</a></p>
+<h3>面试式迁移：四视窗编辑器为何只更新了一角？</h3>
+<p>把游戏换成网页建模工具。它同时显示顶、前、侧和透视四个视图，使用同一份几何。用户在透视视图中移动一个物体，另三幅图也应该变化；只转动透视相机时，其余三幅图保持原样。由此能推出两种不同的失效范围：模型变更影响所有依赖这份几何和变换的视图；某台相机的变更只让用这台相机绘制的视图失效。请先判断需要重算哪些矩阵、哪些像素需要重画，再决定是否缓存某个视图为纹理。若使用浏览器默认绘图缓冲，不能假定上一帧未重画区域会永久保留，局部更新策略须有可保留的离屏结果或相应重绘方案。</p>
+<p>再给出一个真实症状：用户在右上视窗中选中了物体，右上视窗本身正确高亮，左下视窗却只更新了一个小角落。这个例子不必先看模型导入器。先记录四遍绘制的目标、视口、裁剪框、裁剪启用状态和清除次数。如果左下遍的 viewport 已经覆盖左下整格，而 scissor 仍在旧窗口，只可能更新两个矩形的交集；如果两个矩形都正确而形状拉长，查相机 aspect 与投影矩阵；如果模型没变形却选中了背后的另一件零件，查该格的相机及候选物体过滤。每项观察都对应一种能推导出外观的变量，抓帧时你就知道该展开哪一段命令。</p>
+<p>最后请闭卷说出两条相反的需求如何实现。“保留已有四个视图，只清右上角深度，让一个操纵杆画在已有颜色上”，需要限定清除范围并只清深度，随后用约定的覆盖方式画操纵杆；“把右上视图完整重置成新背景和新模型”则要限定同一矩形，同时清掉颜色及深度，再给新相机绘制。两者都出现了“清除”这个词，目标与掩码不同，工作量和结果也不同。能在没看 API 文档之前先说清要改变哪一块输出、保留哪一块、哪种状态仍可能继承，是本章的最终验收。</p>
+<p>把这两条需求落实到命令次序时，可以先用纯色背景替代所有模型，只保留主目标清除、右上矩形裁剪、小窗清除与下一视图恢复四步。第一次测试把小窗设成整个画布的四分之一，保持右边界不变，同时让左边缘向右移动一个绘图像素（x 加一、width 减一）；与上一帧相比，应只有小窗原来最左的一列回到主背景。若屏幕其他地方的颜色也改变，就已经证明错误发生在区域控制，无需导入模型、布灯或调材质。修好后再逐层恢复场景，哪一步重新引入问题，哪一步就提供下一条调查线索。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">一个画布上怎样留下主地图，只擦掉右下的一小块？</a></li><li><a href="#api-topic-2">一台能绕模型转动的相机需要什么几何与照明？</a></li><li><a href="#api-topic-3">点中某一块模型，怎样把结果交回 UI？</a></li><li><a href="#api-topic-4">两个视图共用哪个对象，又分别保存什么？</a></li></ul></details>
+<h3 id="api-topic-1">一个画布上怎样留下主地图，只擦掉右下的一小块？</h3>
+<table>
+<thead>
+<tr>
+<th>Three.js r170 接口</th>
+<th>参数、返回与验证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>renderer.setViewport(x,y,w,h):void</code></td>
+<td>在当前目标设定投影映射矩形，原点左下。在默认画布使用 renderer 的逻辑像素并应用当前 pixelRatio；本项目倍率为 1，因此可传绘图像素。工作台右下窗口取 (438,12,150,150)。只改此项会移动/缩放模型的呈现范围。</td>
+</tr>
+<tr>
+<td><code>renderer.setScissor(x,y,w,h):void</code>、<code>renderer.setScissorTest(enabled):void</code></td>
+<td>前者记录裁剪矩形，后者启用/关闭实际写入限制。同样采用左下原点，配合当前像素比。只设置矩形而保持测试关闭，后续 clear 仍可能擦整张主图。</td>
+</tr>
+<tr>
+<td><code>renderer.setClearColor(color,alpha?)</code>、<code>renderer.clear(color=true,depth=true,stencil=true)</code>、<code>renderer.render(scene,camera)</code></td>
+<td>三项返回 void；先选小窗颜色，再带裁剪清当前附件，然后用小窗相机渲染其场景。若只保留已有颜色、清小窗深度，改为 clear(false,true,false)。结束时关闭裁剪并恢复全窗口 viewport。主图后处理开启时，应先回到默认画布再叠小窗。</td>
+</tr>
+<tr>
+<td>练习函数 <code>previewRect(width,height) → {left,bottom,width,height}</code>、<code>belongs(point,rect) → boolean</code></td>
+<td>输入均为绘图像素；点可用连续值。前者给试验副本选最大边长 150 的窗口，后者含左/下、不含右/上。成品按短边的 0.36、舍入取边长，勿硬套工作台固定的 150。将同一矩形传给绘制和拾取，可避免视觉窗口与事件窗口错开。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">一台能绕模型转动的相机需要什么几何与照明？</h3>
+<ul>
+<li><code>new T.PerspectiveCamera(fov,aspect,near,far)</code> 返回透视相机；fov 是竖直视场角<strong>度数</strong>，aspect 是该小窗宽/高，0 &lt; near &lt; far，用场景单位。<code>new T.PerspectiveCamera(38,1,0.1,20)</code> 适合正方形工作台。改 aspect 或 fov 后执行 <code>camera.updateProjectionMatrix():void</code>。轨道角参数反而以<strong>弧度</strong>输入 Math.sin/cos。<code>camera.position.set(x,y,z) → Vector3</code> 写相机位置，<code>camera.lookAt(x,y,z):void</code> 的参数是世界空间目标。路径 (3.2 sin θ,1.7,3.2 cos θ) 让水平半径恒定，转 30° 加 π/6。若改成长条小窗，修改视口的同时也改相机 aspect。</li>
+<li><code>new T.TorusGeometry(radius,tube,radialSegments,tubularSegments,arc=2π)</code> 返回环形几何。两个半径用场景单位；radialSegments 是管道截面的分段数，tubularSegments 是大环沿周向的分段数，arc 用弧度。成品 (1,0.21,14,8) 将最后的 8 增至 32 才会使大环轮廓更平滑。<code>new T.BoxGeometry(w,h,d)</code> 的三项是完整边长；中心舱为 (0.72,0.72,0.6)。工作台为提高点选可辨性另取尺寸。</li>
+<li><code>new T.MeshStandardMaterial({color,metalness,roughness})</code> 提供受光材质，金属度和粗糙度系数通常取 0–1。<code>new T.DirectionalLight(color,intensity)</code> 返回方向光，方向由位置朝目标（此处在原点）决定；游戏位置为 (3,4,6)，强度 3。<code>new T.AmbientLight(color,intensity)</code> 给各方向提供环境光，游戏强度 1。灯和模型必须加入同个待渲染场景。对照工作台使用 <code>new T.MeshNormalMaterial()</code>，直接把法线方向编码为颜色，无需灯光，适合先核对几何和朝向。</li>
+<li><code>new T.Mesh(geometry,material)</code> 产生可加入场景的节点；<code>station.add(hub) → station</code> 使中心舱继承外环变换。<code>node.visible:boolean</code> 控制渲染树可见性。<code>new T.OctahedronGeometry(radius,detail=0)</code> 按中心到顶点距离生成练习的能源晶体；detail 是细分层数。复用同一晶体，通过 <code>material.color.setHex(0x60e1ca) → Color</code> 改颜色，输入为十六进制 sRGB 颜色值。移除检视组件时对独占几何和材质 dispose；仅闭窗时可保留二者供下次复用。<a href="https://github.com/mrdoob/three.js/blob/r170/src/cameras/PerspectiveCamera.js">r170 透视相机</a> · <a href="https://github.com/mrdoob/three.js/blob/r170/src/geometries/TorusGeometry.js">环形几何参数</a></li>
+</ul>
+<h3 id="api-topic-3">点中某一块模型，怎样把结果交回 UI？</h3>
+<ol>
+<li>DOM 的 <code>canvas.addEventListener(&#39;pointerdown&#39;,handler)</code> 向目标登记处理，返回 void。PointerEvent 的 clientX/clientY 以浏览器视口左上角为原点、单位为 CSS 像素。<code>canvas.getBoundingClientRect() → DOMRect</code> 提供同一个坐标系中的边界。本工作台无边框，先按绘图尺寸与 CSS 尺寸的比值换算，再翻转 y。正文自编的 <code>pointInPreview(event,canvas,viewport) → {nx,ny}|null</code> 将在窗外的事件还给主图；小窗内输出连续的 NDC。</li>
+<li><code>new T.Vector2(nx,ny)</code> 建立无单位的二维坐标；<code>new T.Raycaster()</code> 建立可重用查询对象。<code>ray.setFromCamera(ndc,camera):void</code> 按此视口的相机构造射线，原点/方向写入 ray.ray。须使用已更新姿态与投影的相机。小窗中心先验证得到 (0,0)，这一关错不必调整模型。</li>
+<li><code>ray.intersectObjects(objects,recursive=true,optionalTarget?) → Intersection[]</code>。objects 为候选节点数组，recursive 控制是否遍历子树，第三项可传复用的结果数组（每次使用前将 length 清零）。返回按距离从近到远的交点，空数组表示没有命中；hit.object 是具体相交对象，hit.point 是世界点，hit.distance 是世界单位距离。工作台用 [station,hub],false；成品层级可用 [station],true。若只想选择可交互物体，应由业务筛选候选对象；材质透明与层叠像素不会自动转成穿透拾取规则。</li>
+<li>教学控制器 <code>openInspector(id):void</code>、<code>closeInspector():void</code>、<code>syncInspector():void</code> 属于结业改造。传合法整数 0、1、2；空 select.value 用空串，与 ID 0 分开。打开记录自己是否从 playing 触发暂停，关闭只在这次检视确实暂停过世界时恢复；syncInspector 写 DOM 的 hidden/disabled/value。将 <code>options.inspectId</code> 传给自编 renderer.render，由它决定哪些节点 visible。检查“已暂停→看 A→换 B→退出”的最终 phase 应仍为 paused；此时射线、相机、颜色和世界阶段可以各自独立验收。<a href="https://github.com/mrdoob/three.js/blob/r170/src/core/Raycaster.js">r170 Raycaster</a> · <a href="https://www.w3.org/TR/pointerevents3/">Pointer Events</a> · <a href="../labs/walkthrough/25.js">点选工作台</a> · <a href="../game/three-renderer.js">实际双视口</a></li>
+</ol>
+<h3 id="api-topic-4">两个视图共用哪个对象，又分别保存什么？</h3>
+<p><code>new T.WebGLRenderer({canvas,alpha:false,antialias:false}) → WebGLRenderer</code> 从网页取得画布，指定不透明背景并关闭多重采样。两个视图共用这一个渲染器，因此绘制小窗前必须设置小窗的视口与裁剪状态。<code>renderer.setSize(w,h,updateStyle=true) → undefined</code> 按渲染器当前像素比设置整幅缓冲；工作台的 <code>setSize(600,300,false)</code> 保留页面已有的 CSS 尺寸。把小窗从 150×150 放大时，应改前面的矩形及对应相机参数；若传给 setSize，整幅画布都会改变。</p>
+<p><code>new T.Scene() → Scene</code> 创建场景根节点，无参数。游戏把主地图、全屏处理、小窗舱体分别放在不同场景中。<code>scene.add(station,hub) → scene</code> 把两个节点挂为兄弟；<code>station.add(hub) → station</code> 则建立父子关系，旋转外环时中心舱会随之转动。最后 <code>renderer.render(scene,camera) → undefined</code> 消费指定场景和相机，在当前目标与视口内绘制。若把另一台相机仍配回主场景，小窗可能显示一角地图；先核对这一对实参，再改灯光。<a href="https://github.com/mrdoob/three.js/blob/r170/src/scenes/Scene.js">r170 场景</a> · <a href="../labs/walkthrough/25.js">双视口工作台</a></p>
+<p class="start"><a href="retrieval.html#task-9">试做性能、时钟、恢复与迁移题</a>。先写自己的预测，再看提示。</p></article><div class="pager"><a href="24.html">← 24　替换整套渲染层：实例、离屏目标和资源释放</a><a href="advanced.html">选读　把每帧反复搬运的数据留在 GPU →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

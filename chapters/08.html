@@ -1,0 +1,281 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>08　用四个顶点拼成一个矩形</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details open><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a aria-current="page" href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/08/start.html">打开动手起始页</a><a href="../labs/08/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="08.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>08　用四个顶点拼成一个矩形</h1>
+<p>飞船的面板、屏幕贴图和大量二维物体都从矩形开始。WebGL2 的图元模式里没有直接画四边形的 QUADS，可以用两个三角形拼起来。<a href="../labs/08/index.html">观察索引矩形完成版</a>，分别把滑块设为 3、4、5、6。你只会看到两个完整形状阶段。接下来把“存了几个顶点”和“请求取几个顶点”分开计算。</p>
+<figure><a href="../figures/08-quad.svg"><img loading="lazy" src="../figures/08-quad.svg" alt="两个三角形与共享角点编号"></a><figcaption>两个三角形与共享角点编号</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（4）</summary><ol><li><a href="#section-1">工作台：用调用结果验证“编号”究竟索引哪一份数据</a></li><li><a href="#section-2">什么时候可以共享，什么时候必须拆点</a></li><li><a href="#section-3">资产导入实训：位置表和贴图坐标表有不同的编号</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：用调用结果验证“编号”究竟索引哪一份数据</h2>
+<p>复制<a href="../labs/08/start.html">单三角形起始页</a>为同目录 practice.html，在本地服务中访问。这个页面已经创建 WebGL2 程序、选好 VAO、在槽 0 接了一个 vec2 位置缓冲，并用 drawArrays 画三个顶点。保留编译器和固定颜色片元程序，下面每次刷新应看到一个可辨认的结果。先做无索引版，再把它改成索引版，才能量出改动究竟省了什么。</p>
+<h3>第一步：展开两个三角形，先保住可见结果</h3>
+<p>替换动手区的 attribute 调用和最后的绘制，但保留创建程序与 vao 的行。这里的 a、b、c、d 是普通 JS 数组，展开运算符把两个分量放进统一的数据流。A 在左下角；从 A 沿底边往右走到 B，再沿右边往上到 C，转向为逆时针。第二个三角形从 A 沿对角线到 C，最后去左上角 D。</p>
+<pre><code class="language-js">const a=[-.7,-.5], b=[.7,-.5], c=[.7,.5], d=[-.7,.5];
+attribute(0,[...a,...b,...c, ...a,...c,...d],2);
+begin();
+gl.drawArrays(gl.TRIANGLES,0,6);
+</code></pre>
+<p>先只取三个顶点，预期右下半块。再使用 first=3、count=3，预期左上半块。恢复 first=0、count=6，二者合并成实心矩形。这个控制实验可检验几何本身。若这里就缺面，不必先怀疑还没加入的索引。每个属性记录占两个 float，共八字节。把六条记录从 CPU 移交给 WebGL 用了 48 字节，其中 A 和 C 各抄了两次。更复杂的角色里一条记录还带 UV、法线、关节和权重，重复的代价会随着记录变长而增大。</p>
+<h3>第二步：用 JS 下标模拟 GPU 要做的读取</h3>
+<p>先关闭图形思维，把四个角装在 JS 二维数组中。下面的循环产生的十二个浮点值应与刚才完全相同。它可以直接粘贴进控制台。自行将最后一个 3 改为 2，输出末尾会出现两个 C。此时你已经能在不看画布的情况下预测少掉哪一半。</p>
+<pre><code class="language-js">const points = [[-.7,-.5],[.7,-.5],[.7,.5],[-.7,.5]];
+const order = [0,1,2, 0,2,3];
+const expanded = order.flatMap(index =&gt; points[index]);
+console.table(order.map((index,i)=&gt;({
+  element:i, vertex:index, x:points[index][0], y:points[index][1]
+})));
+console.log(expanded);
+</code></pre>
+<p>注意表格首两列不是同一个计数器。element=3 表示“这一次提交中第 4 个索引”，它的值仍是 0，因此读取顶点 0。element=5 的值为 3，这才去读取顶点 3。图元装配阶段依旧每三项组为一组三角形。WebGL 并不提供“值相同就自动合并”的规则。索引来自你或模型文件明确给出的表，写错一个编号不会帮你找最近的正确顶点。</p>
+<p>索引方式从概念上等价于上面的循环，却无需在绘制前先生成 expanded 这个 CPU 数组。还要区分“提交六个索引”和“顶点着色器必定执行六遍”。实现可能复用已变换顶点的结果，缓存命中与具体硬件等因素有关。能从 API 参数中肯定的是六个元素参与图元组装；不要把这次 draw 的顶点程序调用次数写死在性能预算里。</p>
+<h3>第三步：把顶点表与编号表分别上传</h3>
+<p>回到 practice.html，控制台的 JS 模拟不用粘入文件。保留 a、b、c、d 的声明，从其下一行的 attribute 调用替换到动手区末尾，旧的 begin 和 drawArrays 一并移除。这样文件中只剩一个负责绘制的命令。刷新时本步骤仍可先用 drawArrays(TRIANGLES,0,3) 看原来的第一张面，确认新的顶点表正确，然后换成最后的 drawElements。</p>
+<pre><code class="language-js">attribute(0, [...a,...b,...c,...d], 2);
+const ebo = gl.createBuffer();
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+const order = new Uint16Array([0,1,2, 0,2,3]);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+begin();
+gl.bindVertexArray(vao);
+gl.drawElements(gl.TRIANGLES, order.length, gl.UNSIGNED_SHORT, 0);
+</code></pre>
+<p>第一次 bindBuffer 的 target 选择操作位置，第二个参数 ebo 是对象。bufferData 的 target 决定此时给哪个已绑定对象建立存储，第二项 order 提供字节内容，第三项提示使用模式，不负责把数据写到哪个对象。函数返回后修改 JS 里的 order 不会穿透到 GPU；除非再次上传，画面将沿用旧表。WebGL 缓冲本身没有“我是 Uint16Array”的标签可让 draw 自动推断类型，所以 drawElements 的 type 要和实际编码成对维护。</p>
+<p>与给属性设置指针比较一次：调用 vertexAttribPointer 时，它会把当前 ARRAY_BUFFER 对象记录在当前 VAO 的某个属性槽里；以后再绑定其他 ARRAY_BUFFER 并不直接改变这个槽。ELEMENT_ARRAY_BUFFER 的绑定本身就是当前 VAO 保存的一项状态。若切换另一个 VAO，元素缓冲的来源也会跟着变。通常将 <code>bindVertexArray(vao)</code> 放在每种几何的绘制入口，既恢复位置与其他属性，也恢复对应的编号表。两个 VAO 若都要用同一份编号，也可分别绑定同一个元素缓冲。如果在仍选中 vao 时把 ELEMENT_ARRAY_BUFFER 绑定到 null，这项记录会从 vao 上清掉；想结束配置可以切换 VAO，不能把清空元素绑定当作惯用收尾。</p>
+<h3>第四步：读一次子范围，弄清“个数”与“偏移”的单位</h3>
+<figure><a href="../figures/08-indices.svg"><img loading="lazy" src="../figures/08-indices.svg" alt="六个 16 位索引的字节地址"></a><figcaption>六个 16 位索引的字节地址</figcaption></figure>
+<p>把缓冲想成十二个独立的字节格子。元素编号 0、1、2、3、4、5 的起始字节为 0、2、4、6、8、10。只画左上半块需要跳过前三个 16 位数，因此偏移量是 6，count 是 3。若改成 Uint8Array，六项共占六字节，同样跳三项应传偏移量 3，并把 type 改为 UNSIGNED_BYTE。偏移=3 配 UNSIGNED_SHORT 是未对齐，无法用来表达“从第三个索引开始”。</p>
+<pre><code class="language-js">function drawRange(firstElement, numberOfElements) {
+  const byteOffset = firstElement * order.BYTES_PER_ELEMENT;
+  gl.bindVertexArray(vao);
+  gl.drawElements(gl.TRIANGLES, numberOfElements, gl.UNSIGNED_SHORT, byteOffset);
+}
+begin();
+drawRange(3,3);
+</code></pre>
+<p>再用一个极小输入检验类型。保持数据为 Uint16Array，在这个实验的常见小端平台，只把 draw 的 type 改为 UNSIGNED_BYTE 且 offset=0，前六个字节按一字节一项会读成 [0,0,1,0,2,0]。两组都有重复角，矩形消失。数据没有损坏，同一串字节换了读取宽度就会改变结果。用 new Uint8Array(order.buffer) 看实际字节次序，恢复原类型后再做下一步。</p>
+<p>当目的是观察指定半块，上面的 begin 不能省，否则之前的整矩形还留在同一帧里，使你误以为子范围无效。计算边界也有两个层面。首先要满足 offset + count × 元素字节数 ≤ 元素缓冲大小；其次读取到的每个普通顶点编号都要能在启用且被程序读取的属性流中找到完整记录。本例四条 vec2 只支持编号 0–3。以有效编号 2 为例，它在位置表的起始地址是 2×8=16，读得右上角 (0.7,0.5)。反过来，第六项若写成 7，索引表本身依然不越界，但按编号去取位置时就越界。对唯一一份正确数据的断言应同时检查两层。</p>
+<table>
+<thead>
+<tr>
+<th>drawElements 参数</th>
+<th>本例的值</th>
+<th>修改会改变什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>mode</td>
+<td>TRIANGLES</td>
+<td>按三个元素组成一个独立三角形；LINES 则按两个元素成段</td>
+</tr>
+<tr>
+<td>count</td>
+<td>6</td>
+<td>从给定偏移提交多少个元素，可以为零</td>
+</tr>
+<tr>
+<td>type</td>
+<td>UNSIGNED_SHORT</td>
+<td>按照 16 位无符号数解码，改变它不会自动转码已有数据</td>
+</tr>
+<tr>
+<td>offset</td>
+<td>0</td>
+<td>从元素缓冲开头跳过多少字节，必须满足该元素类型的对齐条件</td>
+</tr>
+</tbody></table>
+<p>为什么 count=4 不会多出一条独立的斜线？图元种类仍是 TRIANGLES，末尾那一项不能独自组成三角形。想看网格边缘，可临时建立线段索引表 [0,1,1,2,2,3,3,0,0,2] 后用 LINES 取十个元素。直接将三角形的原表交给 LINES，则产生三对 [0,1]、[2,0]、[2,3]；缺少的边不会由 API 自动补齐。</p>
+<h3>第五步：只改一个编号，无需重传所有位置</h3>
+<p>在原 order 已上传之后，于文件末尾追加赋值，把 order[5] 从 3 改成 2；不要改最初的数组字面量。两种修改位置会导致完全不同的结果。若仅给 JS 数组赋值后调用 drawRange(0,6)，你仍会看到完整矩形，因为 GPU 存储尚未改变。按下面顺序给第六个编号所在的两个字节打补丁。成品的故障开关正是这样实现的，只用动态使用提示表达它会被频繁改写。两种提示都允许更新。</p>
+<pre><code class="language-js">order[5] = 2;
+gl.bindVertexArray(vao);
+gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 5 * order.BYTES_PER_ELEMENT,
+                 order.subarray(5, 6));
+begin();
+drawRange(0,6);
+</code></pre>
+<p>bufferSubData 的第一个参数找当前绑定的目的缓冲，第二个参数以字节计目的偏移，第三个参数提供待复制视图。subarray(5,6) 的两个端点以元素计，右端不包含，故其 byteLength 为 2。若误传整个 order，试图从字节 10 写入 12 个字节，原存储没有这个空间。把 order[5] 恢复成 3 并同样上传，第二张面就回来了。更新前先绑定正确 VAO 特别重要；若之前的调试用线框另建过 VAO，就可能把补丁写进线框的元素缓冲。</p>
+<figure><a href="../figures/08-compare.png"><img loading="lazy" src="../figures/08-compare.png" alt="实验对照：最后一个索引重复后，只剩右下方三角形"></a><figcaption>实验对照：最后一个索引重复后，只剩右下方三角形</figcaption></figure>
+<p><strong>自己做。</strong> 改用连接右下与左上的对角线，写出同样保持逆时针的六个编号，再写出只绘制最后一组三角形的调用。用哪组参数能快速核对新对角线？</p>
+<p><strong>参考答案。</strong> 可用 [0,1,3,1,2,3]。最后一组用 <code>gl.drawElements(gl.TRIANGLES,3,gl.UNSIGNED_SHORT,6)</code>。先画前三个索引，斜边应从右下通向左上；再画全部六个，外轮廓仍为矩形。若只看完整且同色的矩形，对角线方向变化不会显现。</p>
+<h2 id="section-2">什么时候可以共享，什么时候必须拆点</h2>
+<p>想象你现在加上每顶点颜色，要求沿矩形对角线一侧纯红、一侧纯蓝。对角线两端 A 和 C 既属于红面也属于蓝面。同一个索引会同时查位置槽 0、颜色槽 1 和其他每顶点属性槽；即使它们来自不同 buffer，也始终使用同一编号。仅增加一个独立颜色缓冲，并不能让位置用索引 0 而颜色用索引 4。可行方案是把 A、C 各复制一份，带上不同颜色。两组完整记录可以具有相同位置和不同颜色。若两个面本来就作为两次 draw 提交，也可以使用不同 uniform 着色，代价是多了一次绘制。选择方法要看需要硬边的是材质、法线、UV 还是只是整个物体着色。</p>
+<p>先算实验的四角矩形：顺序位置表占 6×8=48 字节，索引版占 4×8+6×2=44 字节，省下四个字节。一个编号只需两字节，却引入一份额外的编号表，所以顶点极少时节约有限。再做一个规模推导。一块横向 10 格、纵向 5 格的平面，每格两个三角形、每个三角形三个角，共 300 次顶点引用。相邻格角可共享时只有 (10+1)×(5+1)=66 个独立顶点。每条记录若占 32 字节，直接展开需要 9,600 字节，16 位索引方案需要 66×32+300×2=2,712 字节。这个估算只比较几何数据存储，渲染速度还受片元覆盖、属性带宽和驱动等影响。小矩形只省四字节与大网格明显节省并不矛盾。</p>
+<p>用有符号面积判断一个面的绕序：对三点 A、B、C 计算 (Bx−Ax)(Cy−Ay)−(By−Ay)(Cx−Ax)。本例 A→B 是 (1.4,0)，A→C 是 (1.4,1)，结果 +1.4，表示在 x 向右、y 向上的平面逆时针。将两个编号交换立刻变成负数。默认未剔除背面，负数仍然可以上色；若开启 CULL_FACE，默认保留正面的逆时针绕序，交换后这一张面就消失。退化索引 [0,2,2] 的结果是 0，关掉剔除也救不回来。这是区分“面翻过来”和“面根本没有面积”的一个实验。</p>
+<p><strong>诊断任务。</strong> 对同一个缺左上角的截图，提出三次观测来区分 index count 小于六、一个面退化、一个面被剔除。先打印 count 与实际提交的 order 子范围。如果小于六就无法拼出第二个完整三角形；若元素已齐，计算两组三角形的有符号面积并对照输出；最后暂关剔除重新绘制。面积为负且关掉剔除后恢复，说明索引顺序或上游坐标变换翻转了正面。面积为零且关剔除后仍缺面，优先看重复编号或位置重合。这样每次试验都在缩小原因的范围。</p>
+<p><strong>独立构建：两格连排的面板。</strong> 左到右三列 x 为 −0.8、0、0.8，上下两行 y 为 −0.4、0.4。先给底行从左到右编号 0、1、2，再给顶行编号 3、4、5。用六个共享顶点，画出两个连在一起的矩形，只把右格显示成亮色。有多少索引？如果两个 draw 共用同一张索引表，第二次偏移是多少？</p>
+<p><strong>分步核对。</strong> 左格可用 [0,1,4,0,4,3]，右格 [1,2,5,1,5,4]，每个三角形都沿逆时针。总共十二个索引。第一个 draw 取六项，第二个从元素 6 开始取六项，所以 Uint16Array 的字节偏移为 12。将固定片元色改成 vec3 uniform，分别在两次 draw 前设置颜色，中间不清屏。共享边两侧可用不同颜色，因为颜色随绘制改变。给第二次错误地传 offset=6 时将取 [0,4,3,1,2,5]，恰好又是两组三角形，命令合法但每格只有一半改变颜色。用这个具体输出向同伴解释“错单位也可能不报错”。</p>
+<h2 id="section-3">资产导入实训：位置表和贴图坐标表有不同的编号</h2>
+<p>建模文件可能让同一空间位置在第一张面上取图片左边、第二张面上取图片右边。文件能够分别保存“位置编号/纹理编号”，但 WebGL 的一条元素索引要一起选择所有顶点属性。如何在不丢图像接缝的前提下导入？把每个角需要的整套属性编号组合成键，建立一张新的联合顶点表。从简单例子开始：第一组三角形的三个角为 (位置0,纹理0)、(位置1,纹理1)、(位置2,纹理2)；第二组为 (位置0,纹理4)、(位置2,纹理2)、(位置3,纹理3)。虽然第一项的位置0是同一处，纹理编号却不同，因此完整顶点不可共享；而位置2与纹理2的组合可以直接重用。</p>
+<p>从左到右走一遍六个角。第一次遇到前三种组合，分配新索引 0、1、2。第二张面第一个组合与已有位置0对应的纹理不同，分配新索引 3；下一个组合已见，取旧索引 2；最后一个组合分配 4。于是新的索引表为 [0,1,2,3,2,4]，新顶点表有五条位置与五条 UV。每一处相同索引都对应完全相同的数据，GPU 可以按一条编号正常取数。下列普通 JS 函数会产生这两张表，先运行观察，再自己为组合增加法线编号。</p>
+<pre><code class="language-js">function joinCorners(corners) {
+  const lookup=new Map(), records=[], elements=[];
+  for(const [positionIndex,uvIndex] of corners) {
+    const key=positionIndex+&#39;/&#39;+uvIndex;
+    if(!lookup.has(key)) {
+      lookup.set(key,records.length);
+      records.push({positionIndex,uvIndex});
+    }
+    elements.push(lookup.get(key));
+  }
+  return {records,elements};
+}
+console.log(joinCorners([[0,0],[1,1],[2,2],[0,4],[2,2],[3,3]]));
+</code></pre>
+<p>这里依据的是离散的资产编号。如果直接用浮点位置拼字符串或按坐标距离合并，每一个容差设定都意味着一个几何决策：两块本该独立的接缝可能被焊到一起，法线与 UV 也可能被错误吞掉。若确实要做“焊接顶点”的资产优化，应明确哪些属性允许误差、误差单位与视觉验收，而不是在上传前把相同位置强行合成。以后用纹理做精灵图集时，矩形不同边界位置经常看起来完全重合但对应不同子图；保留联合键能直接避免跨图串色。</p>
+<h3>网格生成器：用小尺寸反推一般式</h3>
+<p>在两格连排练习基础上，写一个参数化的道路面板。横向列数 columns 表示有多少个单元格；顶点每行有 columns+1 个。第 row 行第 col 列角点的编号等于 row×(columns+1)+col。一个格的左下、右下、左上、右上分别为 start、start+1、start+stride、start+stride+1。取两组逆时针三角形 [左下,右下,右上] 和 [左下,右上,左上]，可以生成任意尺寸的平面。顶点坐标可另由行列归一化映射到世界范围，索引完全不需要知道它被放大了几倍。</p>
+<pre><code class="language-js">function makeGridElements(columns,rows){
+  const out=[];
+  for(let row=0;row&lt;rows;row++){
+    for(let col=0;col&lt;columns;col++){
+      const lo=row*(columns+1)+col, hi=lo+columns+1;
+      out.push(lo,lo+1,hi+1, lo,hi+1,hi);
+    }
+  }
+  return out;
+}
+console.log(makeGridElements(2,1));
+</code></pre>
+<p>先用 1×1 验证会得到 [0,1,3,0,3,2]。它与前面的 [0,1,2,0,2,3] 看起来不同，原因在于这里按行编号、前面沿四边走一圈编号；画成坐标图，两者仍是同一条对角线。再用 2×1 验证长度十二、最大编号五。最后用 2×2 验证长度二十四、最大编号八，所有索引落在九个顶点记录中。仅用 1×1 测生成器会漏掉“每行跨距写成 columns”的错误，单行的右侧第一个格不一定明显，第二行才会让位置错得更明显。</p>
+<p>什么时候该把 Uint16Array 改成 Uint32Array？先看最大实际使用的顶点编号，再看元素数，二者没有必要同时越界。一个高度重复的网格可能有十万项索引，却只用一千个独立顶点；十万项本身不会令每个索引的数值变大。还需考虑 WebGL2 的固定索引图元重启：所选无符号类型的最大值用作重启标记，如 16 位类型的 65535，不应当作为普通顶点编号发出。因此常见的检查是最大普通编号小于 65535 才使用 16 位，否则改为 32 位并更新 drawElements 的 type 与字节偏移。若先把原始数字塞进小类型再检查，溢出的数字已经被截断，最大值信息可能丢失。导入器应先检查整数有效性和范围，再选择类型和复制。</p>
+<h3>多个物体合并时，起始字节偏移不能替代顶点基号</h3>
+<p>两个矩形各有四个不同位置，分别拥有局部索引 [0,1,2,0,2,3]。为了少管理几个对象，你把两份位置首尾串起，把两份索引也首尾串起，打算分两次调用画。第二次将索引偏移设为十二字节，却发现画出的还是第一个矩形。按两个表追踪就能解释：偏移只从元素缓冲跳到第七项，而第七项存的仍是局部编号0。位置指针还指向整块顶点缓冲起点，第0号仍然是第一份位置。若两个 draw 使用相同的属性指针，应将第二组索引重写为 [4,5,6,4,6,7]。另一做法是给第二份几何设置不同的属性数据起点，让它的记录0正好落在第二份位置上。二者都能工作，选一种约定并在批处理元数据中记录清楚。</p>
+<p><strong>诊断演练。</strong> 你从外包模型里只抽出第二组材质时顶点飞散，而绘制整个模型时外形正确。先取子范围的前三项，记录字节地址、解码出的编号、按该编号取得的位置三个阶段。若读出的编号是第一组末尾的几个数，通常是子范围单位混错；若编号都是合理的小数值但位置来自相邻物体，则检查是否还要加顶点起始号；若位置对而颜色或纹理错，检查所有属性是否使用同一套重排后的记录。一次从表中抽样比同时切换 type、步幅和面剔除更有区分能力。</p>
+<p><strong>独立选择。</strong> 一个粒子发射器只画彼此独立的三角形，三个角的位置、颜色、速度都随粒子独立生成；另一个地形由大量相邻小格组成，格角的位置和高度相同。哪一个优先建立共享顶点表？列出你要收集的两个指标。地形上的硬折痕会怎样改变判断？</p>
+<p><strong>解法。</strong> 地形通常能大量复用完整角点，先统计联合属性记录的唯一数量，按记录字节数和索引宽度计算两种数据布局的内存，再测真实帧中的提交与绘制耗时。独立粒子若几乎没有可复用的完整记录，索引表只增加额外读取，可直接顺序提交，或检查是否能让相同基础三角几何按实例绘制。硬折痕两侧若需要不同法线，要拆开对应顶点，唯一记录数上升，因此不能只按位置数预估节省。请将自己对“复用”的解释落到一条具体记录上，一旦有某个属性不一致，这一对就没有被同一编号复用的条件。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">四条位置记录与六个顶点编号，要分别保存在哪里？</a></li><li><a href="#api-topic-2">要画编号表中下标 3 至 5 的三项，从哪个地址开始读？</a></li><li><a href="#api-topic-3">为何只改 JS 数组还看见整块板，上传后却只剩半块？</a></li><li><a href="#api-topic-4">本章示例还调用了哪些基础接口？</a></li></ul></details>
+<h3 id="api-topic-1">四条位置记录与六个顶点编号，要分别保存在哪里？</h3>
+<p><code>gl.createBuffer() → WebGLBuffer 或 null</code> 为位置表与编号表分别创建对象。<code>gl.bindBuffer(target,bufferOrNull) → void</code> 在指定绑定点选择对象，本例位置用 ARRAY_BUFFER，编号用 ELEMENT_ARRAY_BUFFER。编号绑定属于<strong>当前 VAO</strong>；先 <code>gl.bindVertexArray(vao)</code>，再 <code>gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ebo)</code>。若要查看另一个对象的表，先切到那份 VAO 再问绑定状态；在原 VAO 上把元素缓冲解绑会清掉它的记录。</p>
+<p><code>gl.bufferData(target,dataOrByteSize,usage) → void</code> 给当前绑定对象建立或重建存储。本章 <code>new Uint16Array([0,1,2,0,2,3])</code> 生成六个无符号 16 位元素、共十二字节；把视图传作第二项会上传这些字节。若第二项为一个数，则表示需要的字节容量，不会自动填入这份索引。第三项为用途提示，故障开关经常改末项可用 DYNAMIC_DRAW。位置槽仍按 <code>gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)</code> 从位置缓冲紧密读取 vec2；六个编号从未作为新的坐标交给该槽。</p>
+<h3 id="api-topic-2">要画编号表中下标 3 至 5 的三项，从哪个地址开始读？</h3>
+<p><code>gl.drawElements(mode,count,type,offset) → void</code>。mode 选如何组装从表中读出的顶点，如 TRIANGLES；count 是索引元素个数；type 指无符号元素宽度，WebGL2 核心支持 UNSIGNED_BYTE、UNSIGNED_SHORT、UNSIGNED_INT；offset 为从当前 VAO 的元素缓冲起点算起的非负<strong>字节</strong>偏移，须按 type 的宽度对齐。调用前选用已链接程序、匹配 VAO 与足够的元素和属性存储。用零起始的元素 3、4、5 画左上半板：<code>gl.drawElements(gl.TRIANGLES,3,gl.UNSIGNED_SHORT,6)</code>。偏移 6 跳过三个 16 位编号，读取 [0,2,3]，并不自动给每个顶点编号加三。</p>
+<p>对照 <code>gl.drawArrays(mode,first,count) → void</code>：它直接使用连续的顶点编号，first 以记录为单位，参数中没有索引表宽度。四条位置做展开练习时，先在 CPU 复制为六条再顺序画；索引版则保留四条、另读六个索引。用这项差异排查模型材质子范围时，要分别写下“跳过几个编号”和“第一个读出的编号是多少”。例如类型从 16 位改成 8 位后，跳三项的 offset 应改为 3；供上传的数组也须改成 Uint8Array，单改 draw 的 type 会把原字节重新解释。</p>
+<h3 id="api-topic-3">为何只改 JS 数组还看见整块板，上传后却只剩半块？</h3>
+<p><code>gl.bufferSubData(target,dstByteOffset,srcView) → void</code> 覆盖目标对象的现有字节，不扩容。设置 <code>order[5]=2</code> 只改 CPU 数组。选中正确 VAO 后调用 <code>gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,10,order.subarray(5,6))</code> 才修改 GPU 可见存储：目的偏移 10 字节，源视图取元素 [5,6)，恰好两字节，占用目的 [10,12)。成品实验中数组名为 indices，原理相同。重新清屏并画六项，第二组 [0,2,2] 面积为零，消失属于合法结果。若把偏移错设为 12，则写入越界，原存储不会因此扩大。</p>
+<p>快速分辨两张表的容量：选择正确 VAO，用 <code>gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER,gl.BUFFER_SIZE)</code> 取得元素存储字节数，预计 12；位置缓冲绑定到 ARRAY_BUFFER 后用同一查询方式应得 32。此查询能检验可读区间，不能证明编号语义正确。为文字网格或地形导入索引时，还要查最大普通顶点编号是否对应有效属性记录，以及相同位置是否因 UV、颜色或法线不同而需要拆点。WebGL2 固定重启编号占用所选类型的最大值，生成普通编号时一并排除。<a href="https://registry.khronos.org/webgl/specs/2.0.0/">WebGL 2.0 索引绘制与顶点数组对象</a> · <a href="https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glDrawElements.xhtml">Khronos ES 3.0 · glDrawElements</a></p>
+<h3 id="api-topic-4">本章示例还调用了哪些基础接口？</h3>
+<p>读配套源码时，可按执行阶段展开。签名中的 <code>void</code> 表示 JS 得到 <code>undefined</code>。下表的 p、vs、fs 分别代表已创建的程序、顶点及片元着色器，b、t、vao 分别代表缓冲、纹理及顶点数组对象。</p>
+<details><summary>源字符串怎样变成可使用的程序？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createShader(stage)</code> → WebGLShader 或 null</td>
+<td>stage 是阶段枚举，传 VERTEX_SHADER 或 FRAGMENT_SHADER。对象先有阶段，稍后才接源码。</td>
+<td><code>gl.createShader(gl.VERTEX_SHADER)</code> 为计算顶点位置取得句柄。若为空，停止用它组装程序。</td>
+</tr>
+<tr>
+<td><code>gl.shaderSource(shader, source)</code> → void</td>
+<td>shader 是已创建的阶段对象，source 是完整 GLSL 字符串，替换这个对象待编译的文本。</td>
+<td><code>gl.shaderSource(vs, vertexSource)</code> 用于首次载入或编辑源码；真正被驱动分析的字符串才有可靠的报错行号。</td>
+</tr>
+<tr>
+<td><code>gl.compileShader(shader)</code> → void</td>
+<td>唯一参数是已登记源码的阶段对象。提交该阶段的编译；此调用没有布尔返回值。</td>
+<td><code>gl.compileShader(vs)</code> 后查询该对象的 COMPILE_STATUS，再决定是否用它链接。</td>
+</tr>
+<tr>
+<td><code>gl.getShaderParameter(shader, pname)</code> → 依 pname 而定</td>
+<td>shader 是查询对象，pname 指要取的字段。COMPILE_STATUS 取布尔值，SHADER_TYPE 取阶段枚举。</td>
+<td><code>gl.getShaderParameter(vs,gl.COMPILE_STATUS)</code> 判断顶点阶段是否能单独通过编译。失败再读该阶段日志。</td>
+</tr>
+<tr>
+<td><code>gl.getShaderInfoLog(shader)</code> → string 或 null</td>
+<td>唯一参数是刚检查过的阶段对象；返回编译/诊断文本，可能是空串。</td>
+<td><code>gl.getShaderInfoLog(vs)</code> 配合实际 GLSL 的行号定位拼写或类型问题；有警告的成功编译也可能留下文本。</td>
+</tr>
+<tr>
+<td><code>gl.createProgram()</code> → WebGLProgram 或 null</td>
+<td>无参数；新对象用来保存要共同链接的着色阶段和它们的接口。</td>
+<td><code>gl.createProgram()</code> 为一个材质创建容器。要在编辑器中保留旧预览，可另建候选程序再尝试链接。</td>
+</tr>
+<tr>
+<td><code>gl.attachShader(program, shader)</code> → void</td>
+<td>把指定阶段对象挂到 program 上。程序持有这份关联，调用后尚需链接。</td>
+<td><code>gl.attachShader(p,vs)</code> 后给同一个 p 挂片元阶段 fs。用不同着色计算的材质可组装另一套程序。</td>
+</tr>
+<tr>
+<td><code>gl.linkProgram(program)</code> → void</td>
+<td>以这个程序现有的阶段生成可执行组合，检查跨阶段接口。成功重新链接后需要重新查 uniform location。</td>
+<td><code>gl.linkProgram(p)</code> 后查 LINK_STATUS；两段单独编译通过仍可能因接口不相配而链接失败。</td>
+</tr>
+<tr>
+<td><code>gl.getProgramParameter(program, pname)</code> → 依 pname 而定</td>
+<td>program 是已创建的组合，pname 指查询项。LINK_STATUS 得布尔值，ACTIVE_UNIFORMS 得数量。</td>
+<td><code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 决定能否用新组合替换已有材质。</td>
+</tr>
+<tr>
+<td><code>gl.getProgramInfoLog(program)</code> → string 或 null</td>
+<td>取指定程序的链接或校验诊断文本，可能为空。</td>
+<td><code>gl.getProgramInfoLog(p)</code> 能解释例如上一阶段输出 vec3 而下一阶段读取同名 vec2 的链接故障。</td>
+</tr>
+<tr>
+<td><code>gl.useProgram(programOrNull)</code> → void</td>
+<td>选择供后续 uniform 写入和绘制的已链接程序；传 null 清除当前程序选择。</td>
+<td><code>gl.useProgram(p)</code> 后再写该程序的位置参数。绘制另一种材质只需选其已链接的程序。</td>
+</tr>
+<tr>
+<td><code>gl.deleteShader(shaderOrNull)</code> → void</td>
+<td>给阶段对象设置删除标记。若仍挂接在程序上，实际释放可延后；传 null 无效果。</td>
+<td><code>gl.deleteShader(vs)</code> 可用于结束阶段对象的独立维护；已成功链接的程序仍可绘制。</td>
+</tr>
+<tr>
+<td><code>gl.deleteProgram(programOrNull)</code> → void</td>
+<td>释放程序资源；若仍为当前程序，实际删除会推迟到它不再使用。null 无效果。</td>
+<td><code>gl.deleteProgram(p)</code> 用于退出视图或移除旧材质；从自己的缓存里同时移除这个程序和它的位置句柄。</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary>顶点从哪块存储、按什么规则取？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createVertexArray()</code> → WebGLVertexArrayObject 或 null</td>
+<td>无参数。创建一份用于保留顶点属性槽配置和索引缓冲绑定的对象。</td>
+<td><code>gl.createVertexArray()</code> 为一种网格记录取数布局。仅创建不会让它立即成为当前 VAO。</td>
+</tr>
+<tr>
+<td><code>gl.enableVertexAttribArray(index)</code> → void</td>
+<td>整数 index 是当前 VAO 的属性槽号。开启后按该槽记录的指针从缓冲取值；布局另行配置。</td>
+<td><code>gl.enableVertexAttribArray(0)</code> 让 0 号输入逐项取位置。槽关闭时它会使用该槽的当前常量值。</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary>向哪个程序写参数，哪一次操作会影响整幅图？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.clearColor(r, g, b, a)</code> → void</td>
+<td>四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。</td>
+<td><code>gl.clearColor(0.1,0.2,0.3,1)</code> 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。</td>
+</tr>
+<tr>
+<td><code>gl.clear(mask)</code> → void</td>
+<td>mask 是位掩码，颜色、深度等位可按位或合并。清除受裁剪测试及相应写掩码约束。</td>
+<td><code>gl.clear(gl.COLOR_BUFFER_BIT)</code> 只清颜色；有深度且需要新开一帧时，还应决定是否同时清深度。</td>
+</tr>
+<tr>
+<td><code>gl.viewport(x, y, width, height)</code> → void</td>
+<td>四项均以绘制目标的像素计，x/y 为左下起点，宽高非负。改变的是裁剪后几何映入窗口的矩形。</td>
+<td><code>gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)</code> 用于回到主画布后恢复映射；单独 clear 不受这个矩形限制。</td>
+</tr>
+</tbody></table>
+</details>
+</article><div class="pager"><a href="07.html">← 07　插值与 uniform：两艘船共用一个程序</a><a href="09.html">09　找到指针下的像素 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

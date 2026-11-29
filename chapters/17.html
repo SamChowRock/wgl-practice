@@ -1,0 +1,477 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>17　从三角形实验到星港第一屏</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details open><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a aria-current="page" href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=17">打开分步实验</a><a href="../game/index.html?chapter=17">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="17.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>17　从三角形实验到星港第一屏</h1>
+<p><a href="../game/index.html?chapter=17">预览本阶段的静态星港</a> · <a href="../game/native.js">查看原生渲染器</a> · <a href="../game/scene.js">查看场景数据</a></p>
+<p>从这一章起，你会一直改同一款游戏。先看下图或打开静态星港，找出青色双环、一艘小船、三枚黄色能源和一片星点。拉宽窗口，停靠环仍然是圆的。此时没有倒计时，船也无需移动。<strong>我们先排除输入和时间这两个变量，只验证把一份世界数据画出来的能力。</strong></p>
+<figure><a href="../figures/17-run.png"><img loading="lazy" src="../figures/17-run.png" alt="原生 WebGL 2 的第一屏，留意双环的圆形和金色能源"></a><figcaption>原生 WebGL 2 的第一屏，留意双环的圆形和金色能源</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（12）</summary><ol><li><a href="#section-1">先搭一张只有一艘船的图，给自己留下四个检查点</a></li><li><a href="#section-2">从需求推到该修改哪一种 WebGL 状态</a></li><li><a href="#section-3">给自己写一个可替换的渲染入口</a></li><li><a href="#section-4">把字节传输和绘制参数逐项配对</a></li><li><a href="#section-5">第一步　选世界单位，确定谁保管位置</a></li><li><a href="#section-6">第二步　从一个物体追到一个像素</a></li><li><a href="#section-7">第三步　沿着生命周期找 API</a></li><li><a href="#section-8">从空白页自己接一次</a></li><li><a href="#section-9">亲自实现同一入口的最小版本，再看成品收走了哪一层工作</a></li><li><a href="#section-10">把单船渲染器用于另一个需求：可缩放的泊位图</a></li><li><a href="#section-11">动手修改</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先搭一张只有一艘船的图，给自己留下四个检查点</h2>
+<p>游戏首页有许多形状，适合看结果。动手时，请先打开<a href="../labs/walkthrough/index.html?chapter=17">单船装配台</a>。这个小实验只保留一艘船和三个动作：转动船、平移相机、增加同类物体。它让我们能分开回答四个问题：局部顶点对不对？世界摆放对不对？相机换算对不对？提交的实例数对不对？四个问题各有一项可手算的结果。如果一开始就同时导入模型、启动动画和监听输入，看到船不动时，你甚至还不能确定它有没有画在视口里。</p>
+<p><strong>第一关，先约定数据。</strong> 拿一张纸，画一支朝右的箭头，标出船心。现在希望把这个形状印在不同的位置，船体形状其实只需保存一次。设局部船尖为 (1.3,0)，上侧尾点为 (−0.85,0.64)，下侧尾点为 (−0.85,−0.64)，中间有一个凹进去的尾点 (−0.5,0)。把尖、上、凹组成一块三角形，再把尖、凹、下组成第二块。这份数据回答“它长什么样”；船心位于 (0,0) 和船有多大，属于本次摆放。以后设计字形、地图图标或机械零件也可用这一步判断：只改变摆放就能得到的副本，共享那一份形状；轮廓本身变了，才需要不同的顶点数据。</p>
+<p><strong>第二关，让画布上的一格有明确含义。</strong> 装配台使用 600×300 的绘图缓冲区，半视野为 (300,150)，相机在世界原点。于是 x 从 −300 到 +300 正好跨越 600 个绘图像素，y 从 −150 到 +150 正好跨越 300 个绘图像素。初始船心 (0,0) 在绘图位置 (300,150)。这是一个方便心算的标尺。浏览器窗口不够宽时，CSS 会把这张图按比例缩小；实验显示的读数仍然对应原来的 600×300 缓冲区。不要用尺子量 CSS 像素去否定这个读数。</p>
+<p><strong>第三关，挑一个能推到最后的点。</strong> 装配台把船放大 35 倍，即尖端离船心 45.5 单位。初始尖端边界在 (345.5,150)。按一次“旋转 90°”，局部向右的向量变成世界向上的向量，预期尖端到 (300,195.5)，中心还在 (300,150)。再按“移动相机 50”，你站到世界右边，同一条船应在屏幕上向左走 50 像素。现在船心 (250,150)，尖端 (250,195.5)。这里的尖端是连续平面上的边界点，读一个恰好在边上的像素可能受覆盖规则影响。实验特意在船心附近取实体内部的样本，用于检查颜色。点的坐标和像素的覆盖是两个不同的验证对象。</p>
+<p><strong>第四关，把“世界里应该有什么”与“现在有几次绘制”分别核对。</strong> 按“增加第二艘船”。橙色船中心放在世界 x=90，两艘船共用这一组局部顶点。该组的实例记录从一条增到两条，因此预期上传从 32 B 变成 64 B，调用数仍然是 1。画面只多出一个物体，却触及三件独立的事情：集合里多了一项，可读的数据区间加长，绘制命令的最后一个参数变大。只更新其中一个，经常会看到“调试器里确实存在第二艘，画面怎么只有第一艘”。后面我们就用这三项逐个查。</p>
+<figure><a href="../figures/17-workshop.png"><img loading="lazy" src="../figures/17-workshop.png" alt="旋转、移动相机、添加实例之后，中心像素仍能读到青色，字节数从 32 增到 64"></a><figcaption>旋转、移动相机、添加实例之后，中心像素仍能读到青色，字节数从 32 增到 64</figcaption></figure>
+<h2 id="section-2">从需求推到该修改哪一种 WebGL 状态</h2>
+<p>设产品需求为“一个停靠舱旁有两艘相同船，第二艘船有独立颜色”。先暂时遮住 API 名字，写出 GPU 对每个顶点需要知道什么。它要读一个局部二维坐标，要知道这一艘船的姿态，要知道它的颜色，还要知道这台相机看多宽。接下来按<strong>数据何时改变</strong>分类。局部坐标在画这艘船的六个顶点间改变；姿态和颜色在画完六个顶点后才换到下一艘；视野在整批绘制过程中保持相同。这个频率推导，直接确定了三种信息该从哪里送进去。</p>
+<table>
+<thead>
+<tr>
+<th>你从需求得到的事实</th>
+<th>合适的输入方式</th>
+<th>误用另一方式的后果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每个角的局部位置不同</td>
+<td>顶点属性，每消耗一个顶点读一行</td>
+<td>给一次绘制只设一个位置常量，三个角会挤在同一点</td>
+</tr>
+<tr>
+<td>同一艘船内尺寸不变，不同船之间可变</td>
+<td>实例属性，每开始下一个实例读一行</td>
+<td>若令它每顶点前进一行，第一艘船的三个角会使用不同船的姿态</td>
+</tr>
+<tr>
+<td>当前镜头对所有船一致</td>
+<td>program 的 uniform，提交整组前设置</td>
+<td>重复塞进每个顶点也能工作，但换镜头会迫使你更新大量相同数据</td>
+</tr>
+</tbody></table>
+<p>回忆第 7 章：只画两艘船时，也可以在两次绘制前分别设置姿态 uniform。这是合理的简单实现。需求如果变成五百艘同形船，同时想减少 JS 提交次数，就需要<strong>一次绘制里能切换五百份姿态</strong>。uniform 在一次绘制期间固定，这条约束才引出逐实例属性。选择依据是“同一次提交里谁与谁不同”。物体名字换成柱状图里的柱子，推理仍然成立。反过来，一千种不同网格、不同输出目标的元素，单凭数量大不能推出它们应放进同一个实例批次。</p>
+<p>现在还缺一个决定。缓冲区只是地址连续的字节，写在 JS 对象中的 size、angle、rgb 等名字不会传给 GPU。为让两个阶段对齐，约定一行包含八个 float。先算偏移再配属性：</p>
+<table>
+<thead>
+<tr>
+<th>相对本行开头的字节</th>
+<th>内容</th>
+<th>第二维度的解释</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0、4</td>
+<td>x、y</td>
+<td>世界单位，决定船心</td>
+</tr>
+<tr>
+<td>8、12</td>
+<td>size、angle</td>
+<td>局部形状的缩放倍率，绕自身原点的弧度角</td>
+</tr>
+<tr>
+<td>16、20、24、28</td>
+<td>r、g、b、alpha</td>
+<td>着色器直接读的四个浮点通道</td>
+</tr>
+</tbody></table>
+<p>假定第一行姿态是 [0,0,35,0]，第二行是 [90,0,35,0]。属性 1 从字节 0 开始读四个浮点，下一个实例从字节 32 开始；属性 2 从字节 16 开始读四个浮点，下一个实例从字节 48 开始。这个“每行到下一行多少字节”就是第 6 章学过的 stride。两个属性都引用同一个实例缓冲，它们只是从不同列起步。每个顶点都要读属性，却只有实例编号改变时才向前跨一行，于是为两个属性都设置 <code>vertexAttribDivisor(location,1)</code>。这里的 1 表示每经过一个实例前进一次，绝非字节数或分量数。</p>
+<h2 id="section-3">给自己写一个可替换的渲染入口</h2>
+<p>不必创建完整的游戏控制器才能测试组装。沿用前面单船的坐标，新建下例的 <code>game/inspect-frame.html</code>。若另放到根目录的练习文件夹，导入地址要相应改为 <code>../game/native.js</code>。下面所有相对导入都以 <code>game/</code> 为基准。把页面通过本地服务打开，确认首轮只产生一次绘制，然后在控制台改变世界状态。这个入口刻意不启动动画循环；只有你决定重画时，新的状态才到屏幕上。</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;html lang=&quot;zh-CN&quot;&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;title&gt;检查一辆移动物体的绘制&lt;/title&gt;
+&lt;canvas id=&quot;screen&quot; width=&quot;600&quot; height=&quot;300&quot;&gt;&lt;/canvas&gt;
+&lt;output id=&quot;status&quot;&gt;&lt;/output&gt;
+&lt;script type=&quot;module&quot;&gt;
+  import { createNative } from &#39;./native.js&#39;;
+
+  const canvas = document.querySelector(&#39;#screen&#39;);
+  const status = document.querySelector(&#39;#status&#39;);
+  const renderer = createNative(canvas);
+  renderer.resize(600, 300);
+
+  const ship = {
+    x: 0, y: 0, size: 35, angle: 0,
+    rgb: [0.47, 1, 0.93], alpha: 1
+  };
+  const view = {
+    cameraX: 0, view: [300, 150], gray: 0,
+    groups: [[&#39;ship&#39;, [ship]]]
+  };
+
+  function draw() {
+    const stats = renderer.render(view, { batch: true, post: false });
+    status.textContent = &#39;绘制 &#39; + stats.calls + &#39; 次，实例上传 &#39; + stats.bytes + &#39; 字节&#39;;
+  }
+
+  // 只在练习页面暴露入口，便于一次改变一个量。
+  window.lesson = { ship, view, draw };
+  draw();
+&lt;/script&gt;
+&lt;/html&gt;
+</code></pre>
+<p>在这个页面执行 <code>lesson.ship.x = 60</code>，先停下来观察。你改的是某个 JS 对象，HTML 的 output 也不会自己更新。再执行 <code>lesson.draw()</code>，中心才向右移动 60 像素。把 <code>lesson.view.groups[0][1].push({...lesson.ship, x:-60})</code> 与 <code>lesson.draw()</code> 分开执行，再判断是哪一步使 GPU 的数据发生变化。这个实验把“声明了数据”“上传了数据”“画出了结果”分开。以后阅读某个响应式框架时，也可以问相同的问题：它究竟是在观察属性写入、批量刷新前收集脏标记，还是每一帧都重建场景列表？</p>
+<p>然后执行 <code>lesson.ship.size = 0</code> 并重画。画布上有一艘船消失，统计依旧有一次调用。零大小把三个局部点映到同一处，三角形没有可见面积；因此“提交成功”不能证明“必有片元”。恢复大小，改成 <code>lesson.ship.alpha = 0</code>。这一次几何仍有面积，透明混合令输出颜色保持背景。两个症状外观一样，诊断顺序不同：先强制片元输出不透明亮色，能显形再查透明度；依旧消失就检查大小、视域和顶点顺序。不要先把主循环删掉重写。</p>
+<h2 id="section-4">把字节传输和绘制参数逐项配对</h2>
+<p><code>native.js</code> 有一段容易“看懂意思却写不出来”的代码：为什么绑定 VAO 后还要再次绑定实例缓冲？你可以先构造一个反例。创建船的 VAO 时，姿态槽位已经捕获了实例缓冲 A。之后为停靠区建 VAO，当前 ARRAY_BUFFER 变成了 B。现在绑定回船的 VAO，顶点取数关系会恢复到 A，但是接下来把新数据写入哪里，由当前 ARRAY_BUFFER 绑定决定。如果你忘了把船的实例缓冲绑定回去，数据更新可能打进另一个对象。于是正确流程需要分别回答“顶点从哪里读”和“这次更新往哪里写”。</p>
+<pre><code class="language-js">// 下面是渲染循环中一组物体的局部流程。items 为同形状对象列表。
+gl.bindVertexArray(mesh.vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instances);
+items.forEach((item, i) =&gt; {
+  const row = [item.x, item.y, item.size, item.angle, ...item.rgb, item.alpha];
+  scratch.set(row, i * 8);
+});
+gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch, 0, items.length * 8);
+gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, items.length);
+</code></pre>
+<p>逐项检查。目标是目前绑定到 ARRAY_BUFFER 的缓冲，目标起点 0 按字节。源是 Float32Array，源起点 0 与源长度按数组元素计。因此两艘船的源长度写 16，表示 64 字节。绘制使用三角形装配，从第 0 个顶点开始，每实例消耗 mesh.count 个顶点，最后一个参数是实例个数。船数组存了六个局部顶点，每顶点两个数，<code>coordinates.length / 2</code> 才得到这里的 6。把上传长度、顶点数和实例数都写成 <code>items.length</code> 是三种不同的错误。最省时间的排查方法，是在调用前把它们连单位写成一行：本组 2 个实例 × 每实例 6 个顶点，读取 16 个 float 的新实例记录。</p>
+<p>这几步什么时候需要重做？换颜色：改实例记录并提交；换相机：改 uniform 并重画，单从相机变动推不出“要上传顶点”；替换所有船共同的轮廓：更新形状缓冲，如果每顶点的读取方式仍然相同，可以沿用 VAO 的槽位描述；换成位置带 z 的新格式：除了改数据，还必须改属性格式和着色器对该值的解释。把需求翻译成“哪一层的数据或解释改变了”，才能跳出“每次遇到问题就重建所有东西”的习惯。</p>
+<h2 id="section-5">第一步　选世界单位，确定谁保管位置</h2>
+<p>打开 <code>world.js</code>。停靠区取 <code>(-320,-25)</code>，船出生在同一点；世界以右和上为正方向。这里的 1 代表游戏里的一单位。窗口可以任意大，船速和碰撞半径以后都用这套单位。若把浏览器像素直接写入游戏规则，窗口从 900 像素缩到 450 像素时，“离能源还有多远”就会随页面布局改变。</p>
+<p>先在控制台（通过本地 HTTP 打开的游戏页）执行：</p>
+<pre><code class="language-js">const { newWorld } = await import(&#39;./world.js&#39;);
+const { sceneFrame } = await import(&#39;./scene.js&#39;);
+const world = newWorld();
+const frame = sceneFrame(world, 17, 2);
+console.table(frame.groups.map(([shape, items]) =&gt; ({
+  shape, count: items.length, firstX: items[0]?.x
+})));
+</code></pre>
+<p>第一组有 75 个星点，停靠区一组有两个环，最后一组是一艘船。把它们加起来得到 81 个实例。这里故意区分<strong>物体</strong>和<strong>几何形状</strong>。两个环有不同大小，使用同一份局部顶点；每个实例只需要位置、大小、朝向和颜色。每次绘制一组，本章四组共四次。你可以把这一预测与页面底部的绘制计数核对。</p>
+<h2 id="section-6">第二步　从一个物体追到一个像素</h2>
+<p>跟踪船尖。局部坐标为 <code>(1.3, 0)</code>，大小为 13，朝向为 0，世界位置为 <code>(-320,-25)</code>。缩放后船尖离船心 16.9 单位，沿 x 正向，所以船尖的世界位置是 <code>(-303.1,-25)</code>。在宽高比为 2 的第 17 章场景中，半视野为 <code>(450,225)</code>，相机中心 x 为 0。顶点着色器将船尖送到大约 <code>(-0.674,-0.111)</code> 的归一化位置。若将相机向右移动，公式中会减去相机 x，同一艘船就向屏幕左侧移动。</p>
+<pre><code class="language-glsl">vec2 rotated = mat2(c,s,-s,c) * aLocal * aPose.z;
+vec2 screen = (rotated + aPose.xy - vec2(uCameraX,0.0)) / uHalfView;
+gl_Position = vec4(screen,0.0,1.0);
+</code></pre>
+<p>这里矩阵构造参数按列给出。将局部点 <code>(1,0)</code> 和九十度代入，结果应是 <code>(0,1)</code>。这样的纸面计算比一边转负号一边刷新可靠。</p>
+<h2 id="section-7">第三步　沿着生命周期找 API</h2>
+<p>在 <code>native.js</code> 搜索 <code>createNative</code>。初始化创建 program、每种形状的 VAO、固定顶点 buffer 和可更新实例 buffer。一个实例有两组四分量浮点数：第一组 <code>x,y,size,angle</code>，第二组 <code>r,g,b,alpha</code>，共 32 字节。第一个属性每个顶点读一次，后两组通过 divisor 每个实例读一次。形状的坐标只在初始化时上传。切到 <code>render</code>：按组填写当前实例数据，绑定这组的 VAO，用 <code>bufferSubData</code> 更新已分配的存储，最后 <code>drawArraysInstanced</code>。本章一帧实例数据恰好是 <code>81 × 32 = 2592 B</code>。这是应用提交的实例区间大小；驱动和浏览器的全部内存流量还包含其他工作。</p>
+<p>现在看 <code>resize</code>。画布的绘图缓冲区和以后用到的离屏纹理都随尺寸变化。重复分配会丢掉旧附件内容并消耗时间，所以调用方缓存上次宽高，只在像素尺寸改变时执行。离开页面时 <code>dispose</code> 反向释放当前渲染器拥有的资源。这样游戏可以重新开局而继续使用同一套 GPU 对象。</p>
+<h2 id="section-8">从空白页自己接一次</h2>
+<p>不要急着抄整个 main.js。先在 <code>game/</code> 下新建 <code>my-first-frame.html</code>，填入下面的内容，通过本地服务打开。这个最小入口复用你刚读过的实现，亲自完成从空白画布到第一张星图的连接。拿到静止的一帧后，再去第 18 章接输入。</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;html lang=&quot;zh-CN&quot;&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;我的第一帧&lt;/title&gt;
+&lt;canvas id=&quot;sky&quot; width=&quot;600&quot; height=&quot;300&quot; style=&quot;width:600px;height:300px&quot;&gt;&lt;/canvas&gt;
+&lt;script type=&quot;module&quot;&gt;
+  import {newWorld} from &#39;./world.js&#39;;
+  import {sceneFrame} from &#39;./scene.js&#39;;
+  import {createNative} from &#39;./native.js&#39;;
+  const canvas = document.querySelector(&#39;#sky&#39;);
+  const renderer = createNative(canvas);
+  const scale = window.devicePixelRatio || 1;
+  renderer.resize(Math.round(600 * scale), Math.round(300 * scale));
+  const frame = sceneFrame(newWorld(), 17, 2);
+  const stats = renderer.render(frame, {batch:true, post:false});
+  console.log(stats); // {calls: 4, bytes: 2592}
+&lt;/script&gt;&lt;/html&gt;
+</code></pre>
+<p>如果日志显示四次绘制，而页面仍是空的，先把一个顶点固定到中心附近，或临时把片元输出改成固定亮色；若日志都未打印，先检查 Network 中三个模块的请求。上面刻意使用固定显示尺寸，让首次组装只有一个自由变量。随后可把 resize 替换为第 1 章基于实际 CSS 宽高的计算。配套的完整入口已经包含该处理。</p>
+<h2 id="section-9">亲自实现同一入口的最小版本，再看成品收走了哪一层工作</h2>
+<p>前面的练习复用了随书渲染器。现在把它缩小到能独立写完的程度：只负责一艘船，只用默认颜色附件，不处理实例化，也不关心键盘。好处是一个前端开发者可以用熟悉的闭包来保存长期资源，再仔细观察哪些值确实要每次传。实现完成后仍然用同一个眼睛可见的标准验收：600×300 画布中心有青色船，改变世界 x 可以预言其像素位移。</p>
+<p>在刚才的练习页旁新建 <code>one-ship.js</code>。第一步只定义 GLSL 字符串。把空间名字写进变量，迫使自己在写加减法时检查单位。局部坐标乘大小后与世界坐标有可相加的单位；世界坐标减镜头中心后得到相对位置，除以半视野才是可交给裁剪管线的数值。这一版没有旋转，先测试一条更短的通路。</p>
+<pre><code class="language-js">const vertexSource = `#version 300 es
+layout(location=0) in vec2 localXY;
+uniform vec2 worldCenter;
+uniform float sizeInWorld;
+uniform vec2 cameraCenter;
+uniform vec2 halfView;
+void main() {
+  vec2 worldXY = worldCenter + localXY * sizeInWorld;
+  vec2 cameraXY = worldXY - cameraCenter;
+  gl_Position = vec4(cameraXY / halfView, 0.0, 1.0);
+}`;
+
+const fragmentSource = `#version 300 es
+precision highp float;
+uniform vec3 tint;
+out vec4 pixel;
+void main() {
+  pixel = vec4(tint, 1.0);
+}`;
+</code></pre>
+<p>这个 uniform 方案用起来很直接：所有顶点运行时读相同的世界中心、大小、颜色。你还没有“每份实例不同”的输入，画第二艘需要改 uniform 并再发命令。先把它写出来才知道实例化具体消除了哪一类重复。接着，在同一文件写一个把两段源码变成可选择程序的构造过程。第 3、4 章已经出现过这些调用，这里用失败行为反查理解：故意删掉片元着色器最后一个分号，异常信息应来自编译；把一个可用程序放在一边却没有选择它，编译日志仍然可能完全正常。</p>
+<pre><code class="language-js">function compileStage(gl, kind, source) {
+  const shader = gl.createShader(kind);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
+  const reason = gl.getShaderInfoLog(shader);
+  gl.deleteShader(shader);
+  throw new Error(reason);
+}
+
+function linkStages(gl) {
+  const p = gl.createProgram();
+  const stages = [];
+  try {
+    stages.push(compileStage(gl, gl.VERTEX_SHADER, vertexSource));
+    stages.push(compileStage(gl, gl.FRAGMENT_SHADER, fragmentSource));
+    for (const s of stages) gl.attachShader(p, s);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(p));
+    }
+    return p;
+  } catch (error) {
+    gl.deleteProgram(p);
+    throw error;
+  } finally {
+    for (const s of stages) gl.deleteShader(s);
+  }
+}
+</code></pre>
+<p>这段代码把源码问题和程序接口问题分开报告。第一阶段失败时，本次未成功的句柄在编译函数内清理；第二阶段失败时，已成功的第一阶段句柄还在 stages 中，外层 finally 负责它。成功链接后删除 shader 对象的标记不会使已链接的 program 停止工作。这个所有权约定使重试有意义：修一次着色器源码再刷新，看到的结果取决于新程序。你今后给模型查看器增加“现场改材质”时，可以继续显示旧的成功程序，等新的 program 编译链接都通过才替换，失败日志给编辑面板。函数划分来自一个实际交互需求。</p>
+<p>最后把局部顶点上传一遍，返回一个能被多次调用的绘图函数。位置槽位的数据是连续的二维 float，所以用 size=2、stride=0、offset=0。在这个调用中 stride=0 表示依照当前属性类型与分量数作紧密排列，相邻顶点起点相隔八字节。新手常把它与“所有顶点都取第一个地址”混淆。看看前面坐标序列的第二个点就能证伪后者。</p>
+<pre><code class="language-js">export function makeOneShip(canvas) {
+  const gl = canvas.getContext(&#39;webgl2&#39;, { alpha: false });
+  if (!gl) throw new Error(&#39;无法创建 WebGL 2 上下文&#39;);
+  const program = linkStages(gl);
+  const geometry = new Float32Array([
+     1.3, 0,  -0.85, 0.64,  -0.5, 0,
+     1.3, 0,  -0.5, 0,     -0.85, -0.64
+  ]);
+  const vao = gl.createVertexArray();
+  const buffer = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, geometry, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const names = [&#39;worldCenter&#39;, &#39;sizeInWorld&#39;, &#39;cameraCenter&#39;, &#39;halfView&#39;, &#39;tint&#39;];
+  const locations = Object.fromEntries(names.map(name =&gt; {
+    const location = gl.getUniformLocation(program, name);
+    if (location === null) throw new Error(&#39;着色器未使用 &#39; + name);
+    return [name, location];
+  }));
+
+  function paint(ships, cameraX = 0) {
+    const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0.025, 0.048, 0.086, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(program);
+    gl.bindVertexArray(vao);
+    gl.uniform2f(locations.halfView, width / 2, height / 2);
+    gl.uniform2f(locations.cameraCenter, cameraX, 0);
+    for (const ship of ships) {
+      gl.uniform2f(locations.worldCenter, ship.x, ship.y);
+      gl.uniform1f(locations.sizeInWorld, ship.size);
+      gl.uniform3fv(locations.tint, ship.rgb);
+      gl.drawArrays(gl.TRIANGLES, 0, geometry.length / 2);
+    }
+  }
+  return {paint, dispose() {
+    gl.deleteBuffer(buffer);
+    gl.deleteVertexArray(vao);
+    gl.deleteProgram(program);
+  }};
+}
+</code></pre>
+<p>保存文件后，用下面几行替换练习 HTML 的 module 脚本，保留现有画布；给元素显式写上 width=&quot;600&quot; 和 height=&quot;300&quot; 属性。这个最小渲染器读取已有缓冲区尺寸，单独设置 CSS 宽高会保留浏览器默认的 300×150 缓冲区。让两艘船显形以后，故意把 clear 放进循环，定位为什么只看得到最后一艘。再将 clear 移回循环外，把最后一行绘制改成循环外只调用一次，观察得到的图。第一个故障丢了前面已经绘出的像素；第二个故障根本没有为前面的船提交过绘制。两种结果肉眼相同，GPU 命令序列完全不同。在每次 clear 和 draw 前记一次计数，比检查几何坐标更快区分它们。</p>
+<pre><code class="language-js">import {makeOneShip} from &#39;./one-ship.js&#39;;
+const view = makeOneShip(document.querySelector(&#39;canvas&#39;));
+const ships = [
+  {x:-60, y:0, size:35, rgb:[0.47,1,0.93]},
+  {x: 60, y:0, size:22, rgb:[1,0.65,0.10]}
+];
+view.paint(ships);
+window.redraw = () =&gt; view.paint(ships);
+window.ships = ships;
+</code></pre>
+<h2 id="section-10">把单船渲染器用于另一个需求：可缩放的泊位图</h2>
+<p>假设明天的任务变成“在厂区地图上标出 80 个泊位，每个泊位显示车辆朝向；拖拽地图时所有车辆一起移动，某一辆换班时才改变颜色”。先问三次“变化属于谁”。拖图属于观察者，统一更新 cameraCenter 能复用所有世界坐标。车辆转向属于单个对象，当前简化版着色器缺少角度参数，需要在局部变换中旋转。颜色属于单车，实例缓冲里已有它的槽位。如果 80 台车各自转动，却发现拖图也要写 80 次相机坐标，就应重新检查数据放置的层级。</p>
+<p>现在把案例改成有缩放的设计面板。在正方形像素下，我们希望局部半径为 30 的停靠环总是圆形。对宽 W、高 H 的画布，设横向半视野为 X，纵向半视野必须取 X×H/W。这样一世界单位的水平像素数 W/(2X)，正好等于垂直像素数 H/(2Y)。当 W=900、H=450、X=450 时，两向都是 1；将窗口压窄到 W=600、H=450，若保持 X=450，则 Y 要变为 337.5，两向都是 2/3。错把 Y 留在 225 会让垂直比例继续为 1，一个圆就成了椭圆。这是可以直接测量的形变，不必靠感觉猜“高分屏是不是有问题”。</p>
+<p>进一步决定缩放策略：若用户要保持可见世界宽度，把缩放体现为 X、Y 的变化；若用户只想提高显示细度，CSS 宽度和世界视野固定，将 drawingBuffer 的像素数提高。两者都会让像素映射发生变化，前者改变画面能看见的对象范围，后者使相同内容有更多采样点。测试时标记世界 x=410 的一个物体，放大镜头后它可能出界，提高像素比后它应仍在原本的相对位置。这比拿两张截图主观比较“是不是更大”更有鉴别力。</p>
+<p>还有一种容易混的尺寸：数据缓冲的容量也会随着对象数量变大，但它与视口宽高毫无关系。项目为每组预留 1000 个实例，每个 32 字节，共 32000 字节。假设产品新增支持 1001 个泊位，顶点形状和镜头都正确，仍需要处理实例容量。可选做法是增大分配、按容量拆组或按可视范围筛选。若选择在当前缓冲内直接写入第 1001 行，源端 scratch 先可能在 TypedArray 写入时报越界，越过这个限制后 WebGL 的目标缓冲区也容不下。应先定位越界发生在 JS 还是图形调用，再改分配策略。这个例子说明高性能写法中的“预先分配”同时产生了一条边界契约。</p>
+<h3>不看函数名，写出你的实施顺序</h3>
+<p>一张物流平面图上有静止仓库和移动小车。窗口缩放时地图应保持比例，暂停后小车停在原位。产品问能否只更新小车而不上传仓库几何。先独立写三行答案：需要重算哪类 CPU 数据；需要改变哪种绘图状态；哪些持久资源还能沿用。然后再查下面的解法。</p>
+<p>仓库位置已给定，形状缓冲和各仓库的实例记录可复用。小车移动只改变小车姿态；若两类对象分开存储，更新小车实例子区间就够。视图尺寸变化时，更新画布像素尺寸、视口和描述视野的 uniform，最后重画可见场景。<strong>复用上传数据不等于可以保留上一帧所有像素。</strong> 如果每帧清了目标，仓库仍要提交绘制，因为你清掉了它的图像；若确实希望连仓库绘制也省，可把静态背景预先画进纹理，在相机变化或地图编辑后再重建它。这里才有理由重新用第 15 章的离屏目标。你能从“哪些输入要变、哪些输出要保留”自行想起它，才算真的可以迁移。</p>
+<h2 id="section-11">动手修改</h2>
+<p>把 <code>scene.js</code> 中船的大小从 13 改成 26，刷新页面。预测：双环不动，船尖离中心加倍，船心保持原位。再把角度改为 <code>Math.PI/2</code>。如果船在绕停靠环打转，先检查你是否把平移放进了旋转矩阵的乘法里。</p>
+<p><strong>变更题</strong>　在停靠区右侧 50 单位再画一艘船，应新增几份资源？参考做法是向 ship 组增加一个实例，位置取 <code>(-270,-25)</code>。沿用同一个 VAO 和 program，ship 组的绘制次数仍为一次，实例上传量增加 32 字节。新船是否需要独立速度或生命值，则属于下一层游戏状态的决定。</p>
+<h3>怎样把“船画偏了”还原成一条可核对的记录</h3>
+<p>接手别人项目时，第一天经常没有设计稿，只有一句“窗口右侧有时少一艘船”。从完整星图里找最后一艘很难。把绘制输入保存成一个普通对象，就能隔离场景筛选与渲染。打开本章游戏页面，执行下段探针，它只读取游戏规则模块导出的数据，构造独立快照，既不修改运行中的世界也不依赖 GPU 日志。</p>
+<pre><code class="language-js">const sceneTools = await import(&#39;./scene.js&#39;);
+const worldTools = await import(&#39;./world.js&#39;);
+const snapshot = sceneTools.sceneFrame(worldTools.newWorld(), 17, 2);
+function describe(frame, width, height) {
+  const result = [];
+  for (const [shape, instances] of frame.groups) {
+    for (const [id, obj] of instances.entries()) {
+      const nx = (obj.x - frame.cameraX) / frame.view[0];
+      const ny = obj.y / frame.view[1];
+      result.push({
+        shape, id, x: obj.x, y: obj.y,
+        pixelX: (nx + 1) * width / 2,
+        pixelY: (ny + 1) * height / 2,
+        centerInside: Math.abs(nx) &lt;= 1 &amp;&amp; Math.abs(ny) &lt;= 1
+      });
+    }
+  }
+  return result;
+}
+console.table(describe(snapshot, 900, 450).filter(row =&gt; row.shape === &#39;ship&#39;));
+</code></pre>
+<p>初始船心在 (−320,−25)，当前半视野 (450,225)，结果应为像素 (130,200)，位于可见区域。让相机向右移动一百单位，对照纸上答案 (30,200)。现在把筛选条件从 ship 改成 star，仔细看 centerInside 为 false 的条目。场景可以包含视野外的对象，图形管线会裁剪几何；仅仅在列表里找到物体并不能证明它应当出现在截图中。也不能简单把 centerInside 为 false 的物体全丢弃，因为伸入视口的可能是它的边缘。一个大环的中心在边界外二个单位，半径有三十个单位，你仍应看见一弯圆弧。面向点标记的中心判定要迁移到大图标时，需要额外的尺寸信息。</p>
+<p>用这张表排查一次屏幕偏移：若算出的 pixelX 已错误，就沿 worldCenter、相机、半视野三个输入继续查；若数值正确而画面里差一倍，检查当前 viewport 与正在看的画布是不是同一尺寸；若轮廓在正确位置但颜色不对，去读取姿态之后的四个颜色分量。每走一层都要留下一项可以核对的观测。截图保留最终现象，表格记录这帧的输入，二者配对才有机会复现同事在另一台机器上看到的故障。</p>
+<p><strong>隔天再做一次。</strong> 不打开本章代码，设绘图缓冲为 1200×600，相机中心 (40,0)，半视野 (300,150)，世界中有一个标签位于 (100,−20)。先推得相对位置 (60,−20)，归一化位置 (0.2,−0.1333…)，绘图坐标为 (720,260)。假设画布在页面占 600×300 CSS 像素且无边框，相对左上角应为 (360,170)。如果你直接把 (720,260) 写进 DOM 标签的 left、top，它就会漂到错误位置。这个练习迁移到的是“WebGL 场景上叠 HTML 标牌”的工作场景，用到了基本的位置、相机、视口和 CSS 尺度，完全无需先选框架。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">业务记录如何变成渲染器可以接受的一帧？</a></li><li><a href="#api-topic-2">程序是否能用，应该在哪一步看什么结果？</a></li><li><a href="#api-topic-3">怎样让四个数随船变化，另两个数随顶点变化？</a></li><li><a href="#api-topic-4">如何区别坐标错、着色错和根本没有绘制？</a></li><li><a href="#api-topic-5">怎样把自己的按钮接入随书工作台？</a></li><li><a href="#api-topic-6">原生渲染器还用哪些接口准备和释放资源？</a></li></ul></details>
+<h3 id="api-topic-1">业务记录如何变成渲染器可以接受的一帧？</h3>
+<ul>
+<li><strong>项目层</strong>的 <code>newWorld() → World</code> 每次返回一份新对象。船位以世界单位表示，朝向用弧度。<code>sceneFrame(world, stage, aspect, count=400) → Frame</code> 读取快照，章节号控制场景组成，<code>aspect</code> 是绘图宽除以高的正数，<code>count</code> 是进阶阶段的星数。返回的 <code>view</code> 是半宽、半高，<code>cameraX</code> 是世界坐标，<code>groups</code> 是有序的名称与记录数组。用 <code>sceneFrame(newWorld(),17,2)</code> 应得到四个非空组。泊位图若要放大两倍，缩小半视野即可，船的世界坐标仍可交给碰撞函数。</li>
+<li><strong>项目层</strong>的 <code>createNative(canvas:HTMLCanvasElement) → {resize,render,dispose}</code> 在此画布上创建资源，取不到 WebGL 2 会抛错。<code>resize(w,h):void</code> 接受正整数绘图像素；先调用它，再调用 <code>render(frame,{batch:true,post:false}) → {calls:number,bytes:number}</code>。后者的字节数只计算本帧提交的实例数据。工作台用两艘同形船测得一次绘制、64 B。离开页面调用 <code>dispose():void</code> 释放该渲染器持有的对象。正文的 <code>makeOneShip(canvas)</code> 是自己实现的较小接口，其 <code>paint(ships,cameraX=0)</code> 直接吃船数组，不能直接传正式版的整个 Frame。<a href="../game/native.js">正式实现</a> · <a href="../labs/walkthrough/17.js">工作台</a></li>
+</ul>
+<h3 id="api-topic-2">程序是否能用，应该在哪一步看什么结果？</h3>
+<table>
+<thead>
+<tr>
+<th>所有者与签名</th>
+<th>实参、返回值以及检查时机</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>canvas.getContext(&#39;webgl2&#39;, {alpha:false,antialias:false})</code></td>
+<td>得到此画布的 WebGL2RenderingContext，失败为 null。两个布尔值请求不含透明背景、不做默认抗锯齿。同一画布再取同种上下文会拿到同一对象，可用它读回工作台刚画的像素。</td>
+</tr>
+<tr>
+<td><code>gl.createShader(kind)</code>、<code>gl.shaderSource(shader,source)</code>、<code>gl.compileShader(shader)</code></td>
+<td>kind 选 VERTEX_SHADER 或 FRAGMENT_SHADER；第一个调用返回阶段句柄或 null。后两项把字符串写入指定句柄并尝试编译，无返回值。GLSL ES 3.00 源码以版本声明开始；正式版的 program 辅助函数代加首行，正文的 compileStage 接收已有该行的完整字符串。</td>
+</tr>
+<tr>
+<td><code>gl.getShaderParameter(shader,gl.COMPILE_STATUS)</code>、<code>gl.getShaderInfoLog(shader)</code></td>
+<td>前者在此查询返回成功标志；失败读后者的诊断字符串（可能为空或 null）。先确认哪一阶段有错，再根据行号查源码。</td>
+</tr>
+<tr>
+<td><code>gl.createProgram()</code>、<code>gl.attachShader(program,shader)</code>、<code>gl.linkProgram(program)</code></td>
+<td>创建返回程序句柄或 null，后两项无返回值。两个阶段都挂到同一程序再链接。用 <code>gl.getProgramParameter(program,gl.LINK_STATUS)</code> 查布尔值，<code>gl.getProgramInfoLog(program)</code> 查阶段之间的接口错误。编译通过还可能链接失败。</td>
+</tr>
+<tr>
+<td><code>gl.useProgram(program)</code>、<code>gl.getUniformLocation(program,name)</code></td>
+<td>前者选定后续绘制/写 uniform 使用的程序，无返回值；后者返回与该程序关联的位置或 null（拼错、被优化掉等）。重新链接要重查。用 <code>gl.uniform1f(cam,50)</code> 写一个浮点世界位移；<code>gl.uniform2f(loc,300,150)</code> 或 <code>gl.uniform2fv(loc,[300,150])</code> 写半视野；单船着色器的 <code>gl.uniform3fv(loc,rgb)</code> 写三个颜色分量。均无返回值；传 null 会被忽略。</td>
+</tr>
+<tr>
+<td><code>gl.deleteShader(shader)</code>、<code>gl.deleteProgram(program)</code></td>
+<td>均无返回值。成功链接后可标记阶段删除，已链接程序可以继续绘制。渲染器退出时释放自己创建的程序；不要把旧 uniform 位置传给下一代程序。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-3">怎样让四个数随船变化，另两个数随顶点变化？</h3>
+<table>
+<thead>
+<tr>
+<th>所有者与签名</th>
+<th>本章的取值与迁移判断</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createVertexArray()</code>、<code>gl.bindVertexArray(vao)</code>、<code>gl.createBuffer()</code>、<code>gl.bindBuffer(target,buffer)</code></td>
+<td>创建分别返回 VAO、缓冲区句柄或 null，绑定无返回值。先选 VAO，再选 ARRAY_BUFFER。VAO 收下随后描述的槽位，但单纯切换 VAO 不会为下一次上传选好 ARRAY_BUFFER。</td>
+</tr>
+<tr>
+<td><code>gl.bufferData(target,dataOrByteSize,usage)</code></td>
+<td>无返回值。传 Float32Array 时复制内容；传整数时按字节分配。静态局部坐标用 STATIC_DRAW；经常覆盖的姿态用 DYNAMIC_DRAW。这是使用提示。</td>
+</tr>
+<tr>
+<td><code>gl.enableVertexAttribArray(i)</code>、<code>gl.vertexAttribPointer(i,n,type,normalized,stride,offset)</code>、<code>gl.vertexAttribDivisor(i,d)</code></td>
+<td>均写入所选 VAO，无返回值。i 为着色器槽号，n 为每项分量数，type 为存储类型，normalized 决定整数到浮点的归一化，stride/offset 均为字节。位置取 <code>(0,2,FLOAT,false,0,0)</code>，连续顶点推进；姿态和颜色取槽 1、2，步长 32，偏移 0、16。d=1 每实例推进一次，d=0 每顶点推进。改成 3 个坐标分量要连同槽格式、着色器和顶点数一起改。</td>
+</tr>
+<tr>
+<td><code>scratch.set(values,elementOffset)</code>、<code>gl.bufferSubData(target,dstBytes,src,srcElementOffset,srcElementCount)</code></td>
+<td>前者是 TypedArray 方法，后者是 WebGL 2 重载，都无返回值。第二艘船在 Float32Array 的第 8 个元素开始，即 32 B。两船一起上传取 <code>(ARRAY_BUFFER,0,scratch,0,16)</code>。目标须先分配足够字节；超界时先查两种单位。</td>
+</tr>
+<tr>
+<td><code>gl.drawArrays(mode,first,count)</code>、<code>gl.drawArraysInstanced(mode,first,count,instances)</code></td>
+<td>无返回值。TRIANGLES 每三个顶点组一面；first、count 以顶点为单位。正式船体 12 个标量组成 6 个二维顶点，两船用 <code>(TRIANGLES,0,6,2)</code>。单船常量颜色练习可以只用前三项。清理用 <code>gl.deleteVertexArray(vao)</code> 和 <code>gl.deleteBuffer(buffer)</code>，删除 VAO 不会连带删除共享缓冲区。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-4">如何区别坐标错、着色错和根本没有绘制？</h3>
+<p><code>gl.viewport(x,y,w,h):void</code> 指定绘图像素矩形，原点在目标左下；<code>gl.clearColor(r,g,b,a):void</code> 记录下次清除所用的颜色，<code>gl.clear(gl.COLOR_BUFFER_BIT):void</code> 实际清颜色。设成明显的背景，再画船。在顶点着色器里，<code>mat2(c,s,-s,c)</code> 按列构造二维旋转，<code>vec4(ndc,0.,1.)</code> 写入 GLSL 内建输出 gl_Position；这两个构造器都在 GPU 上求值。工作台的 <code>gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out):void</code> 从当前读目标左下整数像素写入长度至少 4 的 Uint8Array。绘制后马上取船心，避开尖端边界，转 90° 时读数仍应是船色。换到高 DPR 画布时须先把点击的 CSS 像素换算成绘图像素。<a href="https://registry.khronos.org/webgl/specs/2.0.0/">Khronos WebGL 2</a> · <a href="https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glDrawArraysInstanced.xhtml">Khronos ES 3.0 · glDrawArraysInstanced</a></p>
+<h3 id="api-topic-5">怎样把自己的按钮接入随书工作台？</h3>
+<p>每个工作台模块导出项目函数 <code>start(page):void</code>。<code>page.surface() → HTMLCanvasElement</code> 显示页面已有画布；<code>page.heading(title,intro):void</code> 和 <code>page.report(text):void</code> 写标题、说明和单次观测；<code>page.button(label,action) → HTMLButtonElement</code> 安装一个由点击触发的函数。第 17 章的“增加／移除第二艘船”只改 copies 再 draw，draw 用 gl.readPixels 取返回值并交给 report。其他章的 <code>page.table(headers:string[],rows:unknown[][]):void</code> 用新表替换旧结果。迁移到自己的页面时，可直接使用已有按钮和 canvas；这几个 page 方法都是教材页面的包装。<a href="../labs/walkthrough/index.html">工作台宿主</a></p>
+<h3 id="api-topic-6">原生渲染器还用哪些接口准备和释放资源？</h3>
+<p>读配套源码时，可按执行阶段展开。签名中的 <code>void</code> 表示 JS 得到 <code>undefined</code>。下表的 p、vs、fs 分别代表已创建的程序、顶点及片元着色器，b、t、vao 分别代表缓冲、纹理及顶点数组对象。</p>
+<details><summary>向哪个程序写参数，哪一次操作会影响整幅图？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.uniform1i(location, value)</code> → void</td>
+<td>写当前程序的整型标量、布尔值或采样器的纹理单元号。value 为整数；location 为 null 时忽略。</td>
+<td><code>gl.uniform1i(loc,0)</code> 可让纹理采样器选 0 号单元。传的是单元编号，绑定纹理对象是另一件事。</td>
+</tr>
+<tr>
+<td><code>gl.enable(cap)</code> → void</td>
+<td>cap 是一个可开关的能力枚举，如 BLEND、DEPTH_TEST 或 RASTERIZER_DISCARD。开启上下文中对应状态。</td>
+<td><code>gl.enable(gl.BLEND)</code> 适合透明绘制，还要配置混合因子；<code>gl.enable(gl.RASTERIZER_DISCARD)</code> 适合只捕获顶点结果的阶段。</td>
+</tr>
+<tr>
+<td><code>gl.disable(cap)</code> → void</td>
+<td>cap 选定要关闭的能力，其他能力各自保留。</td>
+<td><code>gl.disable(gl.BLEND)</code> 恢复直接写颜色，适合输出需要精确读取的编号图。</td>
+</tr>
+<tr>
+<td><code>gl.blendFunc(srcFactor, dstFactor)</code> → void</td>
+<td>为混合设置源、目标两项权重枚举，同时作用于 RGB 和 alpha；开关由 BLEND 控制。</td>
+<td><code>gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)</code> 可在本书不透明画布中合成直通源 RGB；若还需准确保留目标 alpha，给两组通道分别设因子。</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary>如何把一遍的颜色留给下一遍？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createTexture()</code> → WebGLTexture 或 null</td>
+<td>无参数。创建纹理对象，图像存储需在绑定后另行分配。</td>
+<td><code>gl.createTexture()</code> 为场景颜色准备独立对象，下一遍可以把它当图片读取。</td>
+</tr>
+<tr>
+<td><code>gl.bindTexture(target, textureOrNull)</code> → void</td>
+<td>在当前活动纹理单元上设置 target 的绑定。target 指类型，如 TEXTURE_2D，第二项是纹理对象或 null。</td>
+<td><code>gl.bindTexture(gl.TEXTURE_2D,t)</code> 让随后的分配、参数设置或采样找到 t；切换单元会有另一组绑定。</td>
+</tr>
+<tr>
+<td><code>gl.texImage2D(target, level, internalFormat, w, h, border, format, type, src)</code> → void</td>
+<td>此处为显式尺寸重载：target/level 选对象与层；内部格式决定存储，w/h 按纹素，border 固定为 0；format/type 描述输入排列和分量类型，src 可是相容的视图或 null。</td>
+<td><code>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)</code> 在当前纹理分配可承接颜色的二维图。已有内容在重新定义这一级时失效。</td>
+</tr>
+<tr>
+<td><code>gl.texParameteri(target, pname, param)</code> → void</td>
+<td>作用于选定目标的当前纹理。pname 选过滤或环绕属性，param 为与属性匹配的枚举。</td>
+<td><code>gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)</code> 让仅有第 0 层的场景纹理在缩小时也可直接采样。</td>
+</tr>
+<tr>
+<td><code>gl.createFramebuffer()</code> → WebGLFramebuffer 或 null</td>
+<td>无参数。得到用来记录附件连接的容器，颜色存储来自之后接入的纹理或渲染缓冲。</td>
+<td><code>gl.createFramebuffer()</code> 可以为地图预览创建一个独立输出目的地，取得句柄后还要接入颜色图像。</td>
+</tr>
+<tr>
+<td><code>gl.bindFramebuffer(target, fboOrNull)</code> → void</td>
+<td>target 为 FRAMEBUFFER 时同时选择读、写对象，READ_FRAMEBUFFER 与 DRAW_FRAMEBUFFER 可分别选择；传 null 回到对应默认目标。</td>
+<td><code>gl.bindFramebuffer(gl.FRAMEBUFFER,null)</code> 从离屏阶段回到画布，再更新 viewport 以适配画布尺寸。</td>
+</tr>
+<tr>
+<td><code>gl.framebufferTexture2D(target, attachment, textarget, tex, level)</code> → void</td>
+<td>把 tex 的指定图像层连接到目标 FBO 的 attachment；textarget 表示二维目标或立方体的一个面，level 为 mip 编号。</td>
+<td><code>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0)</code> 接入基础层，再验收完整性。</td>
+</tr>
+<tr>
+<td><code>gl.checkFramebufferStatus(target)</code> → 枚举数值</td>
+<td>检查 target 当前绑定的帧缓冲。返回 FRAMEBUFFER_COMPLETE 表示组合可用；其他状态作为诊断依据。</td>
+<td><code>gl.checkFramebufferStatus(gl.FRAMEBUFFER)</code> 适合在 resize 或改接颜色图之后检查，完整仍需正确的视口和绘制。</td>
+</tr>
+<tr>
+<td><code>gl.deleteTexture(textureOrNull)</code> → void</td>
+<td>释放所给纹理资源。一个纹理可以被多个处理阶段引用，释放前先停止使用它。</td>
+<td><code>gl.deleteTexture(t)</code> 适合淘汰旧尺寸的离屏纹理；切换到其替代资源后再清理。</td>
+</tr>
+<tr>
+<td><code>gl.deleteFramebuffer(fboOrNull)</code> → void</td>
+<td>释放附件连接容器；附件使用的纹理有独立的寿命。</td>
+<td><code>gl.deleteFramebuffer(fbo)</code> 用于关闭离屏效果。若场景颜色纹理也由该效果拥有，还须另行释放它。</td>
+</tr>
+</tbody></table>
+</details>
+</article><div class="pager"><a href="16.html">← 16　黑屏现场：抓住一帧，再重建上下文</a><a href="18.html">18　按住移动与按下暂停，需要两种输入语义 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

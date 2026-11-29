@@ -1,0 +1,314 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>24　替换整套渲染层：实例、离屏目标和资源释放</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details open><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a aria-current="page" href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=24">打开分步实验</a><a href="../game/index.html?chapter=24">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="24.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>24　替换整套渲染层：实例、离屏目标和资源释放</h1>
+<p><a href="../game/index.html?chapter=24&engine=three">用 Three.js 运行同一局</a> · <a href="../game/index.html?chapter=24&engine=native">原生对照</a> · <a href="../game/three-renderer.js">Three.js 实现</a></p>
+<p>上章验证了一艘船。本章打开全部图层，目标是同一份世界快照得到一致的几何位置、遮挡次序和暂停反馈。页面上的实现选择器会重新加载，用同一初值开局。若比较运动中连续两帧的像素，应在两个实现中提供同一个快照；分别用键盘玩两次，输入时刻可能已有差异。</p>
+<figure><a href="../figures/24-run.png"><img loading="lazy" src="../figures/24-run.png" alt="第24章 Three.js 完整游戏。底部 draw call 来自 renderer.info"></a><figcaption>第24章 Three.js 完整游戏。底部 draw call 来自 renderer.info</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（13）</summary><ol><li><a href="#section-1">先抓住一次看似已经成功的更新</a></li><li><a href="#section-2">一个可独立复现的实例实验，从单船改成两个样本</a></li><li><a href="#section-3">正式实例矩阵怎样描述真正的船体</a></li><li><a href="#section-4">从单组到整帧，用一张清单对齐责任</a></li><li><a href="#section-5">接口里哪些量允许变化</a></li><li><a href="#section-6">同样的灰度处理，现在谁持有附件？</a></li><li><a href="#section-7">离屏目标从哪里来，一次只验证一遍</a></li><li><a href="#section-8">真正可比较的统计，应把分母写出来</a></li><li><a href="#section-9">色彩对照时先问差异长什么样</a></li><li><a href="#section-10">谁拥有资源，什么时候真的可以释放</a></li><li><a href="#section-11">何时迁移，何时保留原生实现</a></li><li><a href="#section-12">回归实验：只允许实现发生变化</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先抓住一次看似已经成功的更新</h2>
+<p>打开<a href="../labs/walkthrough/index.html?chapter=24">实例矩阵提交分步实验</a>。画面有两个边长 14 世界单位的方块，中心分别在 x=−60 和 x=−20。我们只移动第二个方块。绘图区宽 600、高 300，相机水平范围 −100 至 100，因此 x=−20 的中心位于窗口第 240 列，x=40 则在第 420 列；两个取样点都位于窗口第 150 行。选择中心而非边缘是刻意的，中心颜色能告诉我们“方块确实覆盖此处”，不用分析斜边采样或抗锯齿。第一页先停住，把表中四列逐项写下来。</p>
+<figure><a href="../figures/24-workshop.png"><img loading="lazy" src="../figures/24-workshop.png" alt="通过 CPU 矩阵、属性版本和两处窗口像素区分写入、提交与绘制数"></a><figcaption>通过 CPU 矩阵、属性版本和两处窗口像素区分写入、提交与绘制数</figcaption></figure>
+<p>此页的核心不是按钮顺序，而是三件常被混说成“更新了”的事。第一，JavaScript 保存的矩阵内容变了；第二，框架知道某份属性版本需要上传；第三，一次实际绘制读取它并产生新像素。它们可以发生在不同语句。只盯着控制台中对象的新位置，就会错把第一件事当成第三件事。打开<a href="../labs/walkthrough/24.js">实验源码</a>，找 write、frame、reset 三个函数。write 只写 CPU 侧的实例矩阵记录；frame 发出 render，再读 CPU 记录和屏幕像素；reset 明确写入两条记录并标记更新后才进行第一次 render。</p>
+<p>以下是本书随附版本在 Chrome 软件渲染中<strong>刚打开页面</strong>的一次读数。青色为 RGB (116,237,207)，背景为 (16,38,49)。若重复按重置，版本不会回到 1，应比较相对增量。若环境的色彩处理不同，请先用自己的初始行给“方块色”和“背景色”定标，再观察它们是否按下面顺序互换。</p>
+<table>
+<thead>
+<tr>
+<th>动作</th>
+<th align="right">第二实例 CPU x</th>
+<th align="right">矩阵属性版本</th>
+<th>旧中心 x=240</th>
+<th>新中心 x=420</th>
+<th>绘制数/容量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初次绘制</td>
+<td align="right">−20</td>
+<td align="right">1</td>
+<td>方块色</td>
+<td>背景色</td>
+<td>2/2</td>
+</tr>
+<tr>
+<td>① 只写 x=40</td>
+<td align="right">40</td>
+<td align="right">1</td>
+<td>方块色</td>
+<td>背景色</td>
+<td>2/2</td>
+</tr>
+<tr>
+<td>② 提交矩阵更新</td>
+<td align="right">40</td>
+<td align="right">2</td>
+<td>背景色</td>
+<td>方块色</td>
+<td>2/2</td>
+</tr>
+<tr>
+<td>③ 仅画第一个实例</td>
+<td align="right">40</td>
+<td align="right">2</td>
+<td>背景色</td>
+<td>背景色</td>
+<td>1/2</td>
+</tr>
+<tr>
+<td>画两个实例</td>
+<td align="right">40</td>
+<td align="right">2</td>
+<td>背景色</td>
+<td>方块色</td>
+<td>2/2</td>
+</tr>
+<tr>
+<td>重置</td>
+<td align="right">−20</td>
+<td align="right">3</td>
+<td>方块色</td>
+<td>背景色</td>
+<td>2/2</td>
+</tr>
+</tbody></table>
+<p>先停在第一行。PlaneGeometry(14,14) 提供一块居中的矩形，放到 x=−20 后，它占 x 从 −27 到 −13 的范围；x=−20 肯定在内部。这两个实例共享同一份矩形顶点，差异仅在摆放。矩阵读出采用 getMatrixAt(1,m)，把第二条记录复制进用于观察的 Matrix4，再从 elements[12] 取三维齐次矩阵的 x 平移分量。它读的是 JavaScript 侧保存的记录，落在这列的 −20 与屏幕第 240 列的青色彼此印证，但二者来自完全不同的观测途径。</p>
+<p>按①之前先猜它应改变哪几列。write(1,40) 调用 setMatrixAt，CPU 记录真的变成了 40，因此第一列跳动。frame 也真的又 render 了一次，但是属性版本仍是 1，框架没有看到要求它把这份已有 GPU 属性重新同步的更新信号。于是第 240 列仍青、第 420 列仍暗。这个实验证伪了两个猜法：“只要 render 就会比较所有矩阵内容”“只要 CPU 对象显示新数就说明已上屏”。如果图形系统每次都逐字节比较每组几万项属性是否变化，那本身就有可观的 CPU 成本。把变化显式标记出来让上传决策有低成本依据。</p>
+<p>按②时不再修改 x。把 instanceMatrix.needsUpdate 设为 true，框架相应属性的 version 递增，随后的 render 才有机会把变化写入它管理的 GPU 缓冲。不要把 version=2 理解成“GPU 自己返回了收货编号 2”，它是 CPU 对象的版本计数，上传发生在渲染器实际需要该属性且处理这个版本的时候。证明新记录影响绘制要看后两列，旧处恢复背景，新处出现方块。若图形被裁掉、材质不读取该属性或对象根本没参与本帧，版本变化并不能保证你在任意像素看见变化。</p>
+<p>按③之后，矩阵值仍为 40，版本也仍为 2，两个检测点却都暗了。因为 count=1 只绘制编号 0 的实例，它在 x=−60，对应窗口第 120 列；本表的两个检测点都只服务于第二个。把 count 改回 2，第二个在 420 重新出现，不需要重新写入或上传矩阵。由此请为以下三种问题分别找证据：位置错误查 CPU 记录和值；动不了查版本和 render；暂时不显示却能迅速恢复查实例数。三者都能呈现“看不见某个新位置”，可修复动作完全不同。</p>
+<h2 id="section-2">一个可独立复现的实例实验，从单船改成两个样本</h2>
+<p>如果要亲手重建实验，先复制第 23 章自建的 <code>23-work.html</code> 为 <code>24-work.html</code>，仍从课程根目录用 HTTP 打开，保留 import、canvas、message、renderer 及 600 × 300 的尺寸。删除旧 geometry、ship 和 shader 等对象的初始化，下面新建一套用来观察上传的场景。先别抄下半段读回代码，拿纸预测哪两个屏幕位置应该出现颜色。选择矩形是为了让中心像素稳定，不需要混合、纹理或照明。</p>
+<pre><code class="language-js">const scene = new T.Scene();
+const camera = new T.OrthographicCamera(-100,100,50,-50,0.1,10);
+camera.position.z = 2;
+const geometry = new T.PlaneGeometry(14,14);
+const material = new T.MeshBasicMaterial({color:0x74edcf});
+const squares = new T.InstancedMesh(geometry,material,2);
+squares.frustumCulled = false;
+scene.add(squares);
+
+const matrix = new T.Matrix4();
+function place(index, x) {
+  squares.setMatrixAt(index, matrix.makeTranslation(x,0,0));
+}
+place(0,-60);
+place(1,-20);
+squares.instanceMatrix.needsUpdate = true;
+renderer.render(scene,camera);
+</code></pre>
+<p>为什么从 Mesh 换成 InstancedMesh？如果只有两个静止物体，普通 Mesh 各一个完全可行。但我们要研究的是成百上千颗相同轮廓的星如何共享同一次绘制，同时还能各自有位置。缺的是<strong>按实例变化的输入</strong>：同一份局部顶点在第 0 实例应乘矩阵 0，在第 1 实例乘矩阵 1。原生路径用属性除数和实例化绘制实现，第 14 章已经经过这条路。框架用 InstancedMesh 把共享 geometry、共享 material 和一组变换放在同一对象里。构造第三项 2 决定这次预留的实例容量，之后 count 可以下调到 0 或 1，但不能把 count 当成无限扩容操作。</p>
+<p>makeTranslation 将这个临时 Matrix4 设成一张平移矩阵，下一次调用将覆盖前一次内容；setMatrixAt 把给定矩阵的分量写入指定索引对应的 CPU 属性片段，因此临时对象可以复用。若它只保存同一对象引用，第二次写入后两艘会总重合；事实上第 120 和第 240 列各有方块，已经说明两条记录彼此独立。在正式游戏里不只有平移，还有大小与朝向，所以改用可复用的临时 Object3D 构造包含三种变换的矩阵，接下来会检查每一段的语义。</p>
+<p>这份独立练习也该能在没有现成按钮时提供证据。在上面代码末尾加入下列自检函数。readPixels 要在 renderer.render 后同一轮回调里读，尤其是默认画布绘图缓冲未设置永久保留时；读完返回自己的数值，再交给 DOM 显示。不要把读像素放到下一秒的定时器里期待旧帧仍然可读。这里绕到原生 gl 是为了观测，日常绘制继续完全由 Three.js 管理，以免手动改 GL 状态使渲染器缓存失真。</p>
+<pre><code class="language-js">const gl = renderer.getContext();
+function rgbaAt(x) {
+  const data = new Uint8Array(4);
+  gl.readPixels(x, 150, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  return Array.from(data).join(&#39;,&#39;);
+}
+function inspect(label) {
+  renderer.render(scene,camera);
+  const second = new T.Matrix4();
+  squares.getMatrixAt(1,second);
+  return {
+    step: label,
+    x: second.elements[12],
+    version: squares.instanceMatrix.version,
+    active: squares.count,
+    oldPixel: rgbaAt(240),
+    newPixel: rgbaAt(420)
+  };
+}
+const readings = [inspect(&#39;初始&#39;)];
+place(1,40);
+readings.push(inspect(&#39;只写&#39;));
+squares.instanceMatrix.needsUpdate = true;
+readings.push(inspect(&#39;已提交&#39;));
+squares.count = 1;
+readings.push(inspect(&#39;只绘制第一项&#39;));
+console.table(readings);
+message.textContent = JSON.stringify(readings,null,2);
+</code></pre>
+<p>这段会在一个脚本回合收集四个时刻的数，最终画布只剩第一个实例。刚才页面的按钮则让肉眼也能在每个时刻驻留。两种实验的共同前提是先做一次有效初次渲染再漏标记：若所有矩阵都在第一次 render <strong>之前</strong>写好，初次上传自然包含当前内容，即使某种写法在第一次看似正确，也不能推出后续改动会自动上传。这个“首帧正常、第二帧开始不动”的条件在诊断动态场景时格外重要。</p>
+<p><strong>口头复述。</strong> 关掉表格，重建一段时间线：“我把 B 改到 40，但屏幕还是 −20；隐藏 B 后两边都暗；再展示时它仍在 −20。”如果本来就没提交新矩阵，最后一个现象合理。反过来，若隐藏前已提交，再展示时应出现在 40，即使隐藏期间未写任何新矩阵。能用最后的位置区分是旧 GPU 数据还是仅仅 count 改变，比背诵 needsUpdate 的拼写更有用。</p>
+<h2 id="section-3">正式实例矩阵怎样描述真正的船体</h2>
+<p>游戏的世界快照提供五类摆放信息：中心 x/y、统一大小、朝向角、RGB 与 alpha。原生实现将 x、y、size、angle 四个 float 放在一组属性中，RGB/alpha 放在另一组；本地顶点先乘二维旋转和尺寸，再加中心。框架实现选择每个实例一张四乘四矩阵，外加每实例 RGB 和自定义的每实例透明度。两种编码占用不同、执行的算术也不同，只要局部点最终落到同一个世界位置，二维像素仍能吻合。把原生上传的 32 字节和矩阵的 64 字节混为一谈，会在后面的性能统计中得出错误结论。</p>
+<p>取一个明确对象，中心 (30,−10)，size=2，angle=π/2，局部一点 (3,1)。先统一缩放得 (6,2)，再逆时针转九十度得 (−2,6)，最后加中心得 (28,−4)。在正交相机中心 x=8、半视野 (100,50) 下，该点 NDC 应为 ((28−8)/100,−4/50)=(0.20,−0.08)，600 × 300 的绘图缓冲对应 (360,138)。这条算例无需渲染器就能验证。若先平移再绕世界原点旋转，中心 (30,−10) 也会被旋转，最终不会是 (28,−4)。因此迁移时把原始公式拆成“缩、转、移、观察、投影”，再来核对矩阵。</p>
+<p>游戏用 <code>temp.position.set(p.x,p.y,0)</code>、<code>temp.scale.setScalar(p.size)</code> 与 <code>temp.rotation.z=p.angle</code> 描述这个变换。它只是一件临时构造工具，从未加入 scene，正常的场景遍历不会替你在 setMatrixAt 之前把这些属性组合到 temp.matrix 中。所以必须 <code>temp.updateMatrix()</code>，随后 setMatrixAt(i,temp.matrix)。如果忘这句，CPU 中 temp.position 也许是最新的，复制出去的矩阵却是上次的。这和“已写正确矩阵但未标记属性更新”的故障在屏幕上很像，诊断时要分别打印临时位置、临时矩阵平移项、getMatrixAt 的平移项、版本与像素。沿链找第一处不相等的记录。</p>
+<p>另一个常见错误是把 instanceMatrix 用在投影之后。齐次坐标涉及空间意义和单位，不能因为各矩阵都是四乘四就交换顺序。instanceMatrix 把局部模型摆到某个实例的位置；modelViewMatrix 施加这整个 mesh 的公共变换和观察者变换；projectionMatrix 最后进入裁剪空间。游戏主 mesh 本身通常在原点，临时实例矩阵已经包含了世界中心。若又为了“让飞机在右边”挪动整组 mesh.position，所有实例将额外收到相同平移。若源数据本来就是相机相对坐标却仍把相机移动 frame.cameraX，也会再减一次。第 23 章取一个特定局部顶点追四列的方法能把这些错误定位到矩阵链的不同位置。</p>
+<p>颜色还多一处约束。实例颜色字段为 RGB，尾焰透明度却随寿命独立变化；把它写进材质的统一 opacity 会同时影响整组实例，没法让新尾焰亮、旧尾焰淡。需要一份<strong>每实例一项的额外输入</strong>。项目给 geometry 设置 InstancedBufferAttribute，长度为 1000 的 Float32Array，itemSize=1，名称 aOpacity，顶点程序声明 in float aOpacity。这样同一个实例的所有顶点读同一个透明度，再把 instanceColor 与它合成 vColor。若误用普通 BufferAttribute，推进频率就会按顶点，而不是按实例，常见结果是一块碎片内部不同角的透明度乱变。原生对应动作是把属性除数设为 1；何时选择这一分支，先问“同一对象不同顶点是否应该有不同值”。</p>
+<p>初始化先在第 0 项调用 setColorAt，把用到的实例颜色属性准备好；render 内才给实际元素逐个写色。一个用于准备属性的占位颜色不应造成屏幕幽灵对象，所以构造的 1000 个容量随后把 count 设为 0，进入每帧再由真实分组填 count。工程中“零件已经收集但还留在画面”常见两种原因：世界的 collected 没有更新，或世界正确过滤了物体但渲染层还用上帧 count。先看 frame.groups 里这一组的长度，再看 mesh.count，最后才查 shader；顺着所有权分层比直接调图层顺序更快。</p>
+<h2 id="section-4">从单组到整帧，用一张清单对齐责任</h2>
+<p>渲染开始时先将各组 m.count 清零，再遍历本帧出现的分组。为什么不只改出现的那几组？上一帧有尾焰，下一帧某种规则可能完全省略该组；如果只更新新组，旧组仍可能带上一帧的 count 和数据出现在遍历中。先清零使“缺席”有明确语义。随后将 m.renderOrder 设为该组在 frame.groups 中的序号，令透明平面按期望次序叠加。正式材质设置 depthTest=false、depthWrite=false、transparent=true，按平面图层合成；因透明双面渲染可能产生额外绘制，代码选择 forceSinglePass=true，让这种平面图元单遍绘制。它是针对当前图层设置的决策，不是任何有背面、需正确混合的三维透明物体都能照抄的优化。</p>
+<p>选择容量时要分开三个数量：本地几何顶点数、这组的实例容量、本帧绘制的实例数。以 star 为例，每个星形是由两个三角形组成的四边形，非索引记录有六个二维顶点；容量 1000 允许存储最多一千份星的摆放；滑块取 400 时这帧有效实例 400。若批处理成一个实例化 draw，图元数为 400×2=800，顶点输入工作按几何与实例组合考虑，并没有因为一次 draw 就只处理六个顶点。相反，若对每颗星都调用一次 draw，主要增加的是命令提交和状态调度，像素覆盖可能几乎一样。观察性能时须先知道所测指标是哪一种工作量。</p>
+<p>若要检查带做样本中 capacity 和 count，instanceMatrix.count 给的是这个属性里完整记录数，而 mesh.count 是命令打算绘制几项。容量传 2 后把 count 设为 1，不会抹掉第二条矩阵。再次设为 2 可立即重现第二个。若需求变为从 1000 增至 3000，不应只把 count 强行写成 3000，因为已有实例属性容量没跟上。可以创建容量足够的新 InstancedMesh，迁移有效数据和引用，再按生命周期释放旧实例资源；或者拆成几个容量固定的批次。选哪种取决于数量上限是否可靠、是否需要稳定复用，以及切换过程的空间预算。</p>
+<h2 id="section-5">接口里哪些量允许变化</h2>
+<p>控制器每帧计算一次 <code>frame = sceneFrame(world, stage, aspect, count)</code>，它包含相机、半视野、灰度强度和按绘制顺序排列的形状组。渲染器只需要 <code>resize(w,h)</code>、<code>render(frame,options)</code>、<code>dispose()</code>。它可以缓存 GPU 对象；世界规则依然由控制器推进。Three.js 的场景中移动 Mesh 并不会自动改变 world.ship。若把两者同时当成真实位置，另一套渲染实现就会跟不上。下面跟踪一个碎片，检查转换只发生一次。</p>
+<ol>
+<li>world 根据模拟时间得到碎片中心，sceneFrame 给出大小、角度和颜色。</li>
+<li>临时 Object3D 用这些值设置 position、rotation 和 scale，调用 <code>updateMatrix()</code> 写出本地矩阵。这个临时对象可被所有碎片复用。</li>
+<li><code>mesh.setMatrixAt(i, temp.matrix)</code> 把值复制到第 i 个实例的数据区，<code>mesh.setColorAt(i,color)</code> 写入颜色。写完一组后标记 <code>instanceMatrix.needsUpdate = true</code> 与 <code>instanceColor.needsUpdate = true</code>，告诉渲染器上传变化。</li>
+<li><code>mesh.count</code> 设为本帧实际个数。构造函数的 1000 是容量；未使用的槽位无须画出来。空组要把上帧的 count 清零，否则已经拾取的最后一枚能源还会留在画面上。</li>
+</ol>
+<pre><code class="language-glsl">gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+</code></pre>
+<p>从右往左读：先拿局部顶点，把它放到这个实例的位置，再用 mesh 和相机公共变换，最后投影。把 <code>instanceMatrix</code> 拿掉，所有实例会堆在同一位置。忘记设置 needsUpdate 的表现又不同：初始化时是对的，后续移动可能停在旧画面。两个故障都像“位置没更新”，找证据的方式完全不同。</p>
+<h2 id="section-6">同样的灰度处理，现在谁持有附件？</h2>
+<p><code>new WebGLRenderTarget(w,h,{depthBuffer:false})</code> 创建渲染目标描述，颜色纹理可以通过 <code>target.texture</code> 交给下一遍。这里主场景按明确次序绘制平面图层，关闭深度测试，所以这个目标无需深度附件。场景有遮挡的三维预览使用默认画布自己的深度缓冲。</p>
+<pre><code class="language-js">renderer.setRenderTarget(target);
+renderer.clear();
+renderer.render(scene, camera);
+renderer.setRenderTarget(null);
+post.uniforms.uScene.value = target.texture;
+renderer.render(displayScene, displayCamera);
+</code></pre>
+<p>把这五个动作与第 15 章的绑定 FBO、清除、画场景、切回默认帧缓冲、采样纹理对齐。尺寸变化时同时执行 <code>renderer.setSize(w,h,false)</code> 和 <code>target.setSize(w,h)</code>。这里 w、h 已在控制器乘过 DPR，渲染器自身使用默认像素比 1，避免重复放大。第三个参数 false 让 CSS 继续决定显示尺寸。</p>
+<figure><a href="../figures/24-mapping.svg"><img loading="lazy" src="../figures/24-mapping.svg" alt="同一份场景数据到原生与 Three.js 的资源映射"></a><figcaption>同一份场景数据到原生与 Three.js 的资源映射</figcaption></figure>
+<h2 id="section-7">离屏目标从哪里来，一次只验证一遍</h2>
+<p>现在要加入暂停灰度。给每个船、星、尾焰各写一套“暂停颜色”似乎可行，代价是每种材质重复处理，且混合顺序与“先合成整帧，再转灰”未必一致。更合乎需求的路线是先把整场景画成一幅可采样的颜色图像，然后让另一个全屏绘制决定每个像素显示原色还是灰色。这里有一个缺口：默认画布是供浏览器展示的目标，第二遍着色器需要一个能当纹理输入的对象。所以先创建一份带颜色存储的离屏目标，第一遍输出到它，再切回画布读取它的颜色附件。这是原生 FBO 和 WebGLRenderTarget 共同解决的问题。</p>
+<p>用纸画三个有方向的箭头：“场景几何 → 离屏颜色纹理 → 默认画布”，并给每个箭头标出当时谁是目标、谁是输入。第一遍要写纹理，而第二遍要<strong>读同一张纹理，写另一个目标</strong>。若仍然绑定第一遍的目标并采样它的颜色附件，就形成读写同一附件的反馈，不能拿它当成普通的就地灰度算法。若过早切回默认画布，第二遍读到的离屏颜色会是旧帧或未按意图生成的数据。故障证据可以很接近，必须把目标选择和纹理来源都列出来。</p>
+<p>第一遍在 24-work.html 的最后另加下面代码。之前的 squares.count 最终为 1，因此这里明确恢复为 2，第二个实例的有效位置已提交为 40。我们让 off 的宽高精确对齐画布，把旧、新中心的取样坐标复用。先不写屏幕显示遍，直接在 Three.js 侧读出目标像素；这是为了能区分“上游没画”与“下游没采样”。</p>
+<pre><code class="language-js">squares.count = 2;
+const off = new T.WebGLRenderTarget(canvas.width,canvas.height,{
+  depthBuffer:false,
+  stencilBuffer:false
+});
+renderer.setRenderTarget(off);
+renderer.setClearColor(0x102631);
+renderer.clear();
+renderer.render(scene,camera);
+const fromOffscreen = new Uint8Array(4);
+renderer.readRenderTargetPixels(off,420,150,1,1,fromOffscreen);
+renderer.setRenderTarget(null);
+message.textContent += &#39;\n离屏第二个方块中心 RGBA &#39; + [...fromOffscreen].join(&#39;,&#39;);
+</code></pre>
+<p>构造目标时的 w、h 是附件像素数。depthBuffer=false 和 stencilBuffer=false 在这份两个互不重叠矩形的练习里合理；若对象需要深度遮挡，不能机械取消深度附件。setRenderTarget 选择后续画到哪里，它本身不会清理或渲染。readRenderTargetPixels 指明要读的目标与像素矩形，应在渲染之后执行；它读取离屏附件内部的值，和 readPixels 默认画布输出可能处于不同色彩约定，不能预言必须与屏幕的 (116,237,207) 完全一样。检查目标生成的第一项证据是“方块内部与背景的读数有差别”，后续才统一色彩空间。本书用同一软件渲染器实测这份独立练习，方块中心的离屏 RGBA 是 (45,216,159,255)，先前直接画默认画布是 (116,237,207,255)。几何与亮色区域都在同一个位置，变的是颜色经过的目标与输出约定。若把取样 x 从 420 改成 240，应读到离屏背景；比较时始终用同一 render target 的数据。</p>
+<p>本练习一开始创建的 renderer 默认会在 render 前自动清除；上面额外显式 clear 有冗余但让目标流向清楚。正式游戏把 renderer.autoClear=false，因为要精确安排第一遍清除、第二遍完整覆盖，以及预览小窗口的局部清理，清除的所有权交给 render(frame,options)。若照抄关闭自动清理，却忘记在第一遍清场景，移动后的船可能在旧位置留残影；这与“矩阵没提交”有不同证据：旧像素和新像素可能同时呈方块色，而前面的漏提交实验只有旧处呈方块色。</p>
+<p>第二遍需要能够把纹理覆盖整个屏幕。原生实现用 gl_VertexID 生成全屏三角形；框架实现直接创建宽高均为 2 的 PlaneGeometry，让 position.xy 恰好覆盖裁剪空间 [−1,+1]，再利用现成的 uv 属性提供从 0 到 1 的纹理坐标。无需为这个屏幕矩形重复设置单位换算和正交边界，因为顶点程序明确把其 x、y 当成裁剪空间。一个独立场景只放这个全屏面，不会被上一遍的星、船再次遍历。以下代码接在第一遍之后；quadScene、quadCamera 等创建一次，后续只有参数和绘制会重复。</p>
+<pre><code class="language-js">const quadScene = new T.Scene();
+const quadCamera = new T.Camera();
+const show = new T.ShaderMaterial({
+  glslVersion:T.GLSL3,
+  depthTest:false,
+  depthWrite:false,
+  uniforms:{
+    uScene:{value:off.texture},
+    uGray:{value:1}
+  },
+  vertexShader:`
+    out vec2 vUV;
+    void main() {
+      vUV = uv;
+      gl_Position = vec4(position.xy,0.0,1.0);
+    }`,
+  fragmentShader:`
+    in vec2 vUV;
+    uniform sampler2D uScene;
+    uniform float uGray;
+    out vec4 frag;
+    void main() {
+      vec3 c = texture(uScene,vUV).rgb;
+      float luma = dot(c,vec3(0.2126,0.7152,0.0722));
+      frag = vec4(mix(c,vec3(luma),uGray),1.0);
+    }`
+});
+const plane = new T.PlaneGeometry(2,2);
+const quad = new T.Mesh(plane,show);
+quad.frustumCulled = false;
+quadScene.add(quad);
+renderer.setRenderTarget(null);
+renderer.render(quadScene,quadCamera);
+message.textContent += &#39;\n显示目标 x=420 的 RGBA &#39; + rgbaAt(420);
+</code></pre>
+<p>颜色图进入显示遍后，uGray=1 时红、绿、蓝三个输出都取同一个 luma，因此新位置中心的 RGB 三个通道应当相等或非常接近。本机显示遍读回 (176,176,176,255)：45×0.2126 + 216×0.7152 + 159×0.0722 ≈ 175.5，量化落在 176，与上一遍的附件读数对得上。然后把 uGray 值改成 0 并重新 render(quadScene,quadCamera)，第二遍按纹理中存储的三通道原样输出。这时如果灰度切换成功但物体不动，先看第一遍是否真的重绘了新的 frame，第二遍只是在当前纹理上更换颜色算法，它不能自己推进世界的位置。若第一遍读回正确、显示遍只见一整块单色，检查 uv 从哪里来、uScene.value 是否为目标的 texture 而非 target 对象自身、显示遍是否写到默认画布。</p>
+<p><strong>不提供接口名字的恢复题。</strong> UI 缩窄后，游戏船心的二维位置仍正确，开启后处理时细线边缘的横向采样密度与直接画屏幕时不同。哪个量最值得先核对？窗口和模型位置正确，优先检查离屏颜色附件的实际宽高是否跟随绘图缓冲 resize。若相机已经按新视野重算、场景也重绘到了旧尺寸附件，再铺满新画布时，同一世界点的归一化位置仍可正确；先能证实的是中间采样密度不同。只有直接复用按旧视野画好的图，或相机与显示投影不匹配时，才可据此解释整幅形状拉伸。把目标尺寸与 canvas 绘图尺寸列在同一行，观察发生缩放时这两个是否同步。若刻意做半分辨率后处理，目标可以不同，但每一遍的视口、采样比例以及对模糊半径的换算都要基于它自己的尺寸，这时差异属于设计。</p>
+<h2 id="section-8">真正可比较的统计，应把分母写出来</h2>
+<p>页面提供的“绘制几次”“多少字节”“提交耗时”“帧间隔”很容易被压缩成一句“哪种更快”。其实它们对应四件不同的事情。原生代码自己在每次 draw 后递增 calls；启用批处理时每个非空组只加一次，逐个实例绘制则对每项增一次。后处理开启时最后的全屏 draw 再加一次。它还按本帧实际上传的实例数据记录 32 × 实例数的字节数。Three.js 用 renderer.info.render.calls 统计调用，游戏先设置 info.autoReset=false，每一帧手动 reset，再顺序完成场景、可选显示遍和可选预览，最后读累计值。若仍然让每一次 renderer.render 自动归零，最后只会看到显示遍，很容易错判游戏场景竟然只花一次 draw。</p>
+<p>假设某个教学快照只有四百颗星、一艘飞船和三枚能源，均按形状分在三个非空组，无尾焰、碎片、圆环。开启批处理时主场景要三次调用；加显示遍就是四次。这是假想的可心算快照，并非第 24 章页面的默认完整世界。原生实例数据量按四百零四份记录算，404×32=12928 字节。即使改成逐实例提交，传的数据总量仍是这些记录，调用数却会由三跃升为四百零四。反过来框架的矩阵一项含十六个 float 加 RGB 与透明度，记录逻辑上至少容纳更多分量，但不代表每帧实际总传输字节能从 count 单独推出：属性容量、更新版本、部分更新策略、驱动缓存都会影响运行路径。该项目 Three.js 分支返回 bytes:null，HUD 显示“Three.js 统计”，要保持这一信息边界。</p>
+<p>性能比较前先固定场景内容、真实绘图尺寸、星数、是否后处理、是否有预览，再让程序稳定运行一段时间，首帧编译和附件分配可能远慢于后续帧。JavaScript 两次 performance.now 夹住 renderer.render，得到主要是 CPU 侧提交路径时间，不等于所有 GPU 工作真正完成的时间；帧间隔还会受到调度、窗口可见性与刷新率影响。不要为了“量准 GPU”每帧插入 readPixels，它本身引入同步等待，会改变被测程序。像素一致性用同步读回做少量离线核查，性能比较则选择不带读回探针的游戏循环，两个实验回答不同问题。</p>
+<h2 id="section-9">色彩对照时先问差异长什么样</h2>
+<p>原生背景分量 (.025,.048,.086) 乘 255 后大约是 (6,12,22)。若在目标中把同样的数字又按某种曲线转换一次，出现的差异可能铺满整张背景。若两边背景一致，但船尖外缘出现一条亮线，常见原因是几何差一像素或相机有小偏移。若只有尾焰区域不同，特别是在它与船身重叠处，应检查实例透明度、混合顺序、深度写入及是否重复绘制背面。先按差异<strong>位置分布</strong>分类，再定位对应层，而不论何种差都先加一个伽马幂函数。</p>
+<p>完整像素对照页在同一台机器、相同 800 × 400、相同世界初始状态和相同后处理开关下比较。每个像素的标量差取 RGB 三通道绝对差的最大值。例如原生 (120,200,220)、框架 (122,198,228)，每通道差是 2、2、8，因此该点最大差为 8，超过阈值 4，会被计入 changed，差异图灰阶按 8×8=64 提亮显示。若每通道只差 1，则虽然肉眼差异图可能极暗，最大值仍能告诉你不是逐字节一致；changed 只统计超过阈值者。读回行顺序由左下向上，Canvas2D 的 ImageData 从左上向下，展示时把第 y 行写到 399−y 行，否则差异位置会颠倒，使你误查不相干的层。</p>
+<p>本次复测同时记录最大差和均值。开启后处理且未加偏移时，左下均为 (6,12,22)，最大差为 0，超过阈值数为 0；给框架相机增加一世界单位后，左下仍相等，最大差变为 249，有 1732 个点超过阈值，平均各像素最大通道差约 0.893。看均值不到 1 好像很小，可是高对比轮廓移动已经产生个别点接近整个 8 位范围的差。把“最大值大、均值小、背景仍一致”与差异图边缘双线结合，比阈值计数单独一个数字更能说明问题。它是同设备同快照下的示例观察，不是对不同驱动、抗锯齿或色彩配置的普遍保证。</p>
+<h2 id="section-10">谁拥有资源，什么时候真的可以释放</h2>
+<p>把一个 mesh 从 scene.remove 掉只改变遍历关系。几何和材质可能被别的 mesh 引用，库不能因为这一节点暂时不可见就断定底层缓冲和程序都能释放。相反，若整个渲染器即将被替换，继续保留没有任何未来使用者的缓存、纹理和附件，反复切换关卡就会积累资源。把生命周期问题拆为“暂停绘制”“停止使用某个对象”“彻底销毁当前渲染层”三种需求，避免把销毁当成隐藏的快捷写法。</p>
+<p>第一个需求是暂停世界，但仍显示一幅灰度画面。此时保留所有 GPU 几何和离屏附件，只改变 world phase 与 uGray，不能 dispose，否则恢复时需要重建。第二个需求是收集一枚能源，本帧实例集变短，调整数据与 count 即可，下关仍可重用这个容量。第三个需求则是离开游戏或更换一个完整渲染器，全部由它创建并不再共享的资源都应成对回收。若只删除 canvas 元素，JavaScript 对象、上下文相关资源和还在运行的回调可能依旧持有引用。</p>
+<p>检查正式 dispose 函数。每个分组的实例对象 m.dispose 处理实例自身的内部资源；m.geometry.dispose 释放几何管理的属性资源；m.material.dispose 表示此材质不再使用，程序缓存如何因共享关系释放由框架管理。quad、station、hub 的几何与材质分别处理，target.dispose 释放渲染目标及它管理的附件，最后 renderer.dispose 清理渲染器自身资源。对于共享的纹理或几何，要依据实际所有者和最后一个使用者来做释放，不能认为每个 Mesh 都独占其所有引用。目标自带的 texture 由这个目标管理；若外部材质只是引用它，也不要在仍需后处理时提前把 target dispose。</p>
+<p>自己的 24-work.html 在不再重绘时可执行如下清理。若已经添加事件监听、动画订阅或延时回调，先撤销它们，以免释放后又进入 render。然后从场景移除对象使应用引用关系明确，并按本例已知的单一所有权回收；最后可移除画布 DOM。把这段写成显式入口，不要在首帧末尾直接执行，否则实验的按钮下次点击就没有有效资源可用。</p>
+<pre><code class="language-js">function closeWorkshop() {
+  scene.remove(squares);
+  quadScene.remove(quad);
+  squares.dispose();
+  geometry.dispose();
+  material.dispose();
+  plane.dispose();
+  show.dispose();
+  off.dispose();
+  renderer.dispose();
+  canvas.remove();
+}
+</code></pre>
+<p>若上下文发生丢失，则和普通的“收集某个物体”不同。GPU 资源可能失效，而 CPU 世界快照、输入规则和形状描述仍可保存。正式控制器暂停渲染和计时，恢复事件来时等库自己的恢复处理结束，再销毁旧的渲染层并用同一工厂重建；下一次 resize 重新确定画布和目标尺寸，后续 render 根据当前 frame 填入实例记录。这样恢复不会偷偷把飞船位置或收集进度归零。若你把世界状态存进临时 Object3D 或 GPU 属性里，重建后将很难从纯渲染数据恢复原始业务进度，这也是本书坚持世界与渲染分层的另一个实际原因。</p>
+<h2 id="section-11">何时迁移，何时保留原生实现</h2>
+<p>判断可以从下一个功能需要解决的缺口入手。若目标是研究缓冲更新、明确控制一次实例化提交的字节数、使用特殊管线或精确诊断附件状态，已有原生渲染器给出直接证据。若下一个功能要引入标准模型、复杂层级、多台相机、标准光照材质和后处理对象，继续手工管理所有组合会迅速增加维护面，框架的场景和资源组织能减少重复工作。两种路径共享一份稳定世界快照、保留固定像素回归数据，有助于在需求改变时迁移，而无须重写输入、碰撞和计时。</p>
+<p>另一个团队让你把这些知识用于室内展览地图：上千个座椅网格一致、颜色按售票状态改变，房间结构几乎静止，选中座位需要发光轮廓。先从变化频率确定分工。座椅位置可按实例批处理，座号是业务身份，应与当前数组槽位分开；售票后只需改对应颜色数据并提交新版本，没必要给所有座椅重新建几何。若某排整体挪动，更新对应矩阵；若是镜头移动，看的是相机和投影，不应修改每张椅子的世界坐标。发光轮廓若需要采样之前一遍生成的遮罩，才引入离屏目标并明确附件寿命；单纯把选中的材质涂黄未必需要多一遍。</p>
+<p><strong>隔天做一次故障演练。</strong> 展览系统报告“点击第三排，业务显示选中第 37 号，屏幕亮的是另一张椅；缩放镜头后一切位置正确，只有选中色不对”。第一份证据应是业务编号映射到哪个活跃实例索引，第二份是 setColorAt 对那一项写入的 RGB，第三份是颜色属性版本是否提升，以及重绘时该组 count 是否包含目标。相机和几何对齐已由缩放验证，不必先改投影。若只有离屏轮廓跟错，默认几何颜色正确，应转向遮罩那一遍是否使用相同模型矩阵与相机，或是否遗漏 resize。请在纸上把“内容写对”“上传发生”“实例参加当前遍”“结果进入最终输出”画成四个独立节点，再决定需要在哪个节点增加最便宜、最能区分假设的观察。</p>
+<h2 id="section-12">回归实验：只允许实现发生变化</h2>
+<p>将两页都重开并暂停，调到相同星数、窗口尺寸和后处理状态。切换两页：检查飞船、圆环、三个菱形和碎片的相对位置。暂停的时间可能略有差别，所以恒定的圆环是比运动碎片更可靠的对照点。检查页面统计时要留意 Three.js 的 <code>renderer.info</code>：本书每帧开始手动 reset，一帧多遍渲染期间禁止自动归零，最后读到的是整帧的调用数。Three.js 这一路未统计实例上传字节，页面明确显示“Three.js 统计”。不要把空缺当成零上传。</p>
+<h3>用像素检验一次真的迁移问题</h3>
+<p>打开<a href="../labs/compare/index.html">同一帧像素对照实验</a>。两边各自创建 WebGL 2 上下文，由完全相同的世界快照画一帧。绘制刚结束就调用 <code>readPixels</code> 读回 800 × 400 个 RGBA 值，逐像素取 RGB 三个通道的最大绝对差；下方差异图把这个值放大八倍。此处只在你改动开关时读回，以免同步读像素干扰游戏帧率。</p>
+<p>编写教材时，这个实验找到了一个肉眼很容易放过的问题：原生版背景左下角是 <code>(6,12,22)</code>，Three.js 版却是 <code>(0,1,2)</code>，而几何位置对得上。检查发现，背景色按 sRGB 解码为线性值后写进了离屏纹理，后处理又直接拷贝纹理样本，数值比设计值暗。修正时分别为离屏目标和默认输出准备合适的清屏色，保持两条路径输出相同的字节。在本次 Chrome 软件渲染环境中，无论是否经过离屏目标，固定快照的 320000 个像素都一致。换设备时，优先比较同设备上的两条路径。</p>
+<p>现在勾选“只把 Three.js 的相机向右移 1 世界单位”。本机测得有 1732 个像素的最大通道差超过 4。整幅图仍很相似，但差异图勾出了轮廓。由此可以区分两种故障：大面积均匀的背景差应先查清屏与色彩转换；沿边缘的双线应先查相机与几何对齐。</p>
+<figure><a href="../figures/24-pixel-diff.png"><img loading="lazy" src="../figures/24-pixel-diff.png" alt="故意移动一侧的相机，下图亮线标出发生像素变化的位置"></a><figcaption>故意移动一侧的相机，下图亮线标出发生像素变化的位置</figcaption></figure>
+<p><strong>变更题</strong>　在两种实现中都加入第 4 枚能源。先修改 <code>ENERGY</code> 并把 HUD 的总数改为从数组长度派生，先用固定世界快照检查新增能源的中心、场景分组数量和拾取后剩余数量。检查原有 tests 时要明确预期：check-world.mjs 含“初始总数为三”和“按原航线收集 [0,1,2] 后获胜”的断言。单改地图会让它报错；这条旧航线也未必经过第四个地点。给新地点做单点拾取测试，在练习副本中另录一条覆盖四枚后返港的正常输入路线，再更新预期。两个渲染器都应自动出现新菱形，因为它们消费同一形状组。若只有一种实现变了，说明你把新物体硬编码在渲染器里面。最后核对实例容量、终局条件和文字提示，避免做到“画面有四个，界面仍说三个”。</p>
+<p><a href="https://threejs.org/docs/pages/InstancedMesh.html">Three.js InstancedMesh</a> · <a href="https://threejs.org/docs/pages/WebGLRenderTarget.html">Three.js WebGLRenderTarget</a></p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">一排座位共用几何时，怎样只挪动第二个座位？</a></li><li><a href="#api-topic-2">怎样证明颜色写进了目标，而且读的是这次绘制？</a></li><li><a href="#api-topic-3">哪些对象会在离开页面后继续占资源？</a></li><li><a href="#api-topic-4">工作台开头的场景、方块和全屏材质各管哪一步？</a></li></ul></details>
+<h3 id="api-topic-1">一排座位共用几何时，怎样只挪动第二个座位？</h3>
+<table>
+<thead>
+<tr>
+<th>Three.js r170 接口</th>
+<th>数据归属、参数与读取时机</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>new T.InstancedMesh(geometry,material,capacity)</code></td>
+<td>返回实例网格。最后一个数是构造时分配的实例数，也是初始可画数；<code>mesh.count</code> 可缩至 0 或重新扩大到容量，<code>mesh.instanceMatrix.count</code> 表示矩阵属性可容纳的记录数。两只 14×14 世界单位的平面用 <code>new T.PlaneGeometry(14,14)</code> 与容量 2。</td>
+</tr>
+<tr>
+<td><code>new T.Matrix4()</code>、<code>m.makeTranslation(x,y,z) → m</code>、<code>mesh.setMatrixAt(i,m):void</code>、<code>mesh.getMatrixAt(i,out):void</code></td>
+<td>m 可重用，x/y/z 为相对于实例网格的场景单位；i 为从 0 开始的记录索引，必须小于分配容量。set 复制 16 个分量入 CPU 侧数组，get 拷进调用者提供的 Matrix4；其 elements[12] 是 x 平移。读取是 40 只证明 JS 记录已改。</td>
+</tr>
+<tr>
+<td><code>new T.Object3D()</code>、<code>temp.position.set(x,y,z)</code>、<code>temp.scale.setScalar(size)</code>、<code>temp.updateMatrix():void</code></td>
+<td>前两种向量写法返回被修改的 Vector3；旋转用 temp.rotation.z 的弧度。updateMatrix 将位置、旋转与比例合成 temp.matrix，再 setMatrixAt。单个 temp 即可循环改写所有实例，因为 setMatrixAt 会复制分量。</td>
+</tr>
+<tr>
+<td><code>new T.Color().setRGB(r,g,b,colorSpace?) → Color</code>、<code>mesh.setColorAt(i,color):void</code></td>
+<td>RGB 为浮点分量，未传颜色空间时默认工作色彩空间；给 sRGB 分量可显式传 T.SRGBColorSpace。setColorAt 首次使用会建立实例颜色属性，此前 instanceColor 可能为空。该属性只存 RGB，不能把尾焰透明度塞到第四个分量。</td>
+</tr>
+<tr>
+<td><code>new T.InstancedBufferAttribute(array,itemSize,normalized=false,meshPerAttribute=1)</code>、<code>attribute.setX(i,x) → attribute</code></td>
+<td>项目给 aOpacity 分配 Float32Array(1000)，每记录 1 个浮点 alpha，默认每个实例用一条。交给 <code>geometry.setAttribute(&#39;aOpacity&#39;,attribute)</code>。若改成每条供两实例使用，第四实参才取 2，本章保持 1。</td>
+</tr>
+<tr>
+<td><code>attribute.needsUpdate=true</code>、<code>attribute.version:number</code></td>
+<td>needsUpdate 是写入通知，置 true 推进版本；GPU 在渲染阶段才同步。实例矩阵、实例颜色、aOpacity 分别管理，各在批量修改后标记一次。工作台先画旧值，再 setMatrixAt(1,...) 而不通知，x=240 仍是亮块；通知再 render 后应改为 x=420 亮。</td>
+</tr>
+<tr>
+<td><code>mesh.frustumCulled:boolean</code>、<code>mesh.renderOrder:number</code>、<code>material.forceSinglePass:boolean</code></td>
+<td>正式游戏关闭实例组的视锥剔除，避免移动后沿用过时包围体；renderOrder 确定同类渲染列表中的先后，项目将各组统一为透明材质。双面透明 ShaderMaterial 开启单遍，防止这组二维物体因双面分两遍绘制。一般厚玻璃要重新评估双面顺序。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">怎样证明颜色写进了目标，而且读的是这次绘制？</h3>
+<ol>
+<li><code>new T.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false}) → target</code>。w、h 是附件像素；本例只需要颜色。随窗口变动用 <code>target.setSize(w,h):void</code>，旧内容不能作为下一次结果。<code>target.texture</code> 是材质可以采样的颜色附件。需要深度遮挡时保留深度缓冲。</li>
+<li><code>renderer.setRenderTarget(targetOrNull):void</code> 选择后续写目标；null 为默认画布。<code>renderer.setClearColor(color,alpha?)</code> 和 <code>renderer.clear(color=true,depth=true,stencil=true)</code> 分别设置清除色和执行清除，都返回 void。autoClear=false 时由应用决定每遍清理范围。再 <code>renderer.render(scene,camera)</code>，先得到离屏一帧。</li>
+<li><code>renderer.readRenderTargetPixels(target,x,y,w,h,out):void</code> 明确指定目标，x/y/w/h 是左下起算的整数像素，out 要匹配纹理类型和容量；RGBA8 的 1×1 读数用 Uint8Array(4)。目标来自同一 renderer。默认画布的测试则取 <code>renderer.getContext() → WebGL2RenderingContext</code>，在 render 后立即 <code>gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out)</code>。两种读取都可能同步等待 GPU，不要拿它们的耗时代表正常绘制。</li>
+<li><code>new T.Camera()</code> 是本屏幕遍的相机占位，<code>new T.PlaneGeometry(2,2)</code> 交给仅输出裁剪坐标的材质。切回 null 后，<code>post.uniforms.uScene.value=target.texture</code> 给采样器纹理对象，<code>post.uniforms.uGray.value=frame.gray</code> 给 0–1 灰度权重。GPU 中 texture 取 UV 对应像素，dot 按三项权重得亮度，mix 按权重插值；勿同时写入正在采样的附件。工作台仅验证位置时先比较同一目标的方块与背景，像素复现再明确目标颜色空间。</li>
+<li><code>renderer.info.autoReset=false</code>，每帧开头 <code>renderer.info.reset():void</code>，所有遍结束后读 <code>renderer.info.render.calls:number</code>；于是离屏显示遍也被纳入同一帧。项目返回 <code>{calls,bytes:null}</code>，后项表示适配器没有收集上传字节。统计时与原生版本对齐对象数、开关、分辨率。</li>
+</ol>
+<h3 id="api-topic-3">哪些对象会在离开页面后继续占资源？</h3>
+<p><code>scene.remove(mesh) → scene</code> 断开父子关系。<code>mesh.dispose():void</code> 在这里指 InstancedMesh 的实例资源释放方法；普通 Mesh 的几何、材质须单独 <code>geometry.dispose()</code>、<code>material.dispose()</code>。对目标及渲染器用 <code>target.dispose()</code>、<code>renderer.dispose()</code>，均返回 void。若多个网格共用一份几何，等最后一个使用者退出再释放。正文 <code>closeWorkshop():void</code> 是项目示例的所有者入口；若只收走一项能源，改 count 和对应记录即可。需要丢失恢复时由控制器创建新渲染层，世界快照仍可重用。<a href="https://github.com/mrdoob/three.js/blob/r170/src/objects/InstancedMesh.js">r170 实例网格</a> · <a href="https://github.com/mrdoob/three.js/blob/r170/src/core/BufferAttribute.js">r170 属性更新</a> · <a href="https://github.com/mrdoob/three.js/blob/r170/src/renderers/WebGLRenderer.js">r170 WebGLRenderer</a> · <a href="../labs/walkthrough/24.js">实例工作台</a></p>
+<h3 id="api-topic-4">工作台开头的场景、方块和全屏材质各管哪一步？</h3>
+<ul>
+<li><code>new T.WebGLRenderer({canvas,antialias:false}) → WebGLRenderer</code> 为给定画布创建渲染器，关闭抗锯齿便于对比像素。<code>renderer.setSize(600,300,false) → undefined</code> 的宽、高是逻辑像素，第三项控制是否改 CSS 尺寸。此工作台使用默认像素比 1，因此中心读数可直接使用 600×300 缓冲坐标。</li>
+<li><code>new T.Scene() → Scene</code> 不需参数。通过 <code>scene.add(object, ...) → scene</code> 挂上需要在这一遍绘制的节点。<code>new T.OrthographicCamera(left,right,top,bottom,near,far) → OrthographicCamera</code> 的六项是相机空间的边界及裁剪距离，以世界单位计。此处取 (−100,100,50,−50,0.1,10)，第二个方块中心从 x=−20 移到 40 时，窗口列便从 240 变为 420。两个结果同时出现的位置可以揭示读回发生在更新之前还是之后。</li>
+<li><code>new T.MeshBasicMaterial({color}) → MeshBasicMaterial</code> 给几何体指定不依赖灯光的基础颜色。本章单独测试实例位置时取 <code>{color:0x74edcf}</code>；没有灯也能看清方块。要让每个片元查询上一遍的颜色图，换用 <code>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,glslVersion})</code>，它返回可交付给网格的材质。uniforms 将变量名映到 <code>{value:...}</code>，两个 shader 字段是源字符串，<code>T.GLSL3</code> 是让库按 GLSL ES 3.00 组织源码的常量。选择它时按库的注入规则书写着色器。</li>
+<li><code>new T.Mesh(geometry,material) → Mesh</code> 将两者装成可绘制节点。全屏显示需要一个几何 <code>new T.PlaneGeometry(2,2)</code>；顶点程序直接把它的 x/y 写成裁剪坐标，此时全屏覆盖来自着色器对这两个单位的解释。用 <code>quadScene.add(quad)</code> 加入显示场景后，才会出现在 <code>renderer.render(quadScene,quadCamera)</code> 这一遍。<a href="https://github.com/mrdoob/three.js/blob/r170/src/objects/Mesh.js">r170 网格</a> · <a href="https://github.com/mrdoob/three.js/blob/r170/src/materials/ShaderMaterial.js">r170 自定义材质</a></li>
+</ul>
+</article><div class="pager"><a href="23.html">← 23　把一艘船交给 Three.js，保留原来的世界坐标</a><a href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

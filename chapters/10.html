@@ -1,0 +1,203 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>10　用一个箭尖读懂模型、视图与投影</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details open><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a aria-current="page" href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/10/start.html">打开动手起始页</a><a href="../labs/10/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="10.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>10　用一个箭尖读懂模型、视图与投影</h1>
+<p>如果把一个朝右的箭头放到角色身边，再让角色转身，箭头应该绕哪个点转？在 DOM 中你可能会设 transform-origin。图形程序可以直接给变换规定先后顺序。把箭头的尾部定义为局部原点，箭尖定为 (0.6, 0)，只追踪这一个点，就能知道整个物体绕什么位置旋转。想让一排箭头共享形状又各自旋转，可把第 07 章“改变每次 draw 的水平偏移”推广为“每次 draw 改变一套摆放规则”。第 09 章求出的 NDC 此刻成为我们追踪的终点，等到要做点击判断再把计算倒过来。在<a href="../labs/10/index.html">箭头变换完成版</a>里核对目标读数。保持 90°，相机 X 取零，先读画布下方从“局部”到“NDC”的四组数字。</p>
+<figure><a href="../figures/10-lab.png"><img loading="lazy" src="../figures/10-lab.png" alt="实验实测，默认九十度的箭尖与世界坐标"></a><figcaption>实验实测，默认九十度的箭尖与世界坐标</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（7）</summary><ol><li><a href="#section-1">工作台：先写对一个点，再把函数压成一个矩阵</a></li><li><a href="#section-2">从铰链到父子层级</a></li><li><a href="#section-3">把变换写成对点的操作</a></li><li><a href="#section-4">相机移动时减去什么</a></li><li><a href="#section-5">用两次观察定位错误</a></li><li><a href="#section-6">项目迁移：把鼠标变回物体局部坐标</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：先写对一个点，再把函数压成一个矩阵</h2>
+<p>打开<a href="../labs/10/start.html">单三角形起始页</a>，复制为 practice.html。读者常见的第一道障碍是理解数学书里的一方格数为什么等价于自己写的 JS 函数。先用普通数组把一个点向右、向上移动，每次都打印结果。测试坐标的好处是不用从轮廓猜变化，也能区分相机移动与物体移动。本节逐步用同一套数值驱动画面，直到最后才把矩阵放进着色器。</p>
+<h3>第一步：从两个数和一个函数开始</h3>
+<p>局部坐标表示“相对于物体自己选定的原点”。假设箭尾的铰链固定在原点，箭尖相对它位于 (0.6,0)，一整艘船可由若干这样的局部坐标构成。世界坐标表示“相对于整个场景的公共原点”。两艘相同的船可以共享一份局部坐标，却各自加不同的位移出现在码头两端。在 practice.html 的浏览器控制台运行以下片段；本步只是纸面计算的对照，不需要把这些变量搬入后面工作的文件。比较函数调用嵌套顺序，直到你能从数值判断旋转中心。</p>
+<pre><code class="language-js">function move([x,y],dx,dy){ return [x+dx,y+dy]; }
+function turn([x,y],degrees){
+  const t=degrees*Math.PI/180;
+  return [Math.cos(t)*x-Math.sin(t)*y, Math.sin(t)*x+Math.cos(t)*y];
+}
+const tip=[.6,0], tail=[0,0];
+console.log(move(turn(tip,90),.6,0)); // 约 [.6,.6]
+console.log(turn(move(tip,.6,0),90)); // 约 [0,1.2]
+console.log(move(turn(tail,90),.6,0),turn(move(tail,.6,0),90));
+</code></pre>
+<p>旋转公式可以自己推出来。单位 x 方向 (1,0) 逆时针转 θ 后为 (cosθ,sinθ)，单位 y 方向 (0,1) 转后是 (−sinθ,cosθ)。任意向量 (x,y) = x(1,0)+y(0,1)，只需将两个转过的方向各乘其分量再相加。这就导出第一分量 x cosθ−y sinθ、第二分量 x sinθ+y cosθ。这里的正旋转沿着数学坐标而非向下为正的 DOM y。若角度从屏幕指针坐标算出，记得上一章的 y 翻转，再用 atan2。这里 atan2(y,x) 接收方向的两个分量，返回从正 x 轴起算的弧度角。对 θ=0°，单位两轴不动；θ=90°，x 轴去向上方。用两个极端案例检验比背数组顺序更可靠。</p>
+<figure><a href="../figures/10-order.svg"><img loading="lazy" src="../figures/10-order.svg" alt="两种操作次序如何改变箭尖和尾部的位置"></a><figcaption>两种操作次序如何改变箭尖和尾部的位置</figcaption></figure>
+<p>为什么要引入矩阵？现在代码能转一个点，若一个物体有十万个点、每个点都要顺次平移、绕轴旋转、转入观察空间，再投影，同样的系数组合会反复出现。对于缩放、旋转等线性变换，“单位轴走到哪里”完整决定了所有点。矩阵存的就是这些轴在输出坐标系中的分量，多个线性映射可以先在 CPU 合成一次，再让 GPU 对每个顶点做同一种乘法。换句话说，矩阵是你刚才两个函数的一份可以组合和上传的数据表示。</p>
+<h3>第二步：从两列数据恢复旋转，再引入平移</h3>
+<p>在纸上写两列数，第一列 (c,s)，第二列 (−s,c)。输入 (x,y) 时取第一列的 x 倍与第二列的 y 倍，结果就是上面的 turn。若系数改成 (2,0)、(0,0.5)，相同的列组合就变成横向放大两倍、纵向缩半。无论这四个系数取什么值，输入 (0,0) 全部乘零，结果永远为零。由此可知仅用这类二维线性矩阵无法表达“把原点搬到 (0.6,0)”的平移。</p>
+<p>加一项恒为 1 的输入，最后一列放上 (dx,dy,1)，前两列扩展为 (1,0,0)、(0,1,0)。列组合的三部分分别是 (x,0,0)、(0,y,0)、(dx,dy,1)，相加恰为 (x+dx,y+dy,1)。这就是齐次坐标引入平移的最小理由。画三维时输入是 (x,y,z,1)，于是需要四列、每列四个数。表示向量方向时把末项改为 0，同样的公式自动消掉表示原点位移的那一列。箭尖位置会随船平移，箭尖减箭尾所得的方向完全不受这次平移影响，二者的 w 相减也是 1−1=0。</p>
+<pre><code class="language-js">// 输入和结果都是四分量列向量；数组按列连续存放。
+function transform(m,p) {
+  return [0,1,2,3].map(row =&gt;
+    m[row]*p[0]+m[4+row]*p[1]+m[8+row]*p[2]+m[12+row]*p[3]);
+}
+function translation(x,y,z) {
+  return [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1];
+}
+const shifted=translation(.6,-.2,0);
+console.log(transform(shifted,[0,0,0,1])); // [.6,-.2,0,1]
+console.log(transform(shifted,[1,0,0,0])); // [1,0,0,0]
+</code></pre>
+<p>“按列”是本教材保存一维数组与 GLSL 列向量约定的具体方式。纸上按行写下的矩阵仍可正常阅读：某一行和输入向量做点乘得一个输出分量。以示例的第一行看，是 [1,0,0,0.6]；访问这四个值时在一维数组中每次跳四格，恰好就是 transform 的下标。两个视角可以同时成立。另一个工程若用行向量、右乘或不同存储布局，先弄清其约定再进行互操作，单独背“乘法顺序必须反过来”很容易混淆。</p>
+<h3>第三步：让 JS 函数组合与矩阵乘法对上号</h3>
+<p>如果先施加 B，再施加 A，那么 B 的第一列就是“原输入单位 x 轴经 B 后到的位置”，把这一列再送入 A 就得复合映射的第一列。对四列依次做同一件事，就得出了矩阵乘法的实现，完全不需要记十六个展开的式子。保存练习时，将上一步定义 transform、translation 的代码，以及下列定义 product、rotationZ、scale 和 A、B、p 的代码，一并放在 practice.html 的“本章动手区”注释后。控制台变量在页面刷新时会丢失。生成的矩阵是 Float32Array，已经可以直接交给 WebGL。</p>
+<pre><code class="language-js">function product(a,b) {
+  const result=new Float32Array(16);
+  for(let col=0; col&lt;4; col++){
+    const column=b.slice(col*4,col*4+4);
+    result.set(transform(a,column),col*4);
+  }
+  return result;
+}
+function rotationZ(t) {
+  const c=Math.cos(t),s=Math.sin(t);
+  return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1];
+}
+function scale(x,y,z) {
+  return [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
+}
+const A=translation(.6,0,0),B=rotationZ(Math.PI/2),p=[.6,0,0,1];
+console.log(transform(A,transform(B,p)),transform(product(A,B),p));
+</code></pre>
+<p>比较输出时不要用对象相等或浮点数严格相等。Float32Array 存入后将数值舍入到单精度，cos(π/2) 也常剩一个极小值。检查各分量绝对误差小于 0.00001 即足够。测试至少包括原点、单位方向、一般点三个输入。只测 (0,0,0,1) 可以抓平移错误，却会漏掉旋转正负号；只测沿 z 轴的点则完全看不出绕 z 轴转了多少。</p>
+<h3>第四步：把结果连接到 GPU</h3>
+<p>先只上传模型矩阵。顶点程序在 layout 声明之后增加 <code>uniform mat4 mvp;</code>，位置赋值改为 <code>gl_Position=mvp*vec4(position,0.,1.);</code>。源文件中将原来的一个三角形改成九条顶点记录。前六条用两个三角形做箭身，后三条拼出更宽的箭头。下面的定位查询放在 program 链接好之后。初始可令 mvp=单位矩阵，屏幕上应先出现位于中心、朝右的小箭头，然后逐步替换为 product(A,B)。</p>
+<pre><code class="language-js">attribute(0,[
+  0,-.12, .35,-.12, 0,.12,   0,.12, .35,-.12, .35,.12,
+  .35,-.23, .6,0, .35,.23
+],2);
+const matrixAt=gl.getUniformLocation(program,&#39;mvp&#39;);
+function paint(m) {
+  begin();
+  gl.useProgram(program);
+  gl.bindVertexArray(vao);
+  gl.uniformMatrix4fv(matrixAt,false,new Float32Array(m));
+  gl.drawArrays(gl.TRIANGLES,0,9);
+}
+paint(product(A,B));
+</code></pre>
+<p>uniformMatrix4fv 的第一项是当前程序中类型为 mat4 的 uniform 位置。第二项 transpose 告知 WebGL 2 如何解释第三项里的浮点分量。本章按列存储矩阵，因此传 false；若输入按行排列，可以传 true。这个参数解决元素排列方式，决定先旋转还是先平移的仍是矩阵的乘法次序。此处长度 16，上传一个矩阵。调用时需要当前 program 与位置属于同一程序，程序成功重链接后要重新查位置。这个 uniform 对该次绘制的九条顶点记录共享。注意不是给九个顶点构造九个矩阵；就像第 07 章的两船实验，换一艘船只需换下一次 draw 前的参数。</p>
+<h3>第五步：加上观察与投影后给每一段命名</h3>
+<p>保持模型矩阵 A×B，确定相机位于 (0.3,0,0)，它的坐标轴和世界轴平行。世界位置 (0.6,0.6,0) 减去相机位置得到 (0.3,0.6,0)，即观察坐标。若投影希望宽高等距显示，就需把从世界范围到 NDC 的刻度归一：横向整个可视范围宽 4，半宽为 2；纵向范围高 2，半高为 1。因此此例 <code>P=scale(.5,1,1)</code> 恰好把这扇窗口带入标准范围。下面最后一行将完整乘积传给 paint，同时打印中间节点。要在成品页核对此组记录，先把“相机 X”从截图默认的 0 拖到 0.30，角度保留 90°，不要勾选交换次序。</p>
+<pre><code class="language-js">const M=product(A,B);
+const V=translation(-.3,0,0);
+const P=scale(.5,1,1);
+const world=transform(M,p),camera=transform(V,world);
+const clip=transform(P,camera);
+console.table({local:p,world,camera,clip,ndc:clip.slice(0,3).map(v=&gt;v/clip[3])});
+paint(product(P,product(V,M)));
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>所在空间</th>
+<th>箭尖 x、y</th>
+<th>它回答的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>局部</td>
+<td>0.6，0</td>
+<td>相对铰链，箭尖做在哪里</td>
+</tr>
+<tr>
+<td>世界</td>
+<td>0.6，0.6</td>
+<td>把模型放好以后，地图公共坐标是多少</td>
+</tr>
+<tr>
+<td>观察</td>
+<td>0.3，0.6</td>
+<td>相对于当前相机原点和坐标轴在哪里</td>
+</tr>
+<tr>
+<td>裁剪</td>
+<td>0.15，0.6，w=1</td>
+<td>图元应如何与 ±w 的六个边界比较</td>
+</tr>
+<tr>
+<td>NDC</td>
+<td>0.15，0.6</td>
+<td>做完透视除法后相对可视范围的位置</td>
+</tr>
+<tr>
+<td>窗口</td>
+<td>368，256</td>
+<td>整幅 640×320 viewport 中从左下计的连续坐标</td>
+</tr>
+</tbody></table>
+<p>每一行只能与同一空间的其他量直接比较。相机若绕着 z 轴转了 90°，世界右侧的物体不会仍在相机自己的右侧。假设相机世界变换是 C=T(cx,cy,0)×Rz(φ)，它先将相机局部坐标旋转、后搬到世界。想从世界返回相机，先撤销最后的平移，再撤销旋转，所以 V=Rz(−φ)×T(−cx,−cy,0)。验算最容易的条件：相机自身的世界原点经 V 应变为 (0,0,0,1)，相机自身的世界右方向经 V 应变成 (1,0,0,0)。这个推导解释了相机的逆矩阵而不必先学习完整的通用求逆算法。</p>
+<h2 id="section-2">从铰链到父子层级</h2>
+<p>一门安装在船甲板上的观测仪有两个原点：船的原点和仪器自己的转轴。仪器的顶点在仪器局部建立，它在甲板的安装位置用 H 表示，船在世界的位置用 Ship 表示。世界点 = Ship × H × p。试一个简单情形：Ship=T(2,1,0)×Rz(90°)，仪器安装在船局部 (0.5,0)，所以 H=T(0.5,0,0)。其原点先到 (0.5,0)，再变为 (0,0.5)，最后落在 (2,1.5)。船自身转弯时，甲板上的安装点围绕船原点一同转弯，这种随动关系来自同一套矩阵组合。若把 H 当作世界平移放到乘积最左侧，它会始终沿世界 x 偏移，船转身后仪器可能“漂离”甲板。</p>
+<p>转轴位于模型中间任意一点 q 时，常见需求是保持 q 的世界位置固定，让其他点绕 q 转。写成普通函数就是“先减 q，把轴移到原点；旋转；再加 q，把轴放回去”。因此矩阵是 T(q)×R×T(−q)。例如 q=(0.2,0)，p=(0.6,0)，转 90° 后 p−q=(0.4,0)，旋转得到 (0,0.4)，最终位置 (0.2,0.4)。把 q 代回同一公式，始终输出 q，这个不变量可以加入单元测试。编辑器的旋转手柄、场景节点和游戏中的炮塔都可以这样处理。</p>
+<p><strong>诊断对照。</strong> 平移后越远物体越小、形状古怪时，打印 clip.w；纯二维模型矩阵应使它保持 1，若它随 x 改变，很可能将平移写到了数组下标 3、7 而不是 12、13。图形随窗口变宽拉长但世界坐标始终正确，检查投影横比与实际 viewport 的比例。只看单位正方形、θ=0 且相机为零时，这些错误可能被对称性掩盖。调试时用不对称箭头、偏心原点、非零角度和至少一次移动相机，逐段记录 world、camera、clip，再和上表比较。</p>
+<p><strong>换题检索。</strong> 雷达画面里有一个静止信标。相机从朝北变为朝东，信标的存档坐标不得改变。另有一个 UI 指针始终朝屏幕上方，窗口变宽后仍需保持圆形底座。分别把哪些变化放在物体、观察、投影或屏幕空间？如果把转相机写成遍历并修改每个物体的世界位置，会破坏哪份信息？</p>
+<p><strong>解法。</strong> 信标的模型与世界记录保持不动，用相机逆变换重写观察坐标；将窗口比例纳入投影，从而让场景里的圆保持正确像素比例。UI 可用单独的像素或正交投影，直接映射到窗口，跳过世界相机的旋转；UI 底座的横纵像素尺度要相等。修改全部世界状态会让存档、碰撞和第二台相机都看到本应只属于一个视点的变化。一个系统需要多视图时，同一份世界几何配两份 view 比独立更新两份世界数据更能维持场景一致。</p>
+<h2 id="section-3">把变换写成对点的操作</h2>
+<p>回到成品，把相机 X 归零，摆到相同的九十度。先用两种模式的表格读数检查自己写的组合：局部箭尖 (0.6, 0) 逆时针转九十度，变成 (0, 0.6)，再向右平移 0.6，得到世界位置 (0.6, 0.6)。尾部 (0, 0) 在旋转后保持原位，平移后落在 (0.6, 0)。箭头由此竖在世界原点的右边。交换操作，箭尖先平移到 (1.2, 0)，再围绕原点转到 (0, 1.2)。竖直的箭身只剩一部分在画布里，因为实验的可视世界高度从 −1 到 +1。</p>
+<p>矩阵把这段算术编码成可组合的对象。本章统一用列向量，表达式 <code>T * R * p</code> 的右端最先作用，即先旋转，再平移。你完全可以从二维公式验算矩阵：平移给 x、y 各加一个常量；旋转给出 x′ = x cosθ − y sinθ、y′ = x sinθ + y cosθ。普通的二维矩阵乘法无法给两个分量加上固定常量，于是我们扩充坐标。实验用 vec4(x, y, 0, 1) 表示二维平面上的位置，最后一项 w = 1 让矩阵最后一列的平移量进入结果。若传 vec4(dx, dy, 0, 0) 表示方向，同一个矩阵仅改变方向的线性部分。</p>
+<p>下面是与实验相同的调用关系；T、Rz、S、mul 的完整实现就在本章实验源码中。JavaScript 数组按列存放元素，所以纯平移量占据从零起算的下标 12、13、14。若把纸面上从左到右的四行直接复制成一维数组，就会让平移进入错误的分量。</p>
+<pre><code class="language-js">const model = mul(T(.6, 0, 0), Rz(angleRadians));
+const view = T(-cameraX, 0, 0);
+const projection = S(.5, 1, 1);
+const mvp = mul(projection, mul(view, model));
+gl.uniformMatrix4fv(uni(&quot;mvp&quot;), false, mvp);
+// 着色器内：gl_Position = mvp * vec4(position, 0., 1.);
+</code></pre>
+<h2 id="section-4">相机移动时减去什么</h2>
+<figure><a href="../figures/10-eye.svg"><img loading="lazy" src="../figures/10-eye.svg" alt="相同箭尖在不同相机原点下的横坐标"></a><figcaption>相同箭尖在不同相机原点下的横坐标</figcaption></figure>
+<p>世界坐标回答“它相对于整个场景在哪里”。观察坐标回答“它相对于相机在哪里”。相机 X 从 0 移到 0.3，静止的世界点 x = 0.6 在相机右侧只剩 0.3 个单位。拖动滑块时世界坐标应恒定，观察坐标逐渐减小。这种坐标改写等于使用相机世界变换的逆。本实验相机只平移，取反就足够；若它还带朝向，就需要反向旋转，把向量分解到相机自己的坐标轴上。</p>
+<p>最后一段把观察坐标变成裁剪坐标。画布宽高比为 2，实验让可见范围为水平 [−2, 2]、垂直 [−1, 1]，因此只需把 x 乘以 0.5。一个世界单位横竖都占 160 个缓冲像素。着色器输出 gl_Position 后，管线对图元裁剪，用 w 除 x、y、z 得到 NDC，再根据 viewport 放到窗口中。本例没有透视，w 始终为 1，这让我们可以直接从最后的数组读出 NDC。在下一次使用透视矩阵时，这个简化将不再成立。</p>
+<h2 id="section-5">用两次观察定位错误</h2>
+<p><strong>失败实验。</strong> 勾选“改用 R × T”，先让角度为 0，再拖到 90°。零度时结果重合，很容易让错误通过测试。九十度时看下方的世界坐标，如果 x 接近零、y 达到 1.2，说明平移也被旋转了。若世界正确但图像随着相机向同一方向移动，检查 view 中取反的符号。浮点计算可能把数值打印为 −0.000，这里可按零理解。</p>
+<p><strong>独立练习。</strong> 关闭交换，把角度设为 −90°、相机设为 0.4。先写出箭尖的世界、观察和 NDC 坐标，再用滑块核对。然后在源码里把模型改为先把局部图形放大两倍，再保持相同旋转和平移。预计尾部与箭尖分别会发生什么？</p>
+<p><strong>核对。</strong> 三组坐标依次为 (0.6, −0.6)、(0.2, −0.6)、(0.1, −0.6)。放大后的模型可写作 <code>mul(move, mul(rot, S(2,2,1)))</code>。尾部仍是世界位置 (0.6, 0)，箭尖降到 (0.6, −1.2)，其末端被裁掉。源码中的读数取自同一个模型矩阵，可以在看不见箭尖时继续验证数值。</p>
+<h2 id="section-6">项目迁移：把鼠标变回物体局部坐标</h2>
+<p>一个矢量编辑器用同一组三角形画出可旋转箭头，还要让用户只在点中箭身时才能拖动。在第 09 章，事件从 CSS 转到了 NDC；在这一章，顶点从局部经过模型、视图和投影转到 NDC。把两条数据流接起来，就有两种可行方案。一种是将箭头的边界点都正向变换到鼠标所在的屏幕空间，再做命中判断；另一种是将鼠标反向变换到箭头局部，复用箭头原来的简单几何边界。对于平面物体与已知可逆二维变换，后者很便利。对于透视三维，仅凭屏幕的两个数无法确定唯一三维点，需要发射一条射线与几何相交，后续章节会用到这个限制。</p>
+<p>先解一个完整算例。箭头局部的矩形轴由 x∈[0,0.35]、y∈[−0.12,0.12] 构成。局部点 (0.2,0.05) 位于箭身。将它先绕原点转 90° 得到 (−0.05,0.2)，再平移 (0.6,0) 得世界位置 (0.55,0.2)。相机位于世界 (0.3,0)，观察坐标变为 (0.25,0.2)。投影沿 x 缩半，因此 NDC 为 (0.125,0.2)。在窗口宽 640、高 320 时，对应左下原点的连续格坐标 (360,192)，换成元素内从顶计数是 (360,128)。实际 CSS 尺寸若与缓冲不同，用第 09 章的比例公式换算到元素内位置。</p>
+<p>反过来，鼠标若给出 NDC 的 (0.125,0.2)，先撤销最后做的投影，横坐标乘二回到 (0.25,0.2)；撤销视图的减相机位置，加回 (0.3,0)，得到 (0.55,0.2)；撤销模型平移，再减 (0.6,0)，得到 (−0.05,0.2)；最后反向旋转九十度，返回 (0.2,0.05)。逐项与局部边界比较，落在箭身内。看顺序就知道，若把“撤销相机”和“撤销模型”写反，在这例某些简单平移下可能数值巧合，却在相机也旋转时很快出错。写测试要选择至少两项不可任意交换的变换。</p>
+<p>为了在另一项目里自己构造逆变换，可以先用三个基本操作。平移的逆是位移取负；旋转的逆是角度取负；各轴缩放的逆是对每一非零比例取倒数。若模型为平移×旋转×缩放，它的逆是反向缩放×反向旋转×反向平移。验证方式是在局部随机挑三点，先前进再反推，误差小于容许阈值。若缩放某轴为零，许多不同局部点会压到同一条线上，不存在唯一逆；此时应跳过靠逆矩阵的命中方法，或使用经过压缩的屏幕几何判断。处理不可逆输入比碰巧除零得到无穷后继续传播更容易排查。</p>
+<h3>绑定不同对象时怎样避免层级抖动</h3>
+<p>假设编辑器有父节点“货船”和子节点“雷达”，物理更新函数既会写船的航向也会写雷达自己的转速。每一帧保存长期状态时，宜把船的世界或上级局部状态及雷达相对甲板的局部角度各自保存，再由这些状态生成矩阵。若把上一帧雷达的世界矩阵当成本帧局部矩阵再左乘船矩阵，船每帧的平移会被重复叠加，子节点就可能跑出船身。最小复现用一艘完全静止、位移为 (1,0) 的船，雷达局部为 (0,0)。正确世界位置每帧都是 (1,0)，若日志依次出现 (1,0)、(2,0)、(3,0)，便是输入被上一帧输出污染，而非旋转浮点有误。</p>
+<p>进一步假设给雷达设定一个固定世界方向，希望船怎么转，雷达都对准世界正北。船当前世界航向为 30°，雷达外观自身在局部零度时面向 x 正向，目标世界角是 90°。若只涉及平面旋转，无镜像缩放，局部角度应取 90°−30°=60°。父节点转成 75° 后，局部值改为 15°，世界仍保持 90°。若船有非均匀缩放或镜像，方向映射不再能普遍用“两个角相减”概括，将世界目标方向用父变换逆线性部分拉回局部方向，再由两个分量求角度更稳妥。这个案例能检验读者是否真正掌握“局部值的意义由父节点决定”。</p>
+<h3>实战读日志：画布缩窄后箭身被压扁</h3>
+<p>先固定局部形状的两个量：箭身水平长度 0.35，竖向总宽 0.24。若世界到窗口的像素尺度相同，最终箭身长度与宽度比例应为 0.35/0.24。零旋转时测其窗口宽高，比较缩窗前后比例。假设原视口为 640×320、横向投影尺度 0.5、纵向为 1，单位世界长度横向 160 像素、纵向也 160 像素。如果仅将视口改为 400×320、投影保持不变，横向每世界单位只有 100 像素而纵向仍是 160，于是横向压缩。应将横向投影尺度改为高度除以宽度，即 320/400=0.8，使横向单位回到 160 像素。</p>
+<p>若希望宽度固定、可见高度随窗口变，则可以反过来保持横向世界可见区不变，调整纵向投影。两种策略分别保住垂直范围和水平范围，窗口边缘露出的世界内容不同。为避免误把裁边当成变形，测试应同时观察“已知正方形的像素宽高”“视口边界上能看见哪些世界点”。若正方形比例正确但世界露出的范围与产品预期不同，是适配策略问题；若比例已错，先追查 CSS 显示尺寸、内部 viewport 尺寸和投影使用的 aspect 是否取自同一目标。多个视口共享一个 canvas 时，按全画布宽高建立所有投影尤其容易出错。</p>
+<p><strong>不看名称做决定。</strong> 船绕岛行驶，船上望远镜应该固定在甲板却能独立转向。全景相机与驾驶舱相机同时显示这片海。要让两台相机各用不同倍率，请写下从望远镜局部点到两份最终屏幕坐标的两条函数链；再说明物理碰撞希望比较望远镜与岛的位置时应停在哪一步。</p>
+<p><strong>参考推导。</strong> 同一个望远镜点先经望远镜相对甲板的变换，再经船相对世界的变换，得唯一的世界位置。这段计算两台相机共享。之后一条走全景相机的逆姿态、全景投影和全景窗口，另一条走驾驶舱相机各自的逆姿态、投影和窗口。碰撞可在世界中比较，或把一方变到另一方的局部空间以简化几何；无需让碰撞随着相机倍率改变。若碰撞距离随缩放变化，说明某个本应停在世界的计算走到了观察投影阶段。把每项中间数据写成“相对谁”的完整句子，比单看四乘四的数组更能发现这类错用。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">旋转和平移的数是在哪一端算出来的？</a></li><li><a href="#api-topic-2">如何把同一个变换交给九个顶点，又让第二个箭头单独转？</a></li><li><a href="#api-topic-3">数组变了、位置读数对了，为什么箭头仍变形？</a></li><li><a href="#api-topic-4">怎样确认提交给矩阵的是一把不对称的箭头？</a></li></ul></details>
+<h3 id="api-topic-1">旋转和平移的数是在哪一端算出来的？</h3>
+<p><code>Math.sin(a)</code>、<code>Math.cos(a)</code> 各接一个以弧度计的 JS <code>number</code>，返回无量纲的 <code>number</code>。滑块的 <code>value</code> 是字符串，<code>Number(value)*Math.PI/180</code> 将度转换成弧度。<code>Math.atan2(dy,dx) → number</code> 反过来从两个有符号分量取方向角，单位也是弧度。为仪表指针实现“指向鼠标”时，要先让 <code>dy</code> 向上为正、让两轴长度处在同一空间，再做 <code>atan2</code>。以铰链右上方为测试点应得约 π/4，正上方约 π/2。</p>
+<p><code>new Float32Array(16) → Float32Array</code> 分配 16 个初值为零的单精度元素，共 64 字节；传一组数字则复制其值。实验的 <code>T(x,y,z)</code>、<code>Rz(a)</code>、<code>S(x,y,z)</code>、<code>mul(a,b)</code> <strong>是本地函数</strong>。平移输入是世界或父空间的距离，旋转是弧度，缩放是无量纲倍率，<code>mul</code> 接两个列优先的 4×4 矩阵并返回新的 16 分量数组。<code>mul(T(.6,0,0),Rz(Math.PI/2))</code> 对局部箭尖 <code>(0.6,0,0,1)</code> 的作用顺序是先旋转再平移。将第四个分量改为 0 检查方向向量，应得到约 <code>(0,.6,0,0)</code>，平移的 .6 不再贡献。</p>
+<h3 id="api-topic-2">如何把同一个变换交给九个顶点，又让第二个箭头单独转？</h3>
+<table>
+<thead>
+<tr>
+<th>接口与调用位置</th>
+<th>参数、返回与可观察结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.getUniformLocation(program,name) → WebGLUniformLocation 或 null</code></td>
+<td>传当前上下文中成功链接的程序和着色器里的变量名字符串。<code>const m=gl.getUniformLocation(program,&#39;mvp&#39;)</code> 得到属于该次链接的句柄。拼错或变量被移除会得到 <code>null</code>。程序重链接后应重新取得。</td>
+</tr>
+<tr>
+<td><code>gl.useProgram(program) → void</code></td>
+<td>让之后的 uniform 写入及 draw 使用该程序，<code>null</code> 解除选择。同一矩阵交给另一个材质时，要选其程序并使用其位置。把甲的位置传给当前乙程序会产生错误。</td>
+</tr>
+<tr>
+<td><code>gl.uniformMatrix4fv(location,transpose,data) → void</code></td>
+<td><code>location</code> 指向当前程序的 <code>mat4</code>，<code>transpose</code> 是布尔值，本章按列组织所以传 <code>false</code>；WebGL 2 接受 <code>true</code> 并按行解释所传数组。<code>data</code> 可为数字序列或 <code>Float32Array</code>，一块矩阵按列连续给 16 个浮点数。例 <code>gl.uniformMatrix4fv(m,false,mul(proj,mul(view,model)))</code>。对非空有效位置上传后，程序保有该值直至再写或重新链接。之后只改 JS 数组须再上传；传 <code>null</code> 位置会静默跳过。</td>
+</tr>
+<tr>
+<td>GLSL <code>vec4(position,0.,1.)</code>、<code>mat4 * vec4 → vec4</code>、<code>gl_Position</code></td>
+<td>二维 <code>position</code> 提供前两项，<code>z=0</code>、<code>w=1</code> 补出局部点。<code>gl_Position=mvp*vec4(position,0.,1.)</code> 写的是裁剪坐标；后续经裁剪并以 <code>w</code> 作除法。本章二维变换让 <code>w</code> 保持 1。若纸上写了 <code>x&#39;=x+tx</code>，但 <code>w&#39;</code> 随 <code>x</code> 改变，重点查列中的平移落到了哪个下标。</td>
+</tr>
+<tr>
+<td><code>gl.bindVertexArray(vao) → void</code>，<code>gl.drawArrays(mode,first,count) → void</code></td>
+<td><code>vao</code> 是已配好 <code>vec2 position</code> 的输入对象；<code>gl.TRIANGLES,0,9</code> 从第 0 个顶点读 9 项，组成 3 个三角形。<code>count</code> 不随矩阵长度变化。要画两个箭头，可绑一次 VAO，分别上传两个矩阵，每次上传后各 draw 一次。只改第一份矩阵，两箭头中只有一个应移动。</td>
+</tr>
+</tbody></table>
+<p>同一数组换转置标志会改变上传后的矩阵。把 <code>T(.5,0,0)</code> 交给 <code>gl.uniformMatrix4fv(m,true,data)</code>，再以 <code>gl.getUniform(program,m)</code> 读回当前值，.5 将位于下标 3 而非 12，原意中的平移进入裁剪 <code>w</code>。若外部软件给的恰好是同一数学矩阵的行优先数组，按行解释才会恢复预期。转置只调整输入布局，不能修复把父子矩阵的乘法次序写反。行列约定与版本差异分别见 <a href="https://registry.khronos.org/OpenGL/specs/es/3.0/es_spec_3.0.pdf#page=79">OpenGL ES 3.0.6 第 2.12.6.1 节</a> 和 <a href="https://github.com/KhronosGroup/WebGL/blob/main/sdk/tests/conformance/uniforms/gl-uniformmatrix4fv.html#L122-L129">Khronos 对两个 WebGL 版本的矩阵一致性测试</a>。</p>
+<h3 id="api-topic-3">数组变了、位置读数对了，为什么箭头仍变形？</h3>
+<p><code>gl.viewport(x,y,w,h) → void</code> 设置左下起的物理像素矩形，宽高为非负整数。<code>gl.viewport(0,0,640,320)</code> 横向每个 NDC 单位占 320 像素，纵向占 160 像素，因此实验的 <code>proj=S(.5,1,1)</code> 令一个世界单位在两向均占 160 像素。若改为 320×320，保持同一单位比例应改横向投影系数为 1。<code>gl.uniform4f(ink,1,.66,.12,1) → void</code> 给当前程序的 <code>vec4</code> 设置橙色，四项无量纲。<code>gl.clearColor(r,g,b,a) → void</code> 仅记录清除色，<code>gl.clear(gl.COLOR_BUFFER_BIT) → void</code> 才把背景写入。移动后一前一后留两枚箭头时，检查是否清除了颜色，再查矩阵复用。</p>
+<p>另一种验算是同时看 CPU 与 GPU。角 90°、相机 X 为 .3，默认顺序下世界箭尖约 <code>(.6,.6)</code>，经过相机为 <code>(.3,.6)</code>，NDC 为 <code>(.15,.6)</code>；换算到 640×320 后其边界点约为 <code>(368,256)</code>。箭尖恰在三角边缘，别要求该唯一像素必为橙色。将探针向箭身内移，例如从局部 <code>(.50,0)</code> 推到窗口约 <code>(368,240)</code>，在 draw 后 <code>gl.readPixels(368,240,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))</code> 会把四个颜色字节写入传入的数组。要打印结果先把数组保存在变量中。矩阵上传及着色器运算可核对 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2.0 规范</a> 和 <a href="https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf">GLSL ES 3.00 规范</a>。</p>
+<h3 id="api-topic-4">怎样确认提交给矩阵的是一把不对称的箭头？</h3>
+<p>成品从 <code>gl.createVertexArray()</code>、<code>gl.createBuffer()</code> 拿到 VAO 和缓冲句柄，均可能为 <code>null</code>。<code>gl.bindVertexArray(vao)</code> 选择当前布局；<code>gl.bindBuffer(gl.ARRAY_BUFFER,b)</code> 选目标缓冲，<code>gl.bufferData(gl.ARRAY_BUFFER,arrow,gl.STATIC_DRAW)</code> 将 <code>Float32Array</code> 的 18 个元素、72 字节上传。<code>gl.getAttribLocation(program,&#39;position&#39;)</code> 对已链接程序返回槽号或 −1；<code>gl.vertexAttribPointer(i,2,gl.FLOAT,false,0,0)</code> 把当前绑定缓冲记在 <code>i</code> 槽，每点读两浮点，末两项为字节跨度和偏移，均零代表紧密从头读。<code>gl.enableVertexAttribArray(i)</code> 开启数组读取。这些绑定、上传与布局设置均返回 <code>void</code>。为了验证旋转中心，暂用单位矩阵，先确认箭头沿正 x、尖端在局部 <code>.6</code>，可以排除模型原始方向就画错。</p>
+<p>若将 shader 换成 <code>uniform mat4 mvp</code> 后毫无输出，按下面两处取状态。<code>gl.createShader(type)</code> 以顶点或片元枚举建立 shader 句柄（或 <code>null</code>），<code>gl.shaderSource(s,source)</code> 传完整 GLSL，<code>gl.compileShader(s)</code> 请求编译。取 <code>gl.getShaderParameter(s,gl.COMPILE_STATUS)</code> 的布尔值及 <code>gl.getShaderInfoLog(s)</code> 的日志。<code>gl.createProgram()</code> 得程序句柄或 <code>null</code>，<code>gl.attachShader(p,s)</code> 分别附两个阶段，<code>gl.linkProgram(p)</code> 链接，再取 <code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 的布尔值与 <code>gl.getProgramInfoLog(p)</code> 的日志。日志返回字符串或 <code>null</code>，设置与编译、链接动作都返回 <code>void</code>。例如误写成 <code>mat4*vec2</code> 的维度问题应在顶点编译时被拦下；已链接而 <code>mvp</code> 为 <code>null</code>，则换查变量活跃性和拼写。</p>
+</article><div class="pager"><a href="09.html">← 09　找到指针下的像素</a><a href="11.html">11　从四个纹素到一张精灵图集 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

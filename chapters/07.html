@@ -1,0 +1,316 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>07　插值与 uniform：两艘船共用一个程序</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details open><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a aria-current="page" href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/07/start.html">打开动手起始页</a><a href="../labs/07/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="07.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>07　插值与 uniform：两艘船共用一个程序</h1>
+<p><a href="../labs/07/index.html">观察双船完成版</a>，拖动滑块，暖色船左右移动，冷色船留在原地。两艘船共用相同的三个局部顶点、同一个 VAO 和同一个程序。要读懂画面，需要分清两种变化：同一艘船内部各像素颜色不同，两艘船的整体位置和色调也不同。前者从顶点插值而来，后者由每次绘制提供的 uniform 决定。</p>
+<details class="inside-toc"><summary>本章小节（3）</summary><ol><li><a href="#section-1">工作台：把一个固定三角形变成可着色的两艘船</a></li><li><a href="#section-2">项目迁移：一组地图三角标的选中态与热度图</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：把一个固定三角形变成可着色的两艘船</h2>
+<p>从<a href="../labs/07/start.html">只有一个橙色三角形的起始页</a>开始。把 start.html 复制为同目录的 practice.html，通过与原书相同的本地 HTTP 服务访问。正文中标为“替换”的片段放在 practice.html；每完成一小步就保存刷新。页面上有三个已写好的函数：makeProgram 接受两个完整 GLSL 字符串；attribute 把一个紧密排列的数组接到一个属性槽；begin 设置整画布 viewport 并清除上帧。后面几步只改“本章动手区”。编译失败时浏览器控制台会直接报出驱动提供的行号与错误。</p>
+<h3>第一步：把“颜色属于谁”变成一个可测的问题</h3>
+<p>先把起始页片元着色器的 <code>vec4(1.,.55,.15,1.)</code> 改成 <code>vec4(0.,1.,0.,1.)</code>。刷新后整个三角形变绿。为什么某一个角不能保持橙色？现在每次执行片元程序，无论正在处理哪个位置，都执行同一个常量表达式。CPU 即使知道三个角的颜色，只要没有把数据送入管线，它就不可能出现在图中。你也可以为每个顶点算出颜色，却忘了把它作为跨阶段的输出传下去，效果仍然一样。</p>
+<p>用三张小纸条代表三个顶点，分别写上 A=(1,0,0)、B=(0,1,0)、C=(0,0,1)。每张纸条随自己的顶点进入一次计算，正适合属性。再写一张单独的纸条“整艘船向右移 0.2”，它与三个顶点都有关，但一次绘制只需要一份，这适合 uniform。还剩第三种数：“当前片元到底有多靠近 A？”这是定好三角形和采样位置之后才知道的量，不必让 JS 按像素填表，光栅化阶段会根据位置插值出各顶点的贡献。后面遇到速度、法线或 UV 也可以先问这个归属问题。</p>
+<h3>第二步：给每个角接一份颜色</h3>
+<p>在起始页创建 vao 并绑定、设置位置的下一行增加独立颜色缓冲。保留原来的位置数据和 draw。分别替换完整的 vertex、fragment 两个字符串。要让颜色从每个角进入三角形内部，顶点程序必须输出它，片元程序也必须声明接收同一名称和类型的数据。下面同名 vColor 的两端分别用 out 和 in 标明方向。两个字符串的第一行仍是版本指令。</p>
+<pre><code class="language-js">// 跟在 attribute(0, ..., 2) 后面
+attribute(1, [
+  1, 0, 0,  // A 对应左下
+  0, 1, 0,  // B 对应右下
+  0, 0, 1,  // C 对应上方
+], 3);
+</code></pre>
+<pre><code class="language-glsl">#version 300 es
+layout(location=0) in vec2 position;
+layout(location=1) in vec3 cornerColor;
+out vec3 vColor;
+void main() {
+  vColor = cornerColor;
+  gl_Position = vec4(position, 0., 1.);
+}
+</code></pre>
+<pre><code class="language-glsl">#version 300 es
+precision highp float;
+in vec3 vColor;
+out vec4 color;
+void main() {
+  color = vec4(vColor, 1.);
+}
+</code></pre>
+<p>刷新后看三个角附近，左下接近红、右下接近绿、顶部接近蓝。互换数组中的前两组三元数，只应交换两下角的颜色，边缘和顶点位置都不动。这个检验能分清“指针从哪个缓冲取数据”和“几何实际在哪里”。attribute 的 slot=1 对应 layout(location=1)，size=3 表示一条 vec3 记录含三个标量，绑定的数据共有九个 float。把 size 错写为 2 并不会直接造成编译错误；属性编号依然有效，但每次只取两项，缺少的 z 分量补零，随后顶点的起始位置也变了。纸上列出 (1,0)、(0,0)、(1,0)，便能预言此故障不会得到蓝角。</p>
+<p>书中的成品将位置和颜色交错放进同一个缓冲，这个分离版本故意使两路数据的数据源更容易检查。二者的顶点着色器都按位置槽和颜色槽取数。实战选择交错还是分离还取决于更新粒度：若每帧只改颜色而几何固定，分离后更新整段颜色就不必跳过每条记录的位置字节。仅仅因为属性之间分成两个 buffer，不会自动产生两次 draw。</p>
+<h3>第三步：用一次实际读数校验插值</h3>
+<p>起始页缓冲固定为 640 × 320。把片元中心对应的几何问题反过来做。三个位置 A=(−0.6,−0.5)、B=(0.6,−0.5)、C=(0,0.65)。选 P=0.25A+0.25B+0.50C，逐分量计算 P.x=0，P.y=0.075。NDC 到窗口是先加 1，再乘一半的宽或高，于是 P 落在窗口 (320,172)。实际读取的是某个格子的中心，索引 (320,172) 的采样位置为 (320.5,172.5)，略微偏右偏上。保留 draw，把它下一行起始页原有的状态文字赋值整行替换成下面的探针。若把探针插在 draw 与旧状态文字之间，取样虽成功，读数也会在同一轮脚本里被旧文字覆盖。</p>
+<pre><code class="language-js">const sample = new Uint8Array(4);
+gl.readPixels(320, 172, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample);
+statusLine.textContent = &#39;内部样本 RGBA = &#39; + [...sample].join(&#39;, &#39;);
+</code></pre>
+<p>预期值约为 (64,64,128,255)，允许一两个单位的差异。三组颜色恰好就是三条 RGB 坐标轴，插出的颜色等于三个权重。移动采样点到 A、B 连线中部附近，蓝分量会变小，两下角贡献接近相等。注意三角形的边是基本图元的边界，若把点恰好放到边上，像素覆盖规则可能使它落进背景。把目标点向三角形内部移动一两格更容易检验预期。要采样当前帧，请保留“画完立刻读”的顺序；把探针写在之后的随意一个异步回调中，默认画布可能已交给页面合成。</p>
+<figure><a href="../figures/07-weights.svg"><img loading="lazy" src="../figures/07-weights.svg" alt="三角形重心的 RGB 插值例子"></a><figcaption>三角形重心的 RGB 插值例子</figcaption></figure>
+<p>对照图中的重心：三个屏幕角坐标取平均，纯红、绿、蓝各贡献三分之一。成品实验给的是三种混合色 (1,.3,.2)、(.2,1,.3)、(.3,.3,1)。同样计算，每通道分别取三个数的平均，得到约 (.50,.533,.50)。这时颜色已经过顶点与片元阶段之间的传递，还没乘每艘船自己的整体色调。旧教程有时把这里的跨阶段变量叫 varying，在本书的 GLSL ES 3.00 中分别用 out 和 in 声明。</p>
+<p>只要裁剪 w 一致，这种线性组合在屏幕平面上成立。若将三个顶点投影到不同深度，默认平滑插值会考虑 w。给定屏幕重心权重 λ 与每角属性 a 和 w，片元值是 Σ(λᵢ aᵢ/wᵢ) 除以 Σ(λᵢ/wᵢ)。举一条边：屏幕中点 λ 各半，左端 a=0、w=1，右端 a=1、w=2，结果为 0.25/(0.5+0.25)=1/3。纹理在一条远离相机的地面上延伸时，就需要这种校正。眼前的平面实验 w 全是 1，将它们代回可立即还原普通加权平均。</p>
+<h3>第四步：从同一组三个角画出两个位置</h3>
+<p>把两下角横坐标由 ±0.6 缩成 ±0.19，避免两次 draw 的三角形大面积重叠；纵坐标上下端改为 −0.32、0.41。把顶点着色器主函数之外增加 <code>uniform float uX;</code>，gl_Position 改为 <code>vec4(position + vec2(uX,0.),0.,1.)</code>。片元着色器主函数之外增加 <code>uniform vec3 uTint;</code>，输出改为 <code>vec4(vColor * uTint,1.)</code>。在两个程序字符串各自的作用域里声明，JS 不需要也不能读写 GLSL 的局部变量。</p>
+<p>用下面一段替换原有的 begin、draw 和读回探针。第一次调用 draw 时只读取当时的状态。随后改 uX 并不会让已经画出的左船像 DOM 元素那样自动移动；窗口中保留下的是这一帧写入的像素。第二次调用重新驱动相同的三个顶点。最后试着把 begin 放到第二次 draw 前，你就会找到左船消失的另一种原因：中间把第一遍的像素清掉了。</p>
+<pre><code class="language-js">const offsetAt = gl.getUniformLocation(program, &#39;uX&#39;);
+const tintAt = gl.getUniformLocation(program, &#39;uTint&#39;);
+if (offsetAt === null || tintAt === null) throw Error(&#39;检查 uniform 声明和拼写&#39;);
+function drawShip(offset, red, green, blue) {
+  gl.uniform1f(offsetAt, offset);
+  gl.uniform3f(tintAt, red, green, blue);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function paint(leftX) {
+  begin();
+  gl.useProgram(program);
+  gl.bindVertexArray(vao);
+  drawShip(leftX, 1, .65, .65);
+  drawShip(.42, .65, .85, 1);
+}
+paint(-.40);
+</code></pre>
+<figure><a href="../figures/07-draws.svg"><img loading="lazy" src="../figures/07-draws.svg" alt="两次 draw 之间改变绘制参数"></a><figcaption>两次 draw 之间改变绘制参数</figcaption></figure>
+<p>现在才把前一步的重心结果带入两次绘制：在成品的暖色船中，逐分量乘以 (1,.65,.65)，得到约 (.50,.347,.325)；偏移 −.40 则只作用于顶点位置，因此同一个局部船尖 (0,.41) 到达 (−.40,.41)。练习页用纯红绿蓝顶点，重心是各三分之一，两种页面的数值不要交叉比较。</p>
+<p>用下面的成对探针再核实一次。它们应放在同一帧的两次 drawShip 完成之后、下一次清屏之前；640×320 的练习页中，左船重心落在 x≈192、右船在 x≈454，二者 y 都约为 148。纯色三角的暖船重心约为 [85,55,55]，冷船约为 [55,72,85]。取到的中心与数学重心有半像素左右差异，允许相差两三个整数。若把本练习第二次 drawShip 的偏移也传 leftX，右侧这处会回到背景色，左侧会变为冷船色；这样可验证冷船实际覆盖的地点。</p>
+<pre><code class="language-js">function sampleCenter(x) {
+  const bytes = new Uint8Array(4);
+  gl.readPixels(x, 148, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+  return Array.from(bytes);
+}
+// 写在 paint 内两次绘制之后
+statusLine.textContent = JSON.stringify([sampleCenter(192), sampleCenter(454)]);
+</code></pre>
+<p>让这份代码具备交互只差一个输入事件。在 canvas 后加一个 range 输入框，min 为 −0.7、max 为 0.5、step 为 0.01、value 为 −0.4、id 为 leftX。安装 <code>document.querySelector(&#39;#leftX&#39;).oninput = e =&gt; paint(Number(e.target.value))</code>。每次事件重新画整帧，三角形的本地位置属性保持原来的数据。不同于把整个可变数组重新上传，uniform 的这个更新只写一个浮点数。偏移可以进入着色器但不会更改 buffer 中的原始坐标，因此下次设回零，飞船能准确返回原位。</p>
+<h3>用一次 draw 的时间边界阅读 API</h3>
+<table>
+<thead>
+<tr>
+<th>调用</th>
+<th>准备条件</th>
+<th>生效时机与单位</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>getUniformLocation(program, name)</td>
+<td>程序已成功链接；name 精确匹配有效变量名</td>
+<td>返回此程序某个 uniform 的位置，适合初始化时缓存</td>
+</tr>
+<tr>
+<td>useProgram(program)</td>
+<td>program 已链接</td>
+<td>从此后的 uniform 写入和 draw 使用该程序</td>
+</tr>
+<tr>
+<td>uniform1f(loc, x)</td>
+<td>当前程序拥有 loc；GLSL 声明 float</td>
+<td>写一个标量，新值一直保留到下一次修改或重链接</td>
+</tr>
+<tr>
+<td>uniform3f(loc, r, g, b)</td>
+<td>当前程序拥有 loc；GLSL 声明 vec3</td>
+<td>依次写三分量，各分量可作独立倍率</td>
+</tr>
+<tr>
+<td>drawArrays(mode, first, count)</td>
+<td>当前程序和所需 VAO 已就绪</td>
+<td>从 first 条顶点记录开始取 count 条；TRIANGLES 每三条组装一个三角形</td>
+</tr>
+</tbody></table>
+<p>loc 是句柄，不能把 uniform 的序号当成数组下标自己推算。若程序同时有不同阶段的同名、同类型、兼容声明，链接后它们可对应同一个 uniform。刚链接时活跃的数值 uniform 初始为零；遗漏 tint 赋值往往意味着三通道乘零，船是黑的，未必真的没画。实际项目常在第一次加载资源时为每个必需 uniform 检查 location，并在负责该物体的 draw 函数附近同时设置整组依赖，避免额外的状态猜测。</p>
+<h3>三次只改一处的排查</h3>
+<p>第一次把颜色输出改为 <code>vec4(1.,0.,1.,1.)</code>。若两艘船都变洋红，几何提交、程序执行与颜色附件至少可以工作，再恢复颜色表达式检查数据通路。这个临时改法可能让颜色属性和 tint 被链接器消去，使上面主动编写的 null 检查触发；探针期间一同暂时跳过无用 tint 的检查。第二次保持着色器正常，只省略第二次写 tint，右船应继承暖色但仍在原位置。第三次只在顶点输出把 vColor 声明为 vec2 并写入 cornerColor.xy，但片元输入仍留 vec3，程序将无法链接。比较三者：常量色是定位手段；继承旧值是画面错误；类型不匹配则在任何绘制前就能从链接日志找到原因。</p>
+<p><strong>进一步练习：船尖标记。</strong> 让船尖附近逐渐发白，两下角保持原色，两个物体的覆盖范围都不变。先在 CPU 端为三个角设计一个权重，再判断能否只传一个 uniform。若额外要求整队飞船共享某个“闪烁强度”，这个值又应在哪里？</p>
+<p><strong>推导。</strong> 增加槽 2 的单分量属性 <code>attribute(2,[0,0,1],1)</code>；顶点输入 <code>layout(location=2) in float atTip</code>，以浮点 out/in 传给片元。设插值结果为 t，片元使用 <code>mix(vColor * uTint, vec3(1.), t * flash)</code>。三种顶点必须提供两种不同的 atTip 值，一个 uniform 无法表达这份差异；整队共享的 flash 可以作为浮点 uniform，在该程序绘制整队之前设一次。尝试令 flash=0、1，观察靠近船尖的像素和底边中点，验证局部变化与全局强度确实彼此独立。</p>
+<h3>回到成品：为什么两次绘制只看见一个对象</h3>
+<p>勾选故障，第二次 draw 仍然发出，却省掉了把 uX 设为 .42 的调用。第二艘船就使用第一艘的位置。本例没有开启深度测试或混合，第二艘的颜色覆盖第一艘，眼睛只看到一艘冷色船。由此可以判断，少看见一个对象并不总是少了一次 draw。拖动滑块后“右船”也跟着走，正是两次绘制共享了同一个偏移值的证据。</p>
+<figure><a href="../figures/07-compare.png"><img loading="lazy" src="../figures/07-compare.png" alt="实验对照：第二次绘制沿用左船位置，冷色船覆盖暖色船"></a><figcaption>实验对照：第二次绘制沿用左船位置，冷色船覆盖暖色船</figcaption></figure>
+<p><strong>自己做。</strong> 不改 buffer，把两个船尖分别放在 NDC 的 −.6 和 +.6，再使它们同色但保留内部渐变。试着解释为什么不能给三个顶点分别调用三次 uniform1f 后再一次画完。</p>
+<p><strong>参考答案。</strong> 两次 draw 前分别设 uX 为 −.6、+.6，把 uTint 都设为 (1,1,1)，或第一次设置后保留此值。顶点颜色仍会插值。一次 draw 之前连续写三次同一 uniform，最终只剩最后一个值；若需要每顶点不同的数据，可以添加顶点属性，由各次顶点调用读取各自记录。</p>
+<h2 id="section-2">项目迁移：一组地图三角标的选中态与热度图</h2>
+<p>地图上有四十个三角形站点标记，每个标记三个角、颜色都从底边的冷色渐变到顶部的热色。运营提供每个站点一个实时温度，交互还需支持选中一个站点后整体提亮，但轮廓与热度渐变不能变化。先不要选择 API。把需求改写成几个可验证的问题：站点之间哪些值相同？同一个站点内部哪些值不同？鼠标点一下之后，哪一部分会变、哪一部分应继续使用旧值？一旦回答这三个问题，可以在不同框架里作出相近的数据安排。</p>
+<p>若每个站点单独提交一次，可让位置属性只保留同一份三角形局部数据，另给三个角一个“高度因子”属性，底端两角为零、顶部为一。站点坐标、温度和选中系数随这次绘制提供。片元接到顶点间插值的高度 h，用 h 在两个输入颜色之间选择，再乘以整体亮度。这样温度数据每秒更新一次时无需重建顶点表，拖动地图时也可保留渐变结构。温度值若所有角相同，将它重复到三个顶点上也能画对，但更新一处需同步多条数据。反过来，若产品要求标记内三只传感器各给不同温度，这个归属就变了；应让每个角各带一份测量，通过插值估算内部温度。</p>
+<p>一个可手算的例子。底边蓝值为 (0,0,1)，顶端暖色为 (1,0.5,0)。片元位于距离底边四分之一高度处，h=0.25。线性混合得到 (0.25,0.125,0.75)，若选中系数为 1.2，则结果为 (0.3,0.15,0.9)。若标记内部可先被归一化颜色附件截断，亮度超过一的值会饱和；为了观察故障，挑非饱和的内部位置做读回更容易辨认。在该例中把整体亮度误写成 h，会令原本同一个站点的亮度随高度变化，最底部意外变黑。凭肉眼对两个站点中间的单个区域比较并不足以定位，应当比对同一站点底边附近和顶部附近的各一处。</p>
+<p>如果改为一次绘制四十个站点，原先“每次绘制一个温度”的条件被打破。这是一个很实际的设计分岔：可以保持原来每站一次的简单办法，也可以展开一份更大的顶点表，把每站温度复制给本站三个角；更进一步可让重复图形使用每实例属性，在绘制过程中按实例取站点数据。选择一次提交前要先确认瓶颈，且要承认相应的数据更新路径也变了。不要一边把绘制合并成一次，一边还期待同一个 uniform 在中途依次代表四十个温度。这种错误的结果经常是所有站点随最后一个温度一起变化。</p>
+<h3>第二个插值算例：从一个像素反求三个权重</h3>
+<p>任选面积不为零的三角形，片元值的加权和满足权重之和为一。用左下为 A=(0,0)、右下为 B=(4,0)、左上为 C=(0,2) 的简化坐标，内部点 P=(1,1) 可写成 λA A + λB B + λC C。只看 x 项就得 4λB=1，因此 λB=0.25；只看 y 项得 2λC=1，因此 λC=0.5；剩余 λA=0.25。若三角带温度 12、20、28，估计温度是 0.25×12+0.25×20+0.5×28=22。这个数无须把温度转成颜色后再由眼睛倒推，直接在片元计算即可。若退化为一条线，就不能用面内两个独立坐标唯一反推出权重，这与下一章的退化三角形没有覆盖面积相呼应。</p>
+<p>再试点 Q=(3,1)。公式给 λB=0.75、λC=0.5、λA=−0.25。负权重意味着这点在三角形外，光栅化不会为它产生三角形内部的颜色。射线命中算法和二维编辑器点选也可复用这份几何推理，但要选好边界规则和坐标空间。只要来到不同距离下的透视三角形，屏幕重心权重还需要结合各顶点的 w 才能得到属性的透视校正结果；能解释简单二维的推导，便知道哪一步在三维发生了变化。</p>
+<h3>属性值何时应该保持离散</h3>
+<p>假设每个三角形属于一个行政区，编号为 17 或 18。两个编号的平均值不表示“介于两个区之间的区”。这种值应对整个图元保持一致；为所有角存同一个标签是一种表达方式，在着色器接口上也可以显式要求不做平滑插值。GLSL ES 3.00 对传给片元阶段的整数输入要求 flat。下面的声明展示一对配套接口，顶点着色器从整数属性或明确的运算取得 regionId，片元着色器据此选择调色板。切勿把整数类型换成浮点、让它平滑插值，再依赖四舍五入搏概率。</p>
+<pre><code class="language-glsl">// 顶点着色器中
+flat out int regionId;
+// 片元着色器中与上面的声明对应
+// flat in int regionId;
+</code></pre>
+<p>flat 意味着用图元指定顶点提供的值覆盖整个图元；若各角给了不同的离散标签，实际保留哪一项依赖所用图元的规定。制作资产时让同一图元所有角携带相同标签，数据就更容易验证。若沿共享顶点的两面属于不同标签，又希望每面稳定归类，要考虑复制顶点、拆分绘制或者另行设计每图元数据源。下一章会具体说明“共享一个位置为何不一定能共享它的全部属性”。这类离散值与温度的区别在于数据意义：一个连续强度适合插值，一个身份标识通常不适合。</p>
+<h3>独立排障：同一个程序切回来时错色</h3>
+<p>编辑器先画暖色船，再切换到另一个程序画网格，最后切回船程序画冷色船。开发者把网格变绿的错误归因于“每次切换程序，uniform 都会重置”。设计一个更有区分力的试验。先在没有网格程序的正常版本，记录船程序的两个 location；接着保留暖色值并切换到网格程序再切回来，直接画一次但不写新的 tint。若它仍按暖色画，证明切换本身保留了同一程序的值。再重新写冷色参数，颜色应正常变化。若对着网格程序却使用船程序的 location 更新，一个与当前程序不匹配的句柄会导致无效操作，应查当前 useProgram，而不是怀疑 GPU 把两个同名变量当成同一份存储。</p>
+<p>这个试验还可以定位“重新编译着色器后拖动滑块不再动”。热更新工具可能重新链接原程序或创建了另一个程序对象；旧 location 不再对应新链接的有效 uniform。重新检查链接状态，获取新程序的 location，重新写入材质预期初值，最后绑定与新属性布局匹配的 VAO。只重查 uniform 而忽略顶点接口变化，会留下另一类形状或颜色错位。为已加载的几何保留显式 layout(location=...) 或一致的属性绑定约定，能使这种重用更可控。</p>
+<p><strong>不看提示的自测。</strong> 你要给一千个按钮共用的渐变背景增加“禁用态”，绘制仍是每按钮一次；之后需求变为一次绘制所有按钮。请分别给出禁用值的存放位置、更新方式和一个能证明禁用只影响指定按钮的测试。若按钮背景每个角还有独立圆角半径，列出它与禁用态的数据频率差异。</p>
+<p><strong>参考推理。</strong> 第一版在每个按钮的绘制前设置一次禁用强度，片元以此将颜色和灰度混合。测试交替画一个禁用和一个可用按钮，交换提交顺序后身份仍必须正确，能发现沿用了上一对象的值。第二版若把每个按钮作为实例，禁用值来自各实例的记录，更新时定位该实例；若采用展开顶点的方式，需同步该按钮对应的所有顶点记录。每角半径四值属于一个按钮的四个角，具体实现可给四角带不同属性，或每实例带一组四分量半径再按角编号挑选。判断依据是下一阶段需要哪一项以及同一次 draw 内它是否会变化。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">一次绘制共用的参数，怎样从 JS 交到正在使用的程序？</a></li><li><a href="#api-topic-2">片元拿到的颜色由谁计算，什么时候应关掉平滑插值？</a></li><li><a href="#api-topic-3">怎样区分颜色不对与两艘船画在同一个位置？</a></li><li><a href="#api-topic-4">本章示例还调用了哪些基础接口？</a></li></ul></details>
+<h3 id="api-topic-1">一次绘制共用的参数，怎样从 JS 交到正在使用的程序？</h3>
+<table>
+<thead>
+<tr>
+<th>签名</th>
+<th>输入与返回</th>
+<th>画面中的具体作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.getUniformLocation(program,name)</code></td>
+<td>传成功链接的程序及 uniform 名称字符串，返回该程序专用的 WebGLUniformLocation；未激活或未找到时为 null</td>
+<td>分别查 uX、uTint；重链接后重新查询。位置不是数组下标</td>
+</tr>
+<tr>
+<td><code>gl.useProgram(programOrNull) → void</code></td>
+<td>选择当前上下文中的已链接程序；传 null 取消选择</td>
+<td>后面的写值与绘制都要以船程序作为当前程序</td>
+</tr>
+<tr>
+<td><code>gl.uniform1f(location,x) → void</code></td>
+<td>location 须属于当前程序的 float 参数，x 为浮点数、单位由着色公式决定；null 位置忽略写入</td>
+<td>本章 x 为加在局部位置上的横向位移，w=1 时恰好等于 NDC 位移</td>
+</tr>
+<tr>
+<td><code>gl.uniform3f(location,r,g,b) → void</code></td>
+<td>第一个参数指向 vec3，后三项为三个独立浮点分量</td>
+<td>暖船用 (1,.65,.65) 作逐通道倍率；轮廓不变</td>
+</tr>
+<tr>
+<td><code>gl.drawArrays(mode,first,count) → void</code></td>
+<td>按当前程序和输入配置，以指定模式处理从 first 起的 count 条顶点记录</td>
+<td>本页每次取 TRIANGLES,0,3。第二次写参数后必须再 draw 才有第二艘船</td>
+</tr>
+</tbody></table>
+<p>切换程序再切回来不会自动把已有 uniform 重置；成功重链接后其值则重新初始化。若指针属于另一程序，写入无效并可产生 INVALID_OPERATION。边界测试：左右各画一艘时只漏写第二次 uX，最后 GPU 实际收到两次画同一位置的命令。再只漏写第二次 uTint，才是位置正确而颜色继承。不同症状分别指向不同参数。</p>
+<h3 id="api-topic-2">片元拿到的颜色由谁计算，什么时候应关掉平滑插值？</h3>
+<p>顶点的 <code>layout(location=1) in vec3 cornerColor</code> 接收每角三个浮点值。本练习的两份缓冲各自紧密排列；成品则以 <code>gl.vertexAttribPointer(1,3,gl.FLOAT,false,20,8)</code> 从交错记录的字节 8 起取 RGB。在登记前用 <code>gl.bindVertexArray(vao) → void</code> 选要保存配置的 VAO，再以 <code>gl.bindBuffer(gl.ARRAY_BUFFER,buffer)</code> 选字节来源；<code>gl.enableVertexAttribArray(1)</code> 使颜色槽逐顶点取值。画另一种几何后，双船的 paint 入口重新绑定船的 VAO，可以防止另一套布局意外沿用。顶点写 <code>out vec3 vColor</code>，片元用匹配的 <code>in vec3 vColor</code> 读取；普通平滑输出在屏幕位置做透视校正插值。本章 w 全相等时，权重 (¼,¼,½) 配纯 RGB 三角形得到 (¼,¼,½)，再乘 uniform 的色调倍率。若改测行政区的整数编号，顶点声明 <code>flat out int regionId</code>，片元用 <code>flat in int regionId</code>，同一图元保持离散标签。</p>
+<p><code>mix(a,b,t)</code> 是 GLSL 内置函数。a、b 为相容的浮点标量或向量，使用浮点权重的版本返回与 a、b 同型的逐分量组合 a×(1−t)+b×t，t 未被自动限制在 0–1。船尖标记可写 <code>mix(vColor*uTint,vec3(1.),t*flash)</code>；t 是位置相关的插值结果，flash 是整次绘制的强度。设 flash=0 时所有点应回到底色，设 1 时检查顶端与底端的差别。</p>
+<h3 id="api-topic-3">怎样区分颜色不对与两艘船画在同一个位置？</h3>
+<p><code>gl.readPixels(x,y,w,h,format,type,dst) → void</code> 从当前读目标指定矩形填充可写视图；左下角坐标与宽高均以缓冲区整数像素计。640×320 练习页在同一 paint 的两次 draw 后分别读 (192,148) 与 (454,148)，宽高取 1，格式 RGBA，类型 UNSIGNED_BYTE，目的为长度 4 的 Uint8Array。正确的纯色顶点练习页，两处各有带不同色调的颜色；两次位置相同时，右侧应回到清屏色。若 UI 是标签、温度或选中态，可在相同形状上保留两个受控探针，隔离“数据更新错对象”和“提交位置重叠”。滑块 <code>input</code> 事件重画整帧；重新画之前修改普通 JS 数值本身不会重放过去的 draw。<a href="https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glReadPixels.xhtml">Khronos ES 3.0 · glReadPixels</a> · <a href="https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf">GLSL ES 3.00 插值限定与内置函数</a></p>
+<h3 id="api-topic-4">本章示例还调用了哪些基础接口？</h3>
+<p>读配套源码时，可按执行阶段展开。签名中的 <code>void</code> 表示 JS 得到 <code>undefined</code>。下表的 p、vs、fs 分别代表已创建的程序、顶点及片元着色器，b、t、vao 分别代表缓冲、纹理及顶点数组对象。</p>
+<details><summary>源字符串怎样变成可使用的程序？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createShader(stage)</code> → WebGLShader 或 null</td>
+<td>stage 是阶段枚举，传 VERTEX_SHADER 或 FRAGMENT_SHADER。对象先有阶段，稍后才接源码。</td>
+<td><code>gl.createShader(gl.VERTEX_SHADER)</code> 为计算顶点位置取得句柄。若为空，停止用它组装程序。</td>
+</tr>
+<tr>
+<td><code>gl.shaderSource(shader, source)</code> → void</td>
+<td>shader 是已创建的阶段对象，source 是完整 GLSL 字符串，替换这个对象待编译的文本。</td>
+<td><code>gl.shaderSource(vs, vertexSource)</code> 用于首次载入或编辑源码；真正被驱动分析的字符串才有可靠的报错行号。</td>
+</tr>
+<tr>
+<td><code>gl.compileShader(shader)</code> → void</td>
+<td>唯一参数是已登记源码的阶段对象。提交该阶段的编译；此调用没有布尔返回值。</td>
+<td><code>gl.compileShader(vs)</code> 后查询该对象的 COMPILE_STATUS，再决定是否用它链接。</td>
+</tr>
+<tr>
+<td><code>gl.getShaderParameter(shader, pname)</code> → 依 pname 而定</td>
+<td>shader 是查询对象，pname 指要取的字段。COMPILE_STATUS 取布尔值，SHADER_TYPE 取阶段枚举。</td>
+<td><code>gl.getShaderParameter(vs,gl.COMPILE_STATUS)</code> 判断顶点阶段是否能单独通过编译。失败再读该阶段日志。</td>
+</tr>
+<tr>
+<td><code>gl.getShaderInfoLog(shader)</code> → string 或 null</td>
+<td>唯一参数是刚检查过的阶段对象；返回编译/诊断文本，可能是空串。</td>
+<td><code>gl.getShaderInfoLog(vs)</code> 配合实际 GLSL 的行号定位拼写或类型问题；有警告的成功编译也可能留下文本。</td>
+</tr>
+<tr>
+<td><code>gl.createProgram()</code> → WebGLProgram 或 null</td>
+<td>无参数；新对象用来保存要共同链接的着色阶段和它们的接口。</td>
+<td><code>gl.createProgram()</code> 为一个材质创建容器。要在编辑器中保留旧预览，可另建候选程序再尝试链接。</td>
+</tr>
+<tr>
+<td><code>gl.attachShader(program, shader)</code> → void</td>
+<td>把指定阶段对象挂到 program 上。程序持有这份关联，调用后尚需链接。</td>
+<td><code>gl.attachShader(p,vs)</code> 后给同一个 p 挂片元阶段 fs。用不同着色计算的材质可组装另一套程序。</td>
+</tr>
+<tr>
+<td><code>gl.linkProgram(program)</code> → void</td>
+<td>以这个程序现有的阶段生成可执行组合，检查跨阶段接口。成功重新链接后需要重新查 uniform location。</td>
+<td><code>gl.linkProgram(p)</code> 后查 LINK_STATUS；两段单独编译通过仍可能因接口不相配而链接失败。</td>
+</tr>
+<tr>
+<td><code>gl.getProgramParameter(program, pname)</code> → 依 pname 而定</td>
+<td>program 是已创建的组合，pname 指查询项。LINK_STATUS 得布尔值，ACTIVE_UNIFORMS 得数量。</td>
+<td><code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 决定能否用新组合替换已有材质。</td>
+</tr>
+<tr>
+<td><code>gl.getProgramInfoLog(program)</code> → string 或 null</td>
+<td>取指定程序的链接或校验诊断文本，可能为空。</td>
+<td><code>gl.getProgramInfoLog(p)</code> 能解释例如上一阶段输出 vec3 而下一阶段读取同名 vec2 的链接故障。</td>
+</tr>
+<tr>
+<td><code>gl.deleteShader(shaderOrNull)</code> → void</td>
+<td>给阶段对象设置删除标记。若仍挂接在程序上，实际释放可延后；传 null 无效果。</td>
+<td><code>gl.deleteShader(vs)</code> 可用于结束阶段对象的独立维护；已成功链接的程序仍可绘制。</td>
+</tr>
+<tr>
+<td><code>gl.deleteProgram(programOrNull)</code> → void</td>
+<td>释放程序资源；若仍为当前程序，实际删除会推迟到它不再使用。null 无效果。</td>
+<td><code>gl.deleteProgram(p)</code> 用于退出视图或移除旧材质；从自己的缓存里同时移除这个程序和它的位置句柄。</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary>顶点从哪块存储、按什么规则取？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createBuffer()</code> → WebGLBuffer 或 null</td>
+<td>无参数。新建缓冲对象；容量要在绑定后另行申请。</td>
+<td><code>gl.createBuffer()</code> 可用来分开保存固定角点和频繁更新的实例位置。</td>
+</tr>
+<tr>
+<td><code>gl.bufferData(target, dataOrSize, usage)</code> → void</td>
+<td>给当前绑定对象创建或替换存储。数字表示总字节数，视图表示从其数据复制。usage 是访问模式提示，例如 STATIC_DRAW 或 DYNAMIC_DRAW。</td>
+<td><code>gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,1]),gl.STATIC_DRAW)</code> 复制 8 字节。若只想改其中一个值，可保留存储做局部更新。</td>
+</tr>
+<tr>
+<td><code>gl.createVertexArray()</code> → WebGLVertexArrayObject 或 null</td>
+<td>无参数。创建一份用于保留顶点属性槽配置和索引缓冲绑定的对象。</td>
+<td><code>gl.createVertexArray()</code> 为一种网格记录取数布局。仅创建不会让它立即成为当前 VAO。</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary>向哪个程序写参数，哪一次操作会影响整幅图？</summary>
+
+<table>
+<thead>
+<tr>
+<th>调用签名与返回</th>
+<th>参数与作用位置</th>
+<th>使用场景与核对方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.clearColor(r, g, b, a)</code> → void</td>
+<td>四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。</td>
+<td><code>gl.clearColor(0.1,0.2,0.3,1)</code> 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。</td>
+</tr>
+<tr>
+<td><code>gl.clear(mask)</code> → void</td>
+<td>mask 是位掩码，颜色、深度等位可按位或合并。清除受裁剪测试及相应写掩码约束。</td>
+<td><code>gl.clear(gl.COLOR_BUFFER_BIT)</code> 只清颜色；有深度且需要新开一帧时，还应决定是否同时清深度。</td>
+</tr>
+<tr>
+<td><code>gl.viewport(x, y, width, height)</code> → void</td>
+<td>四项均以绘制目标的像素计，x/y 为左下起点，宽高非负。改变的是裁剪后几何映入窗口的矩形。</td>
+<td><code>gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)</code> 用于回到主画布后恢复映射；单独 clear 不受这个矩形限制。</td>
+</tr>
+</tbody></table>
+</details>
+</article><div class="pager"><a href="06.html">← 06　让 VAO 记住字节布局</a><a href="08.html">08　用四个顶点拼成一个矩形 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

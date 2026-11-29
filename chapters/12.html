@@ -1,0 +1,194 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>12　让立方体有远近、遮挡和明暗</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details open><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a aria-current="page" href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/12/start.html">打开动手起始页</a><a href="../labs/12/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="12.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>12　让立方体有远近、遮挡和明暗</h1>
+<p>把正方形的四个角加上 z 坐标，并不会自动得到一个可信的立方体。相机决定它占多大，深度测试决定哪张面留下，光照决定相邻两面的明暗差。为把三件事拆开，打开<a href="../labs/12/index.html">立方体完成版</a>，将角度拖到 0°，相机 Z 保持 4，勾选深度测试，暂时关闭方向光。此时你应看到一个平整的橙色正方形。正对立方体时四个侧面被正面挡住，这正是一个可用的起点。</p>
+<figure><a href="../figures/12-lab.png"><img loading="lazy" src="../figures/12-lab.png" alt="实验实测，模型旋转后二个可见面的方向光明暗"></a><figcaption>实验实测，模型旋转后二个可见面的方向光明暗</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（9）</summary><ol><li><a href="#section-1">工作台：每加一种三维机制，保留一个能推翻错误预测的观测</a></li><li><a href="#section-2">六张面如何进入顶点着色器</a></li><li><a href="#section-3">投影怎样让远物变小</a></li><li><a href="#section-4">看一个被覆盖两次的像素</a></li><li><a href="#section-5">法线为什么影响亮度</a></li><li><a href="#section-6">延伸一：让相机转向，和改变镜头视角有何不同</a></li><li><a href="#section-7">延伸二：沿一条轴拉伸后，法线还能照旧旋转吗</a></li><li><a href="#section-8">项目迁移：检查一张架子、一个灯和两台相机</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：每加一种三维机制，保留一个能推翻错误预测的观测</h2>
+<p>复制<a href="../labs/12/start.html">单三角形起始页</a>为 practice.html。前一章用一张平面学了“表面要取哪种颜色”；这里暂时只用纯色面，把纹理过滤从遮挡与照明试验中排除。第 10 章讨论的是相对原点和坐标轴，现在逐步给观察者增加深度。一个画面只要使用三维坐标，并不保证出现“近大远小”“前面遮住后面”或“朝光的一面更亮”。这三种效果各有机制，下面先用两张薄片分别检验，再将它们换成立方体。打开成品的开关可独立重现后面各步的最终现象。</p>
+<h3>第一步：让缓冲里存三个坐标，先用正面视图检验</h3>
+<p>在顶点程序把 vec2 position 改为 vec3 position，gl_Position 的赋值改为 <code>vec4(position,1.)</code>。片元程序增加 <code>uniform vec3 ink;</code>，输出改为 <code>vec4(ink,1.)</code>。把原有属性输入与绘制替换成下面的两个三角形，z 设在可裁剪范围内。这个简化阶段直接让输入等于 NDC，观察的是窗口深度与提交顺序的关系，暂时没有相机或透视。上下两次画的是三角形，不透明 alpha 均为 1。</p>
+<pre><code class="language-js">attribute(0,[
+  -.65,-.55,-.4,   .55,-.55,-.4,   0,.65,-.4,
+  -.5,-.50, .4,    .7,-.50, .4,   .12,.7, .4
+],3);
+const inkAt=gl.getUniformLocation(program,&#39;ink&#39;);
+function cards() {
+  begin();
+  gl.uniform3f(inkAt,1,.4,.15);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform3f(inkAt,.15,.45,1);
+  gl.drawArrays(gl.TRIANGLES,3,3);
+}
+cards();
+</code></pre>
+<p>前面三顶点送入负 z 值，后面三点送入正 z 值，中心都被它们覆盖。刷新后蓝色后画，交叠处呈蓝。GPU 还需给每个候选片元一个可比较的远近值。当顶点的 w=1，传入的 z 就是 NDC z；其中 −1 是近界、+1 是远界。默认把这段范围线性映到 0…1，靠近的端点记 0，最远端点记 1。请先在纸上把两个 z 映射到窗口深度：默认 z_window=(z_ndc+1)/2，得到 0.3 与 0.7。较小值靠近观察者。可见“顶点带 z”没有自动保证近处优先；当深度测试关闭，两张不透明表面的先后仍然由颜色写入顺序决定。你完全可以给二维图层直接选择稳健的绘制顺序，但转动的多个物体很难让所有三角形在所有像素上都有同一个前后顺序。</p>
+<h3>第二步：让每个像素记住目前最近的深度</h3>
+<p>若要让前面的三角形胜出，需要在写颜色前比较候选片元的深度与该像素以前保存的深度。如果候选者更靠近，就同时保留它的颜色与深度；后续更远的候选者将被挡住。保存数值的额外附件叫深度缓冲。设置、比较、写入、清除是四件事，只有一整套成立时前后遮挡才可靠。在 cards 函数 begin 之后、两个 draw 之前加入下面代码，然后交换两次 draw 的先后；交叠处应当两次都保持橙色。</p>
+<pre><code class="language-js">gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LESS);
+gl.depthMask(true);
+gl.clearDepth(1);
+gl.clear(gl.DEPTH_BUFFER_BIT);
+</code></pre>
+<p>enable 的单个参数是希望开启的能力；depthFunc 的单个枚举指定“输入深度如何与已保存深度比较”，在这里使用严格小于。depthMask 的布尔值控制通过测试后是否允许写入；它也会约束清除深度的写操作。clearDepth 只设置下一次清除时使用的数，0…1 的约定下取 1，确保普通近面能通过初始比较。clear 接受位掩码，除了单清深度也可以用颜色位与深度位的按位或同时清除。颜色与深度分别需要一块存储。默认画布在创建上下文时通常同时请求这两块；“深度附件”指为绘制目标保存深度的那块存储。与画面相对照，可在控制台检查 <code>gl.getContextAttributes().depth</code>。若自建 framebuffer 只有颜色附件却无深度存储，打开能力开关也没有可供各像素比较保存的深度数据。</p>
+<p>单独试三处。只把比较从 LESS 改成 GREATER，保留清为 1 时两张卡都可能消失，因为其深度均不大于 1。恢复 LESS，把 depthMask(false) 放在清除之后，两张表面都和初始 1 比并能通过，但都不更新它，蓝色又后画覆盖。最后把两卡 z 改成完全相同，保留深度写入，使用 LESS 时先到者胜出，改 LEQUAL 后后到者也能通过。这表明比较规则在共面表面上确实可见。实际场景远处两层面太靠近而落入相同或相近深度量化格，可能出现闪烁；简单改 LEQUAL 并不能把它们物理分开。</p>
+<h3>第三步：用相似三角形推出 x、y 的透视映射</h3>
+<p>完成两张卡的深度试验后，保存这个版本作对照。另复制一份起始页给立方体使用，保留到创建并绑定 vao 为止，只删除脚本末尾的 attribute(0,…)、begin()、drawArrays 和状态文字这四条执行语句。前面定义的 attribute 与 begin 两个帮助函数要保留。接下来的透视函数、立方体属性和 show 函数都放在这一处；两卡试验的 cards() 和 inkAt 不带过来。相机位于原点并沿负 z 轴看时，先定义屏幕中心线上距离相机 1 的假想平面。世界点观察坐标为 (x,y,−d)，d&gt;0。连接眼点与该点的直线可以写为 k(x,y,−d)，让 z=−1 则 k=1/d，与这个平面相交于 (x/d,y/d,−1)。这就是近大远小的来源；一个边长固定的物体距离从 3 增到 6，横竖投影都减半。</p>
+<p>这个平面上多大的高度才装进 NDC 的 [−1,1]？若垂直视角为 v，半高为 tan(v/2)，因此将 y/d 再除以该半高。记 f=1/tan(v/2)，纵向 NDC=f·y/d。宽度按画布宽高比 aspect 延展，横向为 f·x/(aspect·d)。顶点着色器只需输出 clip.x=f·x/aspect，clip.y=f·y，clip.w=d=−z，接下来硬件对 clip 进行裁剪再除以 w。不要在片元程序里另做一次相同的除法，也不要把未经裁剪的负 w 直接当作可见性标记。图元可能一部分在相机前、一部分在相机后，裁剪应处理整条边的交点。</p>
+<p>z 还要满足 near 映射到 −1、far 映射到 +1。设 clip.z=A·z+B，除以 −z 时成为 −A−B/z。代入 z=−n 与 z=−F 两个端点，解得 A=(F+n)/(n−F)，B=2Fn/(n−F)。把它们代回 near=0.1、far=20：A≈−1.01005，B≈−0.201005；在 z=−0.1 时 clip.z≈−0.1、w=0.1，NDC≈−1；在 z=−20 时 clip.z≈20、w=20，NDC≈1。四列数组下面给出，使用第 10 章按列存储的约定。</p>
+<pre><code class="language-js">function perspective(vFov,aspect,n,far) {
+  const f=1/Math.tan(vFov/2);
+  return new Float32Array([
+    f/aspect,0,0,0,  0,f,0,0,
+    0,0,(far+n)/(n-far),-1,  0,0,2*far*n/(n-far),0
+  ]);
+}
+</code></pre>
+<p>函数的 vFov 以弧度计，aspect 用实际 viewport 的像素宽除以高，n 和 far 是相机坐标单位中的两个正距离，必须 0&lt;n&lt;far。WebGL 不会替你把 60 当成角度。把 60/180×π 传入即可；若横向视角已知，应先按宽高比转换，不能把水平的度数直接当垂直的使用。缩窄 viewport 后若未重新计算 aspect，球会变椭圆；若只把相机向后移动，大小会变、球的横竖比例仍应相同。用这两个对照能区分投影比例错与相机距离错。</p>
+<h3>第四步：用六张不同底色的面构成立方体</h3>
+<p>接下来在刚复制的立方体页里填入六面的属性数据。想用一个方向标记“这张面朝哪边”，可取一根垂直于面、指向立方体外的一单位长箭头；它叫单位法线 n。再给这个面选两根沿面的单位轴 u 与 v，四个角就能写成 0.7(n±u±v)。例如正面 n=(0,0,1)、u=(1,0,0)、v=(0,1,0)，取 x=−1、y=−1 得到左下角 (−0.7,−0.7,0.7)；取 x=1、y=−1 是右下角。从盒子外面看，四个角按逆时针绕行。例如正面，把右手四指从向右的 u 弯向朝上的 v，拇指朝外，恰是 n 的方向。数学上把这个与两轴都垂直的定向结果叫叉积 u×v。这段代码直接给出每张面的三根轴，你只需按一张面的四个角验算，无须先实现叉积。每张面两组三角形各三个角，因此数组有 36 条记录，每个位置和法线各占三个分量。</p>
+<pre><code class="language-js">const positions=[], normals=[], tints=[];
+function addFace(n,u,v,tint) {
+  for(const [x,y] of [[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]]) {
+    positions.push(...n.map((k,i)=&gt;.7*(k+x*u[i]+y*v[i])));
+    normals.push(...n);
+    tints.push(...tint);
+  }
+}
+addFace([0,0,1],[1,0,0],[0,1,0],[1,.4,.15]);
+addFace([1,0,0],[0,0,-1],[0,1,0],[.1,.8,1]);
+addFace([-1,0,0],[0,0,1],[0,1,0],[.95,.75,.1]);
+addFace([0,1,0],[1,0,0],[0,0,-1],[.4,1,.6]);
+addFace([0,-1,0],[1,0,0],[0,0,1],[.8,.4,1]);
+addFace([0,0,-1],[-1,0,0],[0,1,0],[.2,.35,1]);
+attribute(0,positions,3);
+attribute(1,normals,3);
+attribute(2,tints,3);
+</code></pre>
+<p>此时把程序改为三个矩阵按顺序相乘，先让片元直接输出基色。注意将 GLSL 的两项声明分别替换到两个字符串中；VS 中属性 normal 与输出 n 会在不使用照明时被优化掉，这是合法的。下一步才真正使用它们。</p>
+<pre><code class="language-glsl">#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec3 tint;
+uniform mat4 model,view,projection;
+out vec3 n,c;
+void main(){
+  gl_Position=projection*view*model*vec4(position,1.);
+  n=mat3(model)*normal;
+  c=tint;
+}
+</code></pre>
+<pre><code class="language-glsl">#version 300 es
+precision highp float;
+in vec3 n,c;
+out vec4 color;
+void main(){color=vec4(c,1.);}
+</code></pre>
+<p>用 T(0,0,−4) 作视图，模型绕 y 轴旋转，投影取上述函数。模型只有旋转与刚性平移时，取上面左上 3×3 来变换方向是合适的。填入下面的绘制函数，保留之前成功的深度设置；把角度由 0 调至 24 能看到两张相邻的不同颜色表面，手写版可在 drawArrays 后取 (320,160) 的一个 RGBA 像素打印至 statusLine，成品页已提供此读数。仅改变 0° 到 24° 且关闭光照时，中心仍可同属正面，颜色不必变化；侧面的出现要看面与面相接的边界。</p>
+<pre><code class="language-js">function show(degrees,eyeZ) {
+  const t=degrees*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+  const M=[c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];
+  const V=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,-eyeZ,1];
+  const P=perspective(Math.PI/3,canvas.width/canvas.height,.1,20);
+  begin();
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.clearDepth(1);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  for(const [name,m] of [[&#39;model&#39;,M],[&#39;view&#39;,V],[&#39;projection&#39;,P]])
+    gl.uniformMatrix4fv(gl.getUniformLocation(program,name),false,new Float32Array(m));
+  gl.drawArrays(gl.TRIANGLES,0,36);
+}
+show(24,4);
+</code></pre>
+<p>上面为了让三段变换可单独对照，向着色器提交三个矩阵；成品在 CPU 端先组成 mvp 再上传，同时保留一个 model 给法线使用。一个程序与许多物体共享同一相机时，可以每个视口更新一次 view、projection，每个 draw 更新 model。若项目将 view 与 projection 预合并，还应把结果命名为明确表达空间变换方向的变量，避免误把已有 model 的矩阵再乘一次 model。看着色器签名便应知道每个值属于哪个阶段。</p>
+<h3>第五步：不动几何，只引入光照</h3>
+<p>为什么“给面分不同颜色”不足以模拟光？把整块模型涂成相同灰色，旋转时若所有片元都输出同一个灰值，边界只剩外轮廓。需要一个随平面朝向改变的亮度。用一束平行光照在面上，正对光时截获的能量最多，倾斜时有效截面积按夹角余弦减小。法线 N 与指向光源的单位向量 L 的点积就是 cosθ（都归一时）。面背着光时把负值压为零，再留一点环境底色，得到本章可验证的简化漫反射模型。它没有模拟阴影、镜面高光或间接反射。</p>
+<pre><code class="language-glsl">// 片元主函数内，替换原来的 color 赋值
+vec3 N=normalize(n);
+vec3 L=normalize(vec3(1.,2.,3.));
+float diffuse=max(dot(N,L),0.);
+float brightness=.25+.75*diffuse;
+color=vec4(c*brightness,1.);
+</code></pre>
+<p>n 来自模型旋转后的世界法线，L 在世界空间约定。为检验默认正面，先设模型角度零，则 N=(0,0,1)，L=(1,2,3)/√14，diffuse≈0.802。将模型旋转 90° 后，原正面法线指向世界正 x，点积应约为 0.267。相机换位置但不移动光源，也不应改变同一世界表面点的这种漫反射强度。若把法线变到观察空间却继续与世界 L 点乘，相机旋转会像光源绕物体转。诊断时可先输出 <code>vec4(normalize(n)*.5+.5,1.)</code>，世界 +z 应呈 (0.5,0.5,1)，负 z 应呈 (0.5,0.5,0)。方向可视化最适合检查法线翻转或未更新。</p>
+<h2 id="section-2">六张面如何进入顶点着色器</h2>
+<p>立方体中心在世界原点，各轴伸到 ±0.7。一个面由两个三角形组成，六个面一共提交 36 个顶点。每个顶点带 position、normal 和 tint 三项属性。位置相同的角落在三个面上分别使用不同法线和颜色，因此不能只用八组完整的顶点属性。如果想重用面内的两个角，可以用每面四个顶点、六个索引，全体共二十四个顶点、三十六个索引。实验用函数 face 逐面构造三角形并展开，避免第一次观察深度时还要跨索引查值。</p>
+<p>相机在 (0,0,4)，朝 −Z，观察矩阵把全部顶点向后移四个单位。前面原本位于世界 z=+0.7，观察空间 z 便为 −3.3；背面则为 −4.7。模型先绕 Y 轴旋转，随后使用视图与投影，着色器的矩阵乘法与第 10 章追踪箭尖时采用的乘法顺序一致。把角度缓慢调到 24°，你会看见正面的宽度和颜色分界位置发生变化。</p>
+<figure><a href="../figures/12-camera.svg"><img loading="lazy" src="../figures/12-camera.svg" alt="相机附近与远处裁剪平面之间的可视范围"></a><figcaption>相机附近与远处裁剪平面之间的可视范围</figcaption></figure>
+<h2 id="section-3">投影怎样让远物变小</h2>
+<p>将照相机看成针孔。保持镜头不变，把一个平行于成像平面的方块从深度 d 移至 2d，它的屏幕像素宽度减半。这里固定的是投影后的宽度比例，物体实际张开的角度还涉及反正切关系。在这个模型里，透视矩阵令裁剪坐标的 w 等于 −z_eye，然后硬件用 w 除裁剪坐标。垂直视角 60° 表示中心线两侧各 30°，纵向伸缩系数 f = 1/tan(30°) ≈ 1.732，水平系数再除以宽高比 2。以右上前角 (0.7,0.7,−3.3) 为例，投影后横向 NDC ≈ 0.7 × 1.732 / (2 × 3.3) ≈ 0.184，纵向约 0.367。两轴的像素偏移都约 59，因为画布宽度是高度的两倍。拖远相机，检查同一方块是否保持正方形且逐渐缩小。</p>
+<p>near = 0.1 和 far = 20 指沿观察轴的正距离，可见物体位于负 z 一侧的两平面之间。near 必须大于零。WebGL 的裁剪体在 z 上同样使用 −w 到 +w 的范围，透视除法后 z 值在 [−1,1]，默认窗口深度再映射为 [0,1]。深度值对观察距离并非线性；无必要地把 near 推到极小会损失远处的区分能力。</p>
+<h2 id="section-4">看一个被覆盖两次的像素</h2>
+<figure><a href="../figures/12-depth.svg"><img loading="lazy" src="../figures/12-depth.svg" alt="前后面在中心像素的深度比较与胜出结果"></a><figcaption>前后面在中心像素的深度比较与胜出结果</figcaption></figure>
+<p>每帧先将颜色缓冲清为背景、深度缓冲清为 1，再画六个面。实验使用默认的 LESS 比较和开启的深度写入。最先到的前面片元通过测试，把自己的深度和颜色写下。最后到的背面片元更远，在同一个像素处失败。取消深度测试，背面会以绘制列表里的最后提交者身份把中心染蓝。这个故障不依赖哪张面更亮，关闭光照后看得尤其清楚。</p>
+<pre><code class="language-js">gl.enable(gl.DEPTH_TEST);
+gl.depthMask(true);
+gl.clearDepth(1);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+</code></pre>
+<p>深度附件、测试、写入和清除缺一项，都可能表现为遮挡异常。默认画布通常随上下文取得深度缓冲，可以检查 gl.getContextAttributes().depth。在自建帧缓冲里则要自己附加深度存储。背面剔除是另一项状态，能减少提交给后续管线的背向三角形，仍不能解决多个物体之间的遮挡。本实验保持剔除关闭，便于看见背面覆盖的故障。</p>
+<h2 id="section-5">法线为什么影响亮度</h2>
+<p>法线是垂直于表面的单位方向，正面的局部法线为 (0,0,1)。方向光取朝向光源的单位向量 normalize(1,2,3)，两个单位向量的点积等于夹角余弦。正面对光，点积为 3/√14 ≈ 0.802；背光时负值截为零。实验用 0.25 + 0.75 × 点积结果作为亮度，再乘本面颜色，因此背光处还保留四分之一底色。开关方向光只应改变颜色。模型旋转时法线也乘模型矩阵的旋转部分，和世界空间光向量保持同一空间。做到这里，已学的“投影决定宽度、深度决定留下谁、法线决定亮度”足够进入第 13 章。若要自己支持环绕相机、镜像或拉伸，再做下面两节延伸及书架练习。若引入非均匀缩放，应对模型线性部分使用逆转置来变换法线，之后重新归一化。</p>
+<p><strong>独立练习。</strong> 角度归零、相机设为 5 并关闭光照，先预测正面边长和中心颜色，再重新启用光照，估算红通道。最后取消深度测试，解释为什么画布中心改变了颜色。</p>
+<p><strong>核对。</strong> 此时前面距眼点 4.3，投影的像素边长约为 320 × 0.7 × 1.732 / 4.3 ≈ 90。中心颜色是正面基色 (1, 0.4, 0.15)，红通道约 255；点亮后红通道约为 255 × (0.25 + 0.75 × 0.802) ≈ 217。关闭深度测试以后，最后提交的背面写入它自己的蓝色，说明透明与不透明绘制都需要明确安排状态和顺序。</p>
+<h2 id="section-6">延伸一：让相机转向，和改变镜头视角有何不同</h2>
+<p>本实验相机始终看向 −Z，可以只写反向平移。若要环绕目标而且始终看着它，需要构造一组正交轴。用 eye 表示眼点，target 表示目标。相机的后向轴 b=normalize(eye−target)；给一个近似“上方”的向量 up，用 r=normalize(cross(up,b)) 得到右轴，用 u=cross(b,r) 得到真正上轴。对任意世界点 p，先取 delta=p−eye，再分别与 r、u、b 做点乘，就得到观察空间坐标。目标通常位于眼点正前方，第三项应小于零。取 eye=(0,0,4)、target=(0,0,0)、up=(0,1,0)，能立刻还原实验的坐标三轴与视图矩阵。</p>
+<p>边界也很具体：eye 恰好等于 target 时方向长度为零，不存在唯一的前向；up 与 b 平行时二者叉积为零，也无法构成右轴。旋绕相机可以限制俯仰角绕开这一点，或在接近平行时选择另一根参考轴。这里的推导改变的是 view，near、far、FOV 等投影设置未变。相机向前移动会同时改变不同距离物体的视差，缩小视角则会放大同一观察空间下各点的投影。以两个位于相同 x、深度不同的标记为例，移动眼点后它们的大小比例可能改变，单纯改 FOV 会把两者乘上同一尺度；这能解释摄影中推轨与变焦的区别。</p>
+<h2 id="section-7">延伸二：沿一条轴拉伸后，法线还能照旧旋转吗</h2>
+<p>局部切向量 U=(1,1,0)，一条与它垂直的局部法线 N=(1,−1,0)，它们点积为零。若模型在 x 方向放大 2 倍，切向变成 U′=(2,1,0)。如果法线也直接乘同一矩阵就成了 (2,−1,0)，与 U′ 点积等于 3，已不垂直。对角缩放的逆转置在 x 上乘 1/2，得到 N′=(0.5,−1,0)，与 U′ 点积 1−1=0，归一化后即可参与照明。推广到任意可逆线性部分 A，应变换 N′=(A⁻¹)ᵀN，保证对所有原先垂直的切向量都有 N′·(AU)=0。刚性旋转时逆转置刚好等于旋转本身，这也是实验中较短的写法成立的条件。含零缩放等不可逆情况则需单独处理几何或避免这类变换。</p>
+<p><strong>换题检索。</strong> 建筑浏览器的墙后藏着一个点选标记。产品要求墙完整遮挡人物、标记始终能作为屏幕提示显示、相机旋转时固定日照方向保持不动。指出三者各由哪个阶段决定，并设计一次能隔离错误原因的临时修改。若两面墙共面且有斑点，该先查图像过滤还是场景深度？</p>
+<p><strong>解法。</strong> 不透明墙与人物需正确深度附件、测试和写入；暂将面改成纯色并交换绘制顺序，若结果依赖顺序则查深度流程。独立屏幕提示可把三维标记投影到窗口，再另开 UI 绘制阶段明确决定其遮挡规则；别为了提示而全局关掉人物深度测试。固定日照要统一法线与光向量的空间，把两者分别可视化或打印，旋转相机后验证物体在世界中面向光的夹角保持。共面斑点优先核对几何间距、near/far 精度以及比较规则；固定片元输出若仍闪烁，可排除纹理过滤导致的颜色跳变。</p>
+<h2 id="section-8">项目迁移：检查一张架子、一个灯和两台相机</h2>
+<p>假设你需要在产品页面呈现一个可环绕观察的书架。书架正面有一片玻璃、两侧支柱和一块可滑出的展示板。不同同事分别报告“缩放后侧板抖动”“环绕时亮面跟着镜头跑”“斜着看的时候内侧消失”。这些描述看起来都属于三维显示，却至少跨越镜头、表面朝向与深度三个环节。先做一个简化的验证场景：暂时隐藏玻璃以排除混合，所有面使用中性底色，固定一盏世界方向光，画面中放一个未缩放的立方体作为参照。每次恢复一个功能，记录哪个观测第一次变坏。保留参照能帮助分辨“全局相机出错”和“只有这个模型的数据出错”。</p>
+<h3>用两个物体理解近裁剪距离的代价</h3>
+<p>把展示板和架子背板放在相机前方接近相同深度。相机距离单位用米，近裁剪为零点一，远裁剪为一百。可从本章的投影式推导窗口深度为远距除以远近差，再减去远距乘近距除以远近差与观察距离的乘积。固定近远参数，距离增大时后一项变小，深度逐渐挤向一。导数与观察距离平方的倒数成比例，所以相等的真实距离差在近处分得更多深度差，在远处则更难区分。这个性质来自透视的除法；调高屏幕像素数量不会自动增加深度存储的量化级数。</p>
+<p>代入相机距离一米和两米，得到窗口深度约零点九零零九和零点九五零九，相差约零点零五。代入五十米和五十一米，得到约零点九九九零零和零点九九九零四，同样相差一米，却只剩约零点零零零零四的深度差。若为了“可以贴得很近看”把近裁剪改为零点零零一，远端的区分能力还会下降。在可接受范围内适当提高近裁剪，往往比一味把远裁剪从极大值调小一点更有效。产品需要近距离观察小部件又要看很远的场景时，应根据场景单位与相机策略选择合理范围，无法靠背一个固定参数保证所有视图精度。</p>
+<p>不过深度精度不是所有闪烁的来源。如果两张几何完全共面且覆盖相同像素，再多精度也很难赋予它们真实前后。可把装饰贴花设计成独立绘制策略，或在确认物理关系时给两层合适的几何间隔。先临时只画其中一层，看抖动是否消失，再给两层一个明显临时候选间隔，若闪烁消失，确有理由追查遮挡。若只剩一层后图案仍随视角闪烁，第 11 章纹理缩小过滤的实验更有价值。对两种机制共存的问题，先用常量输出排除纹理，再关闭一层几何排除深度，能产生两条互不依赖的证据。</p>
+<h3>观察正面与剔除背面为何不是一回事</h3>
+<p>深度测试逐个片元判断“屏幕此处更靠近的是谁”；面剔除则从三角形投影后的绕序判断“这张三角形是否按约定面向观察者”，作用时机和输入不同。开启剔除常用于封闭并按一致绕序建立的表面。只画一张纸，却希望从两侧都看见，若硬要剔除背面，转过一个角度就会完全消失。这时关闭剔除能恢复背侧，但背侧应该怎样受光仍是材质设计问题。临时将片元输出固定为白色并关掉剔除，可以首先判定缺面是否源于朝向，而不用同时影响深度比较。</p>
+<p>对第 08 章的矩形复习有符号面积：逆时针通常约定为正面。若某个模型在一个轴使用负缩放做镜像，整个变换的方向性翻转，原来从外侧看来逆时针的三角形可能变成顺时针。此时模型数据并未丢失，开启背面剔除却会把原先应该保留的一侧剔掉。排查时用正缩放立方体和镜像立方体并排展示，面采用同一底色，同时换剔除状态。只有镜像物体出错说明需要统一网格绕序或在对应绘制设置合适的正面约定。不要把剔除错误修成“所有模型都禁用深度”，那会破坏无关物体的遮挡。</p>
+<p>在封闭立方体中，背面往往恰被正面遮住，关剔除未必能让外观变化。把相机移动到立方体内部，或者仅渲染一张面，可以放大两种状态的差异。若要在双面材质上区分前后，片元阶段有正面朝向的内置判定可供条件着色；先用两种固定色标示前后，再决定是否将背侧法线反向用于漫反射。方向、法线和实际材质应该一并考虑：纸张两面都可见，书架的实心厚板则应有外侧表面几何，剔除只是帮助省掉不需处理的三角形。</p>
+<h3>用点光源换题，重新推断需要哪些数据</h3>
+<p>方向光可用所有表面共用一个向量。若灯是一盏装在书架顶部的台灯，不同片元看到的灯方向不同：在灯左侧需要指向右上，在灯右侧需要指向左上。仅凭法线与一个常量方向不够，还需每个片元的世界位置，再用“灯的世界位置减去表面的世界位置”求指向灯的向量。两个位置若分属不同空间，相减没有物理含义。把顶点经模型矩阵得到的世界坐标作为输出交给片元并插值，就又用到第 07 章的数据传递；灯位置若每次绘制或每帧共享，可作为程序参数输入。在片元中先求向量长度，归一得到方向，再计算与单位法线的夹角。</p>
+<p>把一面墙的中心设为世界原点，法线朝世界正上方，台灯位于中心正上方两个单位，夹角为零，漫反射方向因子应为一。沿墙面向右移动两个单位，墙面法线不变，但向灯方向已斜向左上，归一后竖直分量为二除以根号八，约零点七零七。若还要加入距离衰减，离灯较远的点会更暗。工程上要为距离接近零的情形设合理的光源尺寸或下限，避免除零形成异常亮点。先关掉距离衰减只对照方向，再开启衰减比较同一位置，才能知道亮度下降主要来自距离还是夹角。</p>
+<p>灯光为什么照不到遮挡后的影子？当前漫反射公式只知道本片元的法线和光线方向，它没有检查从该点往光源的路上是否被书架挡住。相机的深度缓冲记录从相机看到的最近表面，不能自动回答从灯看过去的遮挡。若要表达投射阴影，需要额外的查询或渲染方法，例如从光源视角记录深度并与表面在该视角的位置比较。这一结论能直接从“现有数据缺什么”推导出下一步，而不必把一切光照问题归咎于材料颜色不正确。</p>
+<h3>独立验收：为同一个模型设计五个反例</h3>
+<p>把可环绕立方体作为导入模型的校验工具。第一项关闭照明、固定相机，从正面看已知大小的正方形，测像素宽高验证投影与宽高比。第二项在同一状态下交换面绘制顺序，检查遮挡不应改变。第三项只开启照明，用已知朝向和固定灯估算中心亮度，若模型转向发生预期变化，则法线链路与亮度函数基本成立。第四项固定物体与灯，只移动相机，核对同一小块表面在可见时漫反射强度保持；若变化，区分可见面更替与真的同一表面亮度改变。第五项加入轴向不等的缩放，使用一张斜面测试法线是否仍垂直于切向，避免仅用与缩放轴对齐的立方体面看不出逆转置错误。</p>
+<p>验收应明确说明每次比较的量属于哪个空间、如何取得。比如“中心颜色相同”只在新旧画面中心仍属于同一表面点时才有意义；镜头一动就可能换成旁边的面。更稳妥的办法是选择一个世界表面上的标记点，把它正向投影到当前窗口再在附近采样，同时确认没有被其他面遮挡。一个稀疏的探针可以跨越几何、投影、深度、颜色四个环节，但要用分阶段的开关才能指出真正改变的那一环。这正是从会转动一个立方体，走向能够调试一个真实三维场景的区别。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">近面先提交，怎样让后到的远面输掉中心像素？</a></li><li><a href="#api-topic-2">位置、方向、法线为什么不能共用一个四分量解释？</a></li><li><a href="#api-topic-3">怎样分别检验相机参数和三个顶点输入？</a></li><li><a href="#api-topic-4">怎样排除“立方体少一个面”来自初始化？</a></li></ul></details>
+<h3 id="api-topic-1">近面先提交，怎样让后到的远面输掉中心像素？</h3>
+<table>
+<thead>
+<tr>
+<th>调用与返回</th>
+<th>参数、状态与验证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>canvas.getContext(&#39;webgl2&#39;,options) → WebGL2RenderingContext 或 null</code>，<code>gl.getContextAttributes() → 对象或 null</code></td>
+<td>首次创建可用 <code>{depth:true,alpha:false,antialias:false}</code> 请求默认画布的深度与颜色属性；获取失败时不能继续访问 <code>gl</code>。后者无参数，返回实际创建属性，上下文丢失时可能为 <code>null</code>。在自建 FBO 上渲染时另查自己的深度附件。</td>
+</tr>
+<tr>
+<td><code>gl.enable(cap)</code>、<code>gl.disable(cap)</code>、<code>gl.depthFunc(func)</code>，均 <code>→ void</code></td>
+<td><code>cap=gl.DEPTH_TEST</code> 控制比较，<code>func=gl.LESS</code> 表示新片元窗口深度严格小于已有值才过。以上是跨 draw 保留的上下文状态。中心原有 .3、来者 .7，开启 <code>LESS</code> 后来者失败；若改为同深度 .3，<code>LEQUAL</code> 才会允许相等。</td>
+</tr>
+<tr>
+<td><code>gl.depthMask(flag) → void</code></td>
+<td><code>flag</code> 是允许写深度的布尔值，与开启比较分开。关闭深度测试时即便写掩码为真，普通几何也不会写深度。在开启测试的两张不透明卡上分别切换掩码，对照先后顺序；若两边互换都由最后一张获胜，检查深度存储、比较开关和写入。</td>
+</tr>
+<tr>
+<td><code>gl.clearDepth(d)</code>、<code>gl.clearColor(r,g,b,a)</code>、<code>gl.clear(mask)</code>，均 <code>→ void</code></td>
+<td>前两个设置以 0…1 表示的清除值。给最后一个传位掩码，即把 <code>gl.COLOR_BUFFER_BIT</code> 和 <code>gl.DEPTH_BUFFER_BIT</code> 按位或起来。每帧先 <code>gl.depthMask(true)</code> 再清深度至 1。清除受相应写掩码及开启的 scissor 影响。把场景移开后原位置仍挡住新物体时，先查新帧有没有清到那一格。</td>
+</tr>
+</tbody></table>
+<p>成品设 Y 角为 0，关闭方向光。在相机 Z=4 时，前面中心在观察空间的 <code>z=-3.3</code>，后面为 <code>-4.7</code>。当前透视下深度都更接近 1，先后仍区分得开。<code>gl.readPixels(320,160,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out) → void</code> 读的是默认 640×320 缓冲的<strong>颜色</strong>，<code>out</code> 为四字节数组。开关深度时应从后面蓝色约 <code>[51,89,255]</code> 切到前面橙色 <code>[255,102,38]</code>；此法借颜色标记胜者，无须直接读深度。</p>
+<h3 id="api-topic-2">位置、方向、法线为什么不能共用一个四分量解释？</h3>
+<p><code>gl.uniformMatrix4fv(location,false,data) → void</code> 把按列给出的 16 个浮点分量交给当前程序的一个 <code>mat4</code>；<code>location</code> 来自 <code>gl.getUniformLocation(program,&#39;mvp&#39;)</code> 或 <code>&#39;model&#39;</code>，名字失配会得到 <code>null</code> 并使写入无效果。顶点用 <code>gl_Position=mvp*vec4(position,1.)</code>，局部位置因 <code>w=1</code> 接受平移和透视。GLSL <code>mat3(model)</code> 取左上 3×3；本例只有旋转，<code>mat3(model)*normal</code> 足以把法线转到世界空间。给模型仅增加平移时，光照应保持原值，屏幕位置应改变。</p>
+<p><code>transpose(m)</code>、<code>inverse(m)</code> 是 GLSL 方阵函数，各返回同类型矩阵。前者交换行列，后者求逆；奇异矩阵的逆不具可用保证。非均匀正比例拉伸且矩阵可逆时，用 <code>transpose(inverse(mat3(model)))*normal</code>，或在 CPU 预先算好这个矩阵。若采用后一路径，<code>gl.uniformMatrix3fv(loc,false,nineFloats) → void</code> 按列传 9 个浮点值给当前程序的 <code>mat3</code>。用切向 <code>(1,1,0)</code>、法向 <code>(1,-1,0)</code>，在 X 拉伸两倍后验算新切向 <code>(2,1,0)</code> 与正确法向 <code>(.5,-1,0)</code> 点积仍为零。</p>
+<p><code>normalize(v) → 同型向量</code> 返回与非零向量同向的单位向量；<code>dot(a,b) → float</code> 对同维向量分量相乘并求和。<code>max(d,0.) → float</code> 截去背光的负值。本章把世界法线与同空间的 <code>normalize(vec3(1.,2.,3.))</code> 点乘。正面法线 <code>(0,0,1)</code> 得 <code>3/√14≈.802</code>，环境项 .25 后，总亮度约 .851；橙色的红通道从 255 降到约 217。<code>gl.uniform1i(lit,1) → void</code> 给当前程序的 <code>bool lit</code> 写真，写 0 则显示底色；工作页另用 <code>gl.uniform3f(loc,x,y,z) → void</code> 上传三个浮点值作颜色或方向，空间和单位由变量语义决定。用相反的光方向检查环境项是否留下 .25，避免把方向号错看成法线损坏。</p>
+<h3 id="api-topic-3">怎样分别检验相机参数和三个顶点输入？</h3>
+<p><code>Math.tan(angle) → number</code> 以弧度求正切。垂直视角 60° 取半角 π/6，<code>1/Math.tan(Math.PI/6)≈1.732</code>；相机近远裁剪都是<strong>正的观察距离</strong>，可见点的观察空间 <code>z</code> 为负。<code>perspective(...)</code> 是正文的矩阵构造思路，不是 <code>gl</code> 的相机方法。观察方向的坐标架还可用 GLSL <code>cross(vec3 a,vec3 b) → vec3</code> 或 CPU 同式计算，交换两参数会反向；选择与视线平行的参考上方向会产生零叉积，应换一个上方向。</p>
+<p><code>gl.vertexAttribPointer(index,3,gl.FLOAT,false,0,0) → void</code> 给当前 VAO 中一个属性槽记录当前数组缓冲及读取规则：每顶点三个浮点数，分别作位置、法线或底色，跨度零表示紧密连续，末项为字节偏移。<code>gl.enableVertexAttribArray(index) → void</code> 打开这个槽。成品三个独立缓冲各 36×3×4=432 字节，三个数组一起定义 36 个顶点。<code>gl.drawArrays(gl.TRIANGLES,0,36) → void</code> 使用 12 个三角形画六面；只把最后一项改成 6，应该只留第一个面的两个三角形。先用这招定位哪面有坏法线，再打开方向光。向量、矩阵及深度状态分别见 <a href="https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf">GLSL ES 3.00 规范</a>、<a href="https://registry.khronos.org/webgl/specs/latest/1.0/">Khronos WebGL 基础规范</a>。</p>
+<h3 id="api-topic-4">怎样排除“立方体少一个面”来自初始化？</h3>
+<p><code>gl.createBuffer()</code> 与 <code>gl.createVertexArray()</code> 分别返回缓冲和 VAO 句柄，均可能为 <code>null</code>。<code>gl.bindVertexArray(vao)</code> 后，对三组数据分别 <code>gl.bindBuffer(gl.ARRAY_BUFFER,b)</code>、<code>gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)</code>，<code>data</code> 是该组 108 个浮点数；再设置各自指针。<code>gl.getAttribLocation(program,&#39;normal&#39;)</code> 以活跃属性名返回槽号或 −1，在只输出无光底色的简化程序中法线可能被优化掉。<code>gl.useProgram(program)</code> 选可执行程序，<code>gl.viewport(0,0,640,320)</code> 设像素矩形；绑定、填充、选用及设置视口都返回 <code>void</code>。几何在无光和有光程序里都漏相同的一面，先检查顶点数与位置缓冲，只有错误随照明出现时再检查法线槽。</p>
+<p><code>gl.createShader(type)</code> 分别接 <code>VERTEX_SHADER</code> 与 <code>FRAGMENT_SHADER</code> 返回阶段句柄或 <code>null</code>，<code>gl.shaderSource(s,text)</code> 将完整 GLSL 写入该阶段，<code>gl.compileShader(s)</code> 请求编译。<code>gl.getShaderParameter(s,gl.COMPILE_STATUS)</code> 返回布尔状态，失败时 <code>gl.getShaderInfoLog(s)</code> 取字符串日志或 <code>null</code>。<code>gl.createProgram()</code> 创建程序或返回 <code>null</code>，<code>gl.attachShader(p,s)</code> 接入每一阶段后 <code>gl.linkProgram(p)</code>；<code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 返回链接布尔结果，<code>gl.getProgramInfoLog(p)</code> 给该程序的字符串日志或 <code>null</code>。设置、编译、接入及链接均 <code>→ void</code>。若把点积的两项写成 <code>vec3</code> 与 <code>vec4</code>，定位片元阶段编译错误；若顶点传法线改成 <code>vec4</code> 而片元仍收活跃 <code>vec3</code>，定位链接错误。</p>
+</article><div class="pager"><a href="11.html">← 11　从四个纹素到一张精灵图集</a><a href="13.html">13　半透明卡片为什么要排队 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

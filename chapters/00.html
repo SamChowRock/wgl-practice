@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>00　从你熟悉的网页，到一艘会动的飞船</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a aria-current="page" href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a href="#api-appendix">本章 API 附录</a><a href="00.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>00　从你熟悉的网页，到一艘会动的飞船</h1>
+<p>假设有人给你一张星港地图，请你在上面放一艘小飞船。第一版很容易做：一张背景图，一个表示飞船的元素，按方向键修改它的位置。凭你的前端经验，甚至可以给船加一段漂亮的转向动画。</p>
+<p>第二天，需求变了。玩家要把镜头拉近，看清船尾半透明的火焰；镜头拉远，又要看到成片的星点和正在漂移的危险碎片。右下角还要开一扇小窗，让玩家从侧面观察停靠舱。地图可以暂停，但暂停时小窗里的模型依然能转。现在值得问一个比“用哪个库”更早的问题：<strong>假如让你负责生成眼前这幅画，你要保存哪些东西，又该怎样根据它们画出下一幅？</strong></p>
+<p>这就是这本书的起点。走到最后，你会亲手做出下面这幅画。今天可以只看图。找出左边的停靠环、金色的能源，再看右下角的小窗。主图里的停靠环和小窗里的立体舱，是同一处设施的两种画法。游戏知道玩家离港口多远；你可以改变观察它的角度，而不改变这个距离。</p>
+<figure><a href="../figures/25-run.png"><img loading="lazy" src="../figures/25-run.png" alt="《星港回收》的最终画面。地图用双环表示停靠区，右下角用立体模型展示舱体。"></a><figcaption>《星港回收》的最终画面。地图用双环表示停靠区，右下角用立体模型展示舱体。</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（6）</summary><ol><li><a href="#section-1">先看一次你已经很熟悉的移动</a></li><li><a href="#section-2">WebGL 2 在这件事里负责什么？</a></li><li><a href="#section-3">两部分课程，沿着同一艘船走两次</a></li><li><a href="#section-4">书里的 API 应该怎样学？</a></li><li><a href="#section-5">翻到第一章之前</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先看一次你已经很熟悉的移动</h2>
+<p>想象你在页面上做一个可拖动的标记。按住鼠标，向右拖动 20 个像素，改一下元素的样式，标记就移动了。浏览器一直保留着这个元素，知道它的大小、变换、层叠顺序，也知道重新显示页面时该把它画在哪里。你平时可以只关注“标记现在应该在哪”。</p>
+<p>换到本书的游戏，页面里仍有熟悉的按钮、文字和计分牌。浏览器也认识承载星图的那块画布，它在页面布局中就是一个元素。可是打开元素检查器，你找不到画布里那艘船对应的子节点。飞船的位置由游戏保存在 JavaScript 数据中；画布上亮起的那些像素，是根据这份数据绘制出来的结果。</p>
+<p>做个思想实验：船原本停在港口。你在 JS 里把它的横坐标增加 20，然后让程序停在下一条绘制命令之前。此时游戏数据已经变了，画布并不会因为这次赋值就自动在新位置生成一艘船。反过来，把整个画布涂成蓝色，游戏里保存的船位也不会被擦掉。凭这份仍然存在的数据，下次绘制就可以把船重新画出来。</p>
+<p>这个区别会成为你排错时的第一步。以后有人说“船没动”，你会先问：<strong>是位置没有变，还是位置已经变了，画面没有反映出来？</strong> 前者检查按键和运动规则，后者检查绘制。同一个肉眼可见的故障，由此拆成了两个能独立验证的问题。</p>
+<h2 id="section-2">WebGL 2 在这件事里负责什么？</h2>
+<p>电脑有适合处理大量相似图形计算的图形处理器，通常简称 GPU。一艘船的几个角需要按相同规则旋转、平移；许多被形状覆盖的位置又需要分别计算颜色。这类工作可以交给 GPU。WebGL 2 是浏览器提供的一组图形接口，JavaScript 通过它描述形状、交付数据、指定计算方法，并要求浏览器把一批图形绘制到目标上。</p>
+<p>为什么接口看起来比“画一艘船”绕得多？因为对游戏而言有飞船，对地图编辑器而言有道路，对商品页面而言有鞋子，三者却都能用相同的图形构件表达。拿飞船最简单的部分来说，可以给出三个角，让它们围成一个实心三角形。你只交付三个角的位置，图形系统就能找出三角形覆盖了哪些位置。再给出颜色的计算规则，它就能给覆盖范围着色。船转向时，可以沿用三个角描述的局部形状，只改变它在世界里的朝向。</p>
+<p>用于规定顶点如何定位、表面如何着色的小程序，书里称作<strong>着色器</strong>。编写这些小程序使用的语言叫 GLSL；本书使用与 WebGL 2 配套的 GLSL ES 3.00。你已有的 JavaScript 经验照样用在数据建模、事件、资源加载和应用组织上。到第 3 章，我们才会把第一段着色器逐行写出来，亲眼看到它出错时和一段 JavaScript 出错时有何不同。</p>
+<p>这里的 Canvas 指页面中的 <code>&lt;canvas&gt;</code> 元素，它提供绘图表面。它可以配合不同绘图方式使用，本书从 WebGL 2 的方式入门，无需先修 Canvas 2D。你也无需在开读前另修一门线性代数。当“绕船心转动”和“绕停靠区公转”产生不同画面时，第 10 章才引入矩阵；到那时，你手里已经有一个确实需要它解释的问题。</p>
+<h2 id="section-3">两部分课程，沿着同一艘船走两次</h2>
+<p><strong>基础篇，第 1–16 章。</strong> 第一段路只做一件事：让你能解释一帧画面为何长成现在的样子。</p>
+<ul>
+<li><strong>第 1–4 章，从空白画布到三角形。</strong> 先把画布可靠地涂成一种颜色，确认页面确实可以接收图形输出，再让三个点围出一块独立的区域。你会逐渐区分“数据准备好了”“绘图程序准备好了”和“已经要求绘制”这三件事。</li>
+<li><strong>第 5–8 章，从三个点到可复用的模型。</strong> 同一串数字里混放位置和颜色，GPU 怎么知道该怎样读？为什么一个矩形有四个角，绘制时却可能要列六次编号？学完这一段，你能拿到别人给的顶点数据，自行推导读取规则。</li>
+<li><strong>第 9–13 章，让输入、表面和空间对上。</strong> 点击的地方怎样对应画布上的位置？为什么贴图可能上下颠倒？透明舱窗后面的物体为什么会消失？坐标、纹理、相机和遮挡都由这些可以重现的现象引出。</li>
+<li><strong>第 14–16 章，组织并诊断整帧画面。</strong> 你会把同一种形状画上千次，把场景先画进一张可以继续处理的图，再接手一个故意出错的页面，找到从哪一步开始失去了预期结果。</li>
+</ul>
+<p><strong>实战篇，第 17–25 章。</strong> 第二段路把这些能力装回一款能玩的《星港回收》。这一次，除了画面对不对，还要回答每一帧该不该更新世界，以及同一局游戏能否交给另一套渲染工具。</p>
+<p>第 17–22 章先用原生 WebGL 2 绘制，再让 <strong>RxJS</strong> 接入按键和浏览器的刷新时机。引入它有一个可以用手验证的理由：按住键盘上的右方向键时，游戏要持续向右移动；按一次暂停时，游戏只该切换一次。两件事都始于键盘，处理方式却不同。你会在实验里分别按下“键”和“一帧”，看见是哪一步改变了位置，然后才为真实游戏接上时钟、碰撞和胜负规则。</p>
+<p>第 23–25 章再用 <strong>Three.js</strong> 重做渲染层。飞船仍在同一个世界里，输入、速度和返港条件都沿用原先的规则。变化的是表达画面的方式：你可以用几何、材质、模型与相机组织场景，让框架管理一批底层调用。把同一份场景交给两种实现，再比较它们的输出，比重做一个全然不同的项目更容易看清框架究竟替你做了哪一步。</p>
+<h2 id="section-4">书里的 API 应该怎样学？</h2>
+<p>看一眼下面两幅真实的实验画面。左边是预期结果，右边是故意制造的故障。<strong>三角形的三个角都在原来的地方，变的是颜色。</strong> 如果你今天来排查，最先检查画布的大小、三个点的位置，还是颜色数据的读取方式？</p>
+<figure><a href="../figures/06-compare.png"><img loading="lazy" src="../figures/06-compare.png" alt="同一份几何的两次绘制。右图保持了轮廓，三个角的颜色却发生了变化。"></a><figcaption>同一份几何的两次绘制。右图保持了轮廓，三个角的颜色却发生了变化。</figcaption></figure>
+<p>此时即使叫不出任何 API 名字，也有理由先查颜色。整个轮廓对得上，说明定位这三个角的路径至少产生了预期结果。颜色单独出错，很可能是它自己的输入或计算出了问题。第 6 章会给你实际字节，让你亲手算出从哪个位置开始读、两个相邻顶点之间该跨过多少字节。<strong>先有了需要向 GPU 说明的读取规则，那个负责登记规则的 API 才有了意义。</strong></p>
+<p>读正文时，遇到一个新接口，可以用三句话检查自己是否掌握了它：</p>
+<ol>
+<li><strong>我缺哪一步？</strong> 先用普通话说出需求。例如“这组位置已经正确了，我还要告诉 GPU，颜色藏在同一行的什么地方”。</li>
+<li><strong>怎样证明它确实管这一步？</strong> 找一个只改一项的实验。若只改颜色起点，预测轮廓会不会移动，再看图验证。</li>
+<li><strong>换了产品我何时还会想起它？</strong> 假设收到的是地图测点，每行存经纬度和温度。只要问题仍是“让着色器读懂一行里不同字段”，就能找回同一类操作。若温度只属于整张图，你反而应该重新考虑数据的放置方式。</li>
+</ol>
+<p>正文按这个次序安排带做、故障和变更题。书末另有十二个不给函数名的任务，涵盖签字板、材质编辑器和多视口点选等场景。读完一组章节后做一题，把自己的判断留下，再展开提示。想不起参数拼写时，查索引就好；如果说不清自己需要改变哪份数据，回到对应的小实验更有用。<a href="retrieval.html">跨场景检索练习</a> · <a href="api-index.html">按任务查 API</a></p>
+<h2 id="section-5">翻到第一章之前</h2>
+<p>如果想先看看终点，打开成品，按住方向键让飞船离开青色圆环，再松手。观察角落里的船位读数和画面上的船是否一起停下。按 P 暂停后拖动“停靠舱视角”，看看哪部分仍然可以变化。你刚才已经观察了三件全书会分别实现的事：持续输入怎样成为位移，世界位置怎样成为画面，以及一个暂停的世界怎样仍能响应界面操作。<a href="../game/index.html?chapter=25&engine=three">试玩《星港回收》</a></p>
+<p>接下来把场景缩到最小。设想你刚建好游戏页面，工具栏正常，按钮能点，星港区域却一片空白。调试有很多入口，但在问“船的数据对不对”之前，有个更便宜的问题：<strong>我能不能让这块区域按我的指令，全都变成一种指定的颜色？</strong> 一旦能，页面、画布和最基本的绘图输出就有了共同的检查点。以后每增加一种能力，你都有一个已知正确的画面可以退回来比较。</p>
+<p>这正是第一章从清屏开始的原因。<a href="01.html">进入第 1 章：画布、上下文与第一帧</a></p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">谁给 JavaScript 操作这块画布的能力？</a></li><li><a href="#api-topic-2">清屏色在哪里，什么时候才看得见？</a></li></ul></details>
+<p>导读里说“游戏保存船，画布显示船”。可以在一张独立网页上做个更小的实验：让 JS 保存一种颜色，看看改变量、设定清屏色、实际清屏这三步，分别在哪一步改变画面。第一次只需认得这三个动作；进入第 1 章再追坐标和像素。</p>
+<h3 id="api-topic-1">谁给 JavaScript 操作这块画布的能力？</h3>
+<p><code>canvas.getContext(&quot;webgl2&quot;, options?) → WebGL2RenderingContext | null</code> 是 HTMLCanvasElement 的方法。<code>canvas</code> 是你准备绘制的那个元素；第一个实参是上下文类型字符串，第二个是可省略的创建选项对象。这里用 <code>{alpha:false}</code> 请求不透明的绘图缓冲，便于直接观察颜色。用在游戏、地图、商品查看器里的首次初始化。拿到的 <code>gl</code> 对象是今后提交指令的入口；若返回 <code>null</code>，页面要在这里停下来给出反馈。同一元素成功创建后再次请求同类型，拿到同一个上下文，后传一组新选项不能重新配置它。</p>
+<p><code>document.querySelector(selector) → Element | null</code> 用 CSS 选择器找到文档中的第一个匹配元素，供上面的方法使用。下例的 <code>&quot;#view&quot;</code> 对应上一行 HTML 的 id。在真实页面，若查到的是包装画布的 div，它没有画布的 <code>getContext</code> 方法。取得元素和取得绘图上下文是两个可以分开检查的结果。</p>
+<h3 id="api-topic-2">清屏色在哪里，什么时候才看得见？</h3>
+<table>
+<thead>
+<tr>
+<th>调用与返回</th>
+<th>输入怎样填</th>
+<th>哪一步会受影响</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.clearColor(r, g, b, a) → undefined</code></td>
+<td>红、绿、蓝、透明度四个数。本例用 0 到 1 的量表示各通道；橙色的绿色分量取 0.5。</td>
+<td>设置当前上下文随后清除颜色缓冲时用的颜色。可以先设一次，在多次清屏时复用。</td>
+</tr>
+<tr>
+<td><code>gl.clear(mask) → undefined</code></td>
+<td><code>mask</code> 是指定清除哪些缓冲的整数位掩码。本例要改颜色，传 <code>gl.COLOR_BUFFER_BIT</code>。</td>
+<td>向当前绘制目标提交清除。此处画布是默认目标，整个颜色缓冲可写。两次调用都没有颜色返回值，结果到画面上观察。</td>
+</tr>
+</tbody></table>
+<p>把下面保存为 <code>intro.html</code> 并打开。它给你一张深色画布和一个按钮。先判断点击之后会在哪一行变橙，再按注释每次只恢复一行并刷新。刷新会重新执行初始清屏，因此三次比较各自有相同起点。</p>
+<pre><code class="language-html">&lt;canvas id=&quot;view&quot; width=&quot;240&quot; height=&quot;100&quot;&gt;&lt;/canvas&gt;
+&lt;button id=&quot;change&quot;&gt;把模型颜色改为橙色&lt;/button&gt;
+&lt;script&gt;
+const canvas = document.querySelector(&quot;#view&quot;);
+const gl = canvas.getContext(&quot;webgl2&quot;, {alpha: false});
+if (!gl) throw new Error(&quot;此画布未取得 WebGL 2 上下文&quot;);
+
+let modelColor = [0.05, 0.12, 0.16, 1];
+gl.clearColor(...modelColor);
+gl.clear(gl.COLOR_BUFFER_BIT);
+
+document.querySelector(&quot;#change&quot;).onclick = () =&gt; {
+  modelColor = [1, 0.5, 0, 1];
+  // gl.clearColor(...modelColor);
+  // gl.clear(gl.COLOR_BUFFER_BIT);
+};
+&lt;/script&gt;
+</code></pre>
+<p><code>button.onclick = handler</code> 在按钮的点击事件处理器属性中保存一个函数；点击时浏览器调用它，并传入一个事件对象，此处没有用到该参数。普通赋值只更换处理器，本例的颜色取决于函数执行后提交给 WebGL 的指令。保留两行注释时，点击只改变 JS 数组的引用。仅恢复第一行，清屏色状态变了，仍看不到橙色。两行都恢复才看见橙色。这也是以后调试“按键已经收到，船还没动”的第一个切分点。<a href="https://html.spec.whatwg.org/multipage/canvas.html#dom-canvas-getcontext">HTML 画布上下文定义</a> · <a href="01.html">第 1 章的清屏实验</a></p>
+</article><div class="pager"><a href="../index.html">← 全书目录</a><a href="01.html">01　画布、上下文与第一帧 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

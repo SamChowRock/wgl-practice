@@ -1,0 +1,333 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>16　黑屏现场：抓住一帧，再重建上下文</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details open><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a aria-current="page" href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/16/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="16.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>16　黑屏现场：抓住一帧，再重建上下文</h1>
+<p>打开<a href="../labs/16/index.html">黑屏诊断台</a>，先在正常模式按“抓取本帧”。画布中心应落在绿色三角形内。记下视口、顶点位移、片元颜色、中心像素和 GL 错误。现在选“顶点被裁剪”。背景黑、中心黑、错误为零；“空视口”和“颜色等于背景”也是如此。同一个截图可以对应三个合法的程序状态。我们的任务是寻找能区分这些可能性的观测。</p>
+<figure><a href="../figures/16-normal.png"><img loading="lazy" src="../figures/16-normal.png" alt="正常模式下中心像素位于青绿色三角形内部"></a><figcaption>正常模式下中心像素位于青绿色三角形内部</figcaption></figure>
+<figure><a href="../figures/16-clipped.png"><img loading="lazy" src="../figures/16-clipped.png" alt="位移三个裁剪坐标单位后的同一画面，三角形完全离开窗口"></a><figcaption>位移三个裁剪坐标单位后的同一画面，三角形完全离开窗口</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（17）</summary><ol><li><a href="#section-1">从一个肯定会被覆盖的点开始</a></li><li><a href="#section-2">给真实项目定位第一处失效</a></li><li><a href="#section-3">自己造一台诊断台：先证明目标画布属于你</a></li><li><a href="#section-4">第二个可见基准：不依赖业务网格的亮黄三角形</a></li><li><a href="#section-5">留下一份能比较的快照，而非一屏对象引用</a></li><li><a href="#section-6">把最后一次正常的 draw 和第一次失败的 draw 并排</a></li><li><a href="#section-7">四个合法的黑屏反例：先选一项最便宜的证据</a></li><li><a href="#section-8">独立变更与核对</a></li><li><a href="#section-9">多遍绘制的黑屏：从结果倒着走</a></li><li><a href="#section-10">编译和链接：让错误在第一次出现的位置停下来</a></li><li><a href="#section-11">当整个上下文消失</a></li><li><a href="#section-12">失去上下文时，哪些东西还在</a></li><li><a href="#section-13">故意漏恢复一个依赖，看症状有何不同</a></li><li><a href="#section-14">异步图片对着哪一代纹理上传</a></li><li><a href="#section-15">两份交接报告：让别人能够复现观察</a></li><li><a href="#section-16">隔章检索：不提供调用名的验收题</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">从一个肯定会被覆盖的点开始</h2>
+<p>本实验顶点为 (-0.78,-0.65)、(0.78,-0.65)、(0,0.75)，w=1。中心点 (0,0) 夹在三条边之间。以 720×360 画布为例，取样位置 (360,180)，是靠近几何中心的一个像素。readPixels 的原点在左下角，指定 RGBA、UNSIGNED_BYTE，恰好用四个字节收结果。片元写入 (0.25,0.87,0.67,1)，乘上 255 并量化，中心大约是 (64,222,171,255)。若改画线框或者让三角形移开，中心就失去了这个诊断价值；每个探针都要先给出其应被覆盖的几何理由。</p>
+<p>抓取按钮会<strong>重新绘制并在同一个回调内读数</strong>。默认画布通常使用 preserveDrawingBuffer=false，浏览器合成后不能假定此前的像素仍在那里。readPixels 可能等待 GPU 执行完先前命令，适合按需验证，持续放进动画循环会改变时序。实验的抓取记录只覆盖这里实际使用的一个绘制。进入多遍项目时，需要记下每一次 draw 对应的 FBO、程序、VAO、视口和附件缩略图，才知道黑色从哪一遍开始出现。</p>
+<table>
+<thead>
+<tr>
+<th>切换后的状态</th>
+<th>和正常记录相比，哪条证据先变了</th>
+<th>如何解释</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>空视口</td>
+<td>视口宽变成 0</td>
+<td>清屏仍成功，绘制没有覆盖面积。clear 也受剪裁矩形和写掩码影响，本实验未启用剪裁测试且颜色可写</td>
+</tr>
+<tr>
+<td>顶点被裁剪</td>
+<td>x 位移由 0 变成 3</td>
+<td>最左顶点 x=2.22 已超过 +w=1，整个三角形处于右裁剪面之外</td>
+</tr>
+<tr>
+<td>颜色等于背景</td>
+<td>着色器颜色变成 (0,0,0)</td>
+<td>有覆盖的像素也写黑色；临时改固定亮色即可恢复对比</td>
+</tr>
+</tbody></table>
+<figure><a href="../figures/16-diagnose.svg"><img loading="lazy" src="../figures/16-diagnose.svg" alt="三个黑屏反例的观测、解释和对照操作"></a><figcaption>三个黑屏反例的观测、解释和对照操作</figcaption></figure>
+<h2 id="section-2">给真实项目定位第一处失效</h2>
+<p>先确认画布有非零绘图缓冲，目标是用户看到的那个 canvas，且 getContext(&#39;webgl2&#39;) 成功。进入一帧后临时把清屏颜色改成品红，绑定默认 framebuffer、打开颜色写入、关闭剪裁测试，然后清颜色。若页面仍然黑，应查 DOM 覆盖、展示时机或稍后是否有另一次清屏。若看到品红，展示路径已通，此时换上没有纹理采样的固定亮色片元、已知裁剪空间位置的三角形，关闭混合、深度测试和背面剔除。记录可见版本，再按原顺序逐项恢复；第一次由可见变不可见的变更给出了下一条待检验假设。</p>
+<p>恢复原网格时，可以把属性跨度和缓冲长度写在同一行核对。实验每行 2×4=8 字节，三行共 24 字节，最后一行访问区间 [16,24)。若网格正常而换回投影矩阵后消失，在 CPU 端对一个已知顶点按同样顺序计算 clip=(x,y,z,w)，核对三个坐标能否落在 [-w,+w]。一个点落在外面还不足以断定整片三角形不可见，要检查三点与同一裁剪面的关系。恢复深度后才消失，则查深度清除、比较方式、写掩码与范围。恢复材质后消失，就逐个恢复纹理、单元、过滤和采样器。这样每一步都能由可见对照复验。</p>
+<p>在已有帧捕获工具的环境中，例如 Spector.js，可选择目标 canvas，启动单帧捕获并触发一次重绘。在命令列表中先找到最后一次向默认目标输出的 draw；若其输入纹理预览已黑，返回产生那张纹理的 draw。对第一个结果异常的调用，分别查看当时的附件、viewport、启用的测试、程序输入与纹理。别只看动画结束后控制台里的当前绑定：后续绘制可能早已改写这些状态。注意编译日志和链接日志应在初始化时读取，两类错误都应显式检查；getError 返回零只表示当前没有待取的 GL 错误。</p>
+<h2 id="section-3">自己造一台诊断台：先证明目标画布属于你</h2>
+<p>本章最重要的工具不是某个插件。打开一个有几百个 draw 的工程时，你得先知道自己要找哪一帧、哪一张图、哪个像素。练习从一张只有三个顶点的工作页开始，逐次给它加上观察能力。复制本章实验的 index.html，保留 canvas、status、gl，以及 program 和 resizeCanvas 两个帮助函数。以 const fault=document.querySelector(...) 为界，从这一行起到结束 script 前全部换成本节代码；HTML 控件可以留着，当前副本还没有给它们接线。这样避免一个按钮背后有两个 draw。下面的小段依次加在这个副本的 module 脚本末尾。遇到黑屏时，只回退最后一个改动，保留已验证的上一段。</p>
+<p>第一步仅设置显示目标并清屏。我们选品红，因为浏览器默认清屏、黑色背景和很多纹理采样失败都会呈黑或深色；显眼且与内容无关的颜色能帮你排除“我其实看见的是 CSS 背景”。改变页面 CSS 背景并不能证明 GPU 画了任何东西，故这里故意由 GL 发出清除。先删掉任何 CSS filter、透明遮罩与叠在上面的 DOM，或在开发者工具中检查目标 canvas 是否真的露出来。</p>
+<pre><code class="language-js">function proveCanvas() {
+  resizeCanvas();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.colorMask(true,true,true,true);
+  gl.clearColor(1,0,1,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  const rgba = new Uint8Array(4);
+  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+  status.textContent = &quot;缓冲 &quot;+gl.drawingBufferWidth+&quot;×&quot;+gl.drawingBufferHeight+
+                       &quot;，左下角 &quot;+rgba.join(&quot;,&quot;);
+}
+proveCanvas();
+</code></pre>
+<p>如果读数是 255,0,255,255 但眼前仍是黑，你已经知道绘图缓冲内部有颜色，问题可能在展示链：取错 canvas、CSS 把它遮住、后面还有一次清屏，或布局尺寸小到看不见。用 document.querySelectorAll(&#39;canvas&#39;) 确认数量，再对当前 canvas 调 getBoundingClientRect() 看实际位置和 CSS 宽高。如果读数同样是黑，先看绘图缓冲宽高与上下文丢失状态，再让 gl.getError() 紧跟这组调用。若只对视口之外的角落读色，要记住 clear 不受 viewport 限制，却受 scissor 与颜色写掩码影响，这正是这里显式恢复它们的理由。</p>
+<p>这个判断有应用边界：用 gl.readPixels 取的是当前读取帧缓冲，还没有经过系统对浏览器窗口的最终合成。若自建 FBO 仍绑在 READ_FRAMEBUFFER，这个探针回答的是其中颜色。本步把 FRAMEBUFFER 绑定为 null，因此 DRAW 与 READ 均为默认画布。若在真正工程中临时插入这段，独立保存并恢复原来读、写目标或把它放在孤立的调试帧，否则诊断会改坏下一次绘制的状态。为一个实验强制恢复所有 GL 状态的不透明工具，反而可能掩盖原本想观察的污染。</p>
+<h2 id="section-4">第二个可见基准：不依赖业务网格的亮黄三角形</h2>
+<p>已经证明画布可以清成品红。下一问是“这个程序能不能真正绘制覆盖中心的东西？”假设直接同时换回业务模型、投影矩阵和真实材质，你无法知道第一个坏的是索引、顶点布局、矩阵还是纹理。我们需要一个只依赖最少输入的替代绘制。第 4 章教过让每个顶点按编号生成位置，正适合作为探针。把下面的程序加在 proveCanvas 后，使用同一个 gl。为和背景区分，改用黑底与亮黄几何。</p>
+<pre><code class="language-js">const probeProgram = program(
+  `const vec2 pts[3] = vec2[3](
+     vec2(-0.75,-0.5), vec2(0.75,-0.5), vec2(0.0,0.75));
+   void main() { gl_Position=vec4(pts[gl_VertexID],0.0,1.0); }`,
+  `precision highp float;
+   out vec4 color; void main() { color=vec4(1.0,1.0,0.0,1.0); }`
+);
+const emptyVAO = gl.createVertexArray();
+function drawProbe() {
+  resizeCanvas();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.colorMask(true,true,true,true);
+  gl.clearColor(0,0,0,1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(probeProgram);
+  gl.bindVertexArray(emptyVAO);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+drawProbe();
+</code></pre>
+<p>program 帮助函数已经在字符串首部加上 #version 300 es；若又自己重复添加版本行，编译就可能失败。为什么切一个全新 VAO？因为业务 VAO 可能携带已经启用、却没有足够数据的属性槽；本探针的着色器完全不读外部属性，一套干净的输入状态更容易重现。为什么特地关闭剔除、深度与混合？它们是跨 draw 保留的上下文状态，一个空深度缓冲或顺序相反的面在真实项目中可能恰好能通过，这里先消除对它们的依赖。若是在使用过 transform feedback 的工程，还要检查 RASTERIZER_DISCARD 是否被留在开启状态；它会让顶点工作正常进行，却跳过光栅化。</p>
+<p>现在让探针刻意失败：只将 gl.viewport(0,0,canvas.width,canvas.height) 改成 gl.viewport(0,0,0,canvas.height)。全屏背景仍变黑，黄三角却没了。这是合法 API 参数：宽为零使几何投影面积为零。把宽设为 −1 则是不合法参数，会产生错误，之前的视口设置不会正常更新。两种都可能让你误判成 shader 坏了，只有把实际 viewport 读出来，并检查该调用是否报错，才能区别。把两种情况分别跑过，最后恢复原数值。</p>
+<p>下一步以“能生成正确顶点”作为假设，引入你的 mesh。只换顶点着色器和 VAO，保持片元纯黄，不上材质。把实验 positions 的三个 vec2 放进缓冲，算清最后一个顶点的两个 float 占 [16,24) 字节。再切回原本的片元程序，让颜色先由一个常量 uniform 控制。然后逐一引入变换、深度、纹理和混合。每一轮只增加一类输入，若失败就对比上一轮的实际状态。随着覆盖范围从简单到复杂放开，黑屏回归的第一步便给你一份小得多的嫌疑清单。</p>
+<h2 id="section-5">留下一份能比较的快照，而非一屏对象引用</h2>
+<p>在浏览器控制台里直接打印 gl 或 program，看起来能展开很多属性，却很难回答“在第 17 个 draw 当时绑定了谁”。某些对象展开时呈现的是后来状态，而且浏览器外层不会懂你的某个 WebGLBuffer 原本应该表示船还是星。更好的做法是给资源起人类可读的名字，抓帧时保存<strong>值的副本</strong>。在工作页创建资源时记录其身份；保存数组时复制内容。</p>
+<pre><code class="language-js">const labels = new WeakMap();
+labels.set(probeProgram,&#39;诊断程序&#39;);
+labels.set(emptyVAO,&#39;无数组输入&#39;);
+function named(object) {
+  if (object === null) return &#39;默认或未绑定&#39;;
+  return labels.get(object) || &#39;未命名资源&#39;;
+}
+function captureState(label) {
+  return {
+    label,
+    target: named(gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)),
+    program: named(gl.getParameter(gl.CURRENT_PROGRAM)),
+    vao: named(gl.getParameter(gl.VERTEX_ARRAY_BINDING)),
+    viewport: Array.from(gl.getParameter(gl.VIEWPORT)),
+    scissor: gl.isEnabled(gl.SCISSOR_TEST),
+    scissorBox: Array.from(gl.getParameter(gl.SCISSOR_BOX)),
+    depth: gl.isEnabled(gl.DEPTH_TEST),
+    depthWrite: gl.getParameter(gl.DEPTH_WRITEMASK),
+    colorWrite: Array.from(gl.getParameter(gl.COLOR_WRITEMASK)),
+    cull: gl.isEnabled(gl.CULL_FACE),
+    blend: gl.isEnabled(gl.BLEND)
+  };
+}
+</code></pre>
+<p>先把上面的 labels 和 captureState 初始化代码放到首次 drawProbe() 调用之前；仅函数声明会自动提升，const labels 仍须先赋值。然后在 drawProbe 的 drawArrays <strong>之前</strong>调用 captureState(&#39;绘制前&#39;) 并保存到一个变量；调试按钮触发的时候才输出。把 snapshot 和第一次正常的 snapshot 放在两列。viewport=[0,0,720,360] 与 [0,0,0,360] 的差异，比一个全黑截图能提供更早的证据。要核验的是绘制前的状态；draw 之后仍可抓取未变化的状态，但若立即又切一次 program 或使用下一遍的 VAO，事后查询已经无法还原上一遍。更复杂引擎可以在自己的 draw 包装边界内记录状态，再附最终读取的像素。</p>
+<p>gl.getParameter、getUniform 等经常需要跨实现边界查询，在每个对象每帧都调用一套会扭曲性能样本。调试时可采用“下一帧抓一次”的布尔标志：按钮只设 pendingCapture=true，下一次正常帧进入目标 pass 时才收集值，帧末清回 false。这样不会为了抓帧额外更新一次模拟时间、消耗一次输入。配套单三角形实验为了保持稳定，在按下时显式重绘同一个状态，本身没有随时间推进的世界。两种做法都能抓到一帧，选择依据是重绘是否会改变世界。</p>
+<p>可以先做一个无需浏览器扩展的应用命令表。用平常的渲染调用包一层小函数，在调试开启的那一帧把 draw 的名字、图元类型、计数、目标尺寸写入数组。每次 draw 后只在指定的一个目标上读取一个已知像素。若第 1 项和第 2 项都正确，第 3 项后失色，优先检查第 3 项的深度、混合、掩码和输出目标。不要在每个 draw 后逐像素下载整张图，只要一个 probe 能区分两种假设就足够。可视化工具擅长提供更完整的命令与附件预览；这种小表的优势是业务名称、已知位置和期望结果由你自己定义。</p>
+<h2 id="section-6">把最后一次正常的 draw 和第一次失败的 draw 并排</h2>
+<p>恢复配套实验的原版初始化，再选正常模式抓帧，抄下四个值：默认目标、视口非零、位移 0、中心绿色。现在以“顶点被裁剪”为例从症状反推。第一种假设是颜色真的写成黑色，第二种是中心没有任何覆盖。单读最终 RGBA 并不能区分。先看 gl.getUniform(p,ink)，若其值仍是 (0.25,0.87,0.67)，着色器又只做 color=vec4(ink,1)，颜色值至少在 CPU 传到当前程序这一步是绿色。接着查 viewport 和几何中心。x 位移 3 让最左点的裁剪 x=−0.78+3=2.22；w=1，裁剪平面要求 x≤1。三个点都越过同一个右平面，因此整个三角形被丢弃。把位移改为 0.6 时左点仍在范围内，右点越界，部分三角形应仍可见；不能用“有一顶点在外”推出整片不可见。</p>
+<p>自己把故障改成另一种更难判断的形状。在成品副本的 draw 中将 clip 模式的位移常量 3 改为 1.4，保留正常模式为 0，此时最左点 x=0.62，其余顶点有的在右边界外，中心读黑，但最右侧仍可能有三角形。先不要扩大检查范围，在图上算一组保证覆盖的像素。以水平横截面 y≈−0.5 为例，原三角形底边 y=−0.65、尖端 y=0.75。往上 0.15，占高度约 0.107，原本 x 覆盖约 [−0.696,+0.696]，平移后覆盖 [0.704,2.096]，裁剪后仍有 [0.704,1]。取 x=0.85、y=−0.5，在 720×360 画布中取约 (666,90)，应读到绿色。若你的缓冲并非 720×360，应在 draw 后用 floor(0.925×w)、floor(0.25×h) 求这次探针的位置，直接抄示例整数可能落到图形外。把两个探针放在同一帧里，就能区分“整幅都没画”和“仅原本那个中心探针失效”。单一像素证据有适用范围，不应从一个黑点推断整帧都是黑。</p>
+<p>再把坐标移回原地，只修改片元程序，使 RGB 接近背景但有微小非零值，例如 vec3(0.004,0.004,0.004)。人眼通常仍觉得像全黑，8 位读取约是一两个灰阶。若通道格式为 8 位，许多不同的浮点数会归到同一整数，所以只靠提高 shader 精度无法让所有暗部差异肉眼可见。诊断时可临时将变量可视化为放大十倍的灰度，或用高反差阈值标出“该计算分支发生”。在做完判断后撤掉放大，避免把诊断着色写成正式材质。</p>
+<h2 id="section-7">四个合法的黑屏反例：先选一项最便宜的证据</h2>
+<p>以下故障一次注入一个，统一从工作页正常基准开始。预测时先写“哪一阶段仍成功”，再决定第一个读什么。判断点越靠近故障边界，越不容易被后续状态干扰。</p>
+<p><strong>第一例，交集为空。</strong> 开启剪裁测试，设 gl.scissor(0,0,2,2)，保留正常全尺寸视口。屏幕三角形的中心不在最左下 2×2 小方格中，所以中心无颜色改变。若在清屏之前开启，清屏也只覆盖那个角落，可能留下上一帧几何，实际症状随历史改变。为了稳定重现，先关闭剪裁并全屏清黑，再在 draw 前开启剪裁。抓帧中 viewport 仍然正确，只有 scissor=true 且 scissorBox 极小。解决时应重设需要的区域或关闭测试，不能仅重复设置 viewport。许多有缩略图或分屏的编辑器都会临时启用这个状态，是比空视口更接近真实项目的故障。</p>
+<p><strong>第二例，朝向颠倒。</strong> 本三角形以左下、右下、上方顺序给出，屏幕上为逆时针。若打开 CULL_FACE，设 frontFace(CW) 且 cullFace(BACK)，它会被视为背面剔除。正常颜色、缓冲字节和位移都未变，几何依然形不成片元。恢复 CCW 或按模型正确面向调整索引，观察结果。做镜像缩放时，比如模型 x 乘以 −1，也会翻转绕序；只判断几何是否在相机前不足以发现。若物体本来是薄纸且需要双面可见，可对该材质关闭剔除，代价是两面都参与相关工作，设计选择取决于表面语义。</p>
+<p><strong>第三例，前一次绘制留下了深度。</strong> 为稳定重现，启用 DEPTH_TEST，depthFunc(LESS)，先清深度为 1 并绘制 z=0 的三角形，让中心留下约 0.5。在同一个帧回调中连续提交两次 draw：第一次画完后只清颜色至黑，保留深度，再用完全相同的 z 提交第二次绘制。不要把第二次提交推迟到下一次页面合成之后：默认绘图缓冲未要求跨帧保留，这会让残留条件不可靠。比较值 0.5&lt;0.5 不成立，中心保持黑。若 framebuffer 没有深度附件，这个实验不能复现预期，应先检查默认上下文确实创建了深度缓冲。临时关闭深度测试能让几何重现，随后修正每帧清深度与掩码管理。贸然改为 LEQUAL 能让本例通过，却未必符合重叠模型的遮挡设计，无法解释为何旧深度一直残留。</p>
+<p><strong>第四例，得到的是正确的透明结果。</strong> 把片元 alpha 设为 0，RGB 保留绿色，启用合适的直通混合 SRC_ALPHA/ONE_MINUS_SRC_ALPHA，背景是黑。源贡献为零，目标保留，中心读黑。片元实际上执行了，最终颜色没有改变。关闭混合时可见绿色（本实验最终画布 alpha=false），证明这和裁剪掉几何不同。接下来查 alpha 的来源：可能是材质透明度被设为零，也可能是绑定了一张全透明贴图。先用固定 alpha=1 做单变量对照，再决定是否需要检查 UV、图集边缘或上传设置。直接改用加法混合虽然可能“出现颜色”，却会破坏原本的合成需求。</p>
+<p>这些故障的一条共同线索是：GL 对符合规范的状态组合没有义务报错。一次“没有错误”的输出只排除了部分不合法调用。要得到较强的诊断证据，应能写出“在某个已经证明正确的输入下，观察 A 会支持原因一，观察 B 会支持原因二”。例如固定颜色与固定绘制目标都已验证时，关掉深度使几何重现，说明深度路径值得优先检查；若关掉仍黑，不能简单宣称深度依然是唯一原因，需检查其他并存因素。</p>
+<h2 id="section-8">独立变更与核对</h2>
+<p><strong>题目。</strong> 增加一种故障：将颜色写掩码关闭，但保持视口、顶点、uniform 都正常。要求每次从正常模式转入该故障都稳定黑屏，退出即恢复；让抓帧报告能区分它与其他三种故障。</p>
+<p><strong>解答。</strong> 每帧先执行 gl.colorMask(true,true,true,true) 并清黑背景，然后仅在故障打开时调用 gl.colorMask(false,false,false,false)，再 draw。这样清屏不依赖上帧残留的掩码。抓帧时读 gl.getParameter(gl.COLOR_WRITEMASK)，预期四个 false；其他已有字段与正常绘制相同，中心是黑色。下一帧在清屏前恢复掩码即可。若把关闭掩码的操作放在清屏之前，旧颜色可能残留，故障就会随帧历史改变，无法按给定步骤稳定重现。</p>
+<h2 id="section-9">多遍绘制的黑屏：从结果倒着走</h2>
+<p>现在把同样的方法迁移到上一章的原图 → 差分 → 屏幕三角形。一张最终黑图有两种完全不同的合理解释：上游没画图，或者上游是一块均匀颜色，被差分处理后处处为零。如果只把最终结果换成固定黄，两个情况下都能看到黄，并不能证明第一遍有形状。我们需要在穿过每条数据依赖时插入“原样显示”或“一点采样”的测试。准备一张两边颜色明确的输入，比随机噪声更容易对照。</p>
+<p>在第十五章副本中使用原图模式，先把右边缘效果关掉。对第一遍着色器直接画棋盘，取圆中心为橙。第二遍保持指定源纹理和 sampler，将差分量换为 c。若画面恢复，故障在滤镜计算或预期，不在上传与绑定。若第二遍依然黑但离屏圆心正常，就把 post 片元的输出改为 uv 可视化，再检查 TEXTURE0 与 uniform 的值。若离屏圆心也黑，绑定第一遍目标后直接清成纯蓝：默认画布通过第二遍能见纯蓝，则“输入颜色纹理、显示程序、屏幕目标”连路已经打通，剩下只查第一遍几何、视口与深度。</p>
+<p>一个容易误解的情况是清离屏颜色为蓝，最终在“横向差分”模式仍黑，误以为清屏失败。恒定蓝的左右邻居相同，差分的合法结果正是黑色，所以诊断时应先选原样显示，再测试常量颜色。如果必须用差分通路测试，准备左右半幅不同的颜色，使分界附近出现非零差。选择测试图案要针对运算本身，例如加法器用 0 与非零两种值、纹理坐标检查用非对称图、边缘检测用一条确定方向的边。好的测试输入能区分原因，随意一张漂亮图不一定能。</p>
+<p>下面是小型抓帧记录单。每个目标取一个已知内部点，保存时间顺序和实际值。取样位置是示例，要按具体尺寸与图案推导。</p>
+<table>
+<thead>
+<tr>
+<th>时间点</th>
+<th>读取来源</th>
+<th>对照动作</th>
+<th>正常时应该看到</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>第一遍结束</td>
+<td>场景 FBO 的 COLOR_ATTACHMENT0</td>
+<td>取圆心</td>
+<td>(255,约140,约56,255)</td>
+</tr>
+<tr>
+<td>第二遍结束、原样输出</td>
+<td>默认画布</td>
+<td>取对应屏幕位置</td>
+<td>与圆心接近</td>
+</tr>
+<tr>
+<td>第二遍结束、差分输出</td>
+<td>默认画布</td>
+<td>取圆内部、取竖边附近两点</td>
+<td>内部为黑，边缘有非零通道</td>
+</tr>
+<tr>
+<td>覆盖层绘制完</td>
+<td>默认画布</td>
+<td>检查刚才两个位置和覆盖层范围</td>
+<td>覆盖区外不应变化</td>
+</tr>
+</tbody></table>
+<p>若真实项目有二十个 pass，一个个查会耗时。先在中间那个可观察结果上找到与输入含义匹配的 probe。如果中间结果正常，优先查后十个；若中间结果已坏，返回前半段。只有当“坏结果必然从首次错误一直传播”这一假设成立时才能机械二分：有的中间目标本来就是一张黑色掩码，或后来有一次全屏覆盖会抹去前一遍错误。因此每个判断都要对应目标真实语义。截图中的黑可以是有效数据，尤其是零速度、零遮罩或视口外背景。</p>
+<h2 id="section-10">编译和链接：让错误在第一次出现的位置停下来</h2>
+<p>当你改变一行 shader 后一切都黑，第一件事是点开浏览器控制台。GLSL 在浏览器内部编译，JavaScript 解析模板字符串成功不代表其中 shader 正确。工作台的 program 帮助函数将版本行与用户源码拼起来，编译失败时取 getShaderInfoLog；两个 shader 各自通过后还要检查链接，顶点输出与片元输入的声明不一致会在此暴露。若忽略返回状态而继续 useProgram，最后看到的报错可能只是“此程序不可用”，离最先的拼写错误很远。</p>
+<p>做一份带行号的原始字符串，方便把日志里类似 0:7 的位置映射回真正编译文本。把下面函数加入工作页，修改编译错误处理位置：编译时保存完整的 combined，报错时输出 numbered(combined)，不要给只有源片段但没有版本前缀的文本编号。</p>
+<pre><code class="language-js">function numbered(source) {
+  return source.split(&#39;\n&#39;).map((line,i) =&gt;
+    String(i+1).padStart(3,&#39; &#39;)+&#39;  &#39;+line).join(&#39;\n&#39;);
+}
+// 在 program 内构造完整文本后使用：
+// gl.shaderSource(shader, combined);
+// gl.compileShader(shader);
+// if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+//   throw Error(gl.getShaderInfoLog(shader)+&#39;\n&#39;+numbered(combined));
+</code></pre>
+<p>刻意漏掉一个分号，刷新，把第一条编译日志对应的行与上一行一同读。语法错误的发现位置可能在下一项声明开头，不一定就是缺符号的那行。修好编译后，先做一个真正存在的阶段接口：在探针顶点 main 外声明 <code>out vec3 v;</code>，在 main 内给它赋 <code>v=vec3(1.,1.,0.);</code>；片元 main 外声明 <code>in vec3 v;</code>，颜色改为 <code>vec4(v,1.)</code>。刷新先确认仍能画黄三角。现在只改顶点端，把声明和赋值一起换为 <code>out vec2 v;</code> 与 <code>v=vec2(1.);</code>，片元维持 vec3。两个阶段各自语义有效，链接时两端类型才会冲突。如果只改声明不改赋值，得到的是编译错误，尚未走到这道链接实验。通过这两种故障得到可重现的证据后再恢复代码。不要随手以 getError 替代编译日志，它无法告诉你缺哪一个分号。</p>
+<p>有时程序链接成功，uniform location 却为 null。先确认拼写和程序对象，再查这个值是否真的影响输出。编译器可移除未用 uniform；对 null location 的 uniform 写入不会得到你想象中的彩色结果。若某个变量表达诊断必需状态，可以先临时把它映到片元颜色，确保活跃。恢复场景后再次读取 location，重链接后的旧位置不能沿用。类似地，属性槽如果没有用 layout 固定而是按名字查询，必须核对新程序实际给的编号。一次“热替换着色器”看似只改文本，也可能切断老绑定与新接口的关联。</p>
+<h2 id="section-11">当整个上下文消失</h2>
+<p>点击“模拟丢失”。通过 WEBGL_lose_context 扩展，浏览器会派发 webglcontextlost。若扩展不可用，实验禁用按钮；真实丢失事件仍要处理。旧 buffer、texture、program、VAO 和 uniform location 的生命周期在此中断，JS 引用本身仍可能存在。收到事件后调用 preventDefault() 表明应用愿意恢复，暂停动画与上传，界面给出当前状态。上下文恢复的时机由浏览器决定。实验按需绘制，丢失期间每个绘制入口都先检查 isContextLost()。</p>
+<pre><code class="language-js">canvas.addEventListener(&#39;webglcontextlost&#39;, event =&gt; {
+  event.preventDefault();
+  // 动画项目在此取消已排队的下一帧，并阻止资源上传。
+});
+canvas.addEventListener(&#39;webglcontextrestored&#39;, initialize);
+</code></pre>
+<p>选回正常模式，点“请求恢复”。状态中的资源代数应从 1 变成 2。initialize 使用保存在 CPU 的 positions 和着色器文本，重新编译程序，重新查 uniform location，重新建 VAO、创建并上传 buffer、设置属性指针，再获取扩展并重绘。交互设置留在 DOM 中，因此若丢失前选了“顶点被裁剪”，恢复后仍应看到同一种黑屏。资源代数增加和故障开关的值可以分别核对。对有异步素材的项目，再为每个上传任务记录启动时的资源代数：旧代图片解码完成时保留可复用的 CPU 数据，只向当前代仍有效的纹理上传。重新开始动画前确认只有一个 rAF 循环，避免恢复一次就多画一遍。</p>
+<h2 id="section-12">失去上下文时，哪些东西还在</h2>
+<p>把 WebGL 上下文想成拥有一份资源登记册的渲染环境。JS 变量引用的 WebGLTexture 或 WebGLProgram 是对登记册内条目的访问句柄；同一纹理的像素可能并不在 JS 堆中。当登记册失效，外层变量对象仍可被打印，内容却不能继续用于新一代绘制。DOM 中选中的故障模式、位置数组 positions、GLSL 源码字符串都属于应用，自然还在。想把恢复做可靠，先列出每一种不可重建数据需要放哪份副本。</p>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>丢失后由谁重新提供</th>
+<th>重新建立时最易遗漏的关联</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>三角形几何</td>
+<td>JS 中保留的六个 float</td>
+<td>新 VAO 的槽要重新指向新缓冲</td>
+</tr>
+<tr>
+<td>顶点和片元程序</td>
+<td>两段 GLSL 文本</td>
+<td>重取新 program 的 uniform location</td>
+</tr>
+<tr>
+<td>纹理或离屏附件</td>
+<td>图片解码结果、URL 或尺寸描述</td>
+<td>过滤/环绕、层级、FBO 附件需重设</td>
+</tr>
+<tr>
+<td>开关与相机</td>
+<td>应用的普通状态</td>
+<td>恢复时把它们重写到 GL，不要悄悄重置用户选择</td>
+</tr>
+<tr>
+<td>仅在 GPU 上演化的模拟</td>
+<td>应用保存的阶段快照或可复演输入</td>
+<td>确定可接受回退到哪个时刻</td>
+</tr>
+</tbody></table>
+<p>前三行是资源重建，后两行是产品语义。假设粒子模拟所有位置只存在两张 GPU 纹理里，丢失后仅靠原始随机种子可以重建初态，但可能还要重放十分钟输入才能回到用户看到的那帧。若允许近似恢复，可周期性保存少量快照或直接重新开始视觉粒子，而必须精确保留的订单、位置、编辑操作放在 CPU 业务状态中。选择备份频率会增加同步与存储成本，需根据“丢失后用户最不能失去什么”来做，而不能把每帧所有纹理下载保存当作默认答案。</p>
+<p>在原实验里点击模拟丢失，等状态栏真的收到丢失事件再点请求恢复。某些浏览器不提供 WEBGL_lose_context，此时主动模拟不可用，仍可以验证正常初始化和恢复函数本身；不可声称真的触发过设备丢失。事件回调中 preventDefault 的含义是告知浏览器应用希望尝试恢复，不保证某个毫秒数内完成。真实设备丢失有多种原因，若长时间未恢复，页面应显示可理解的现状并允许用户采取适当操作。一次人为模拟用来验证应用处理顺序，不能替代所有真实驱动环境测试。</p>
+<p>为什么把监听装在 canvas 而不是按钮？按钮只是测试工具，故障也可能在没有用户点击时发生。为什么原实验不用每次恢复都注册 lose 和 restore 的点击函数？事件源没有换，整套 DOM 监听仍在；只需重建 GPU 对象。若监听注册一遍又一遍，第二次丢失时会出现多个恢复请求或重复重建，表面像是偶发时序问题。把“应用生命周期”和“GPU 资源代数”分成两条时间线，是后面把小游戏放进长生命周期页面时最重要的抽象之一。</p>
+<h2 id="section-13">故意漏恢复一个依赖，看症状有何不同</h2>
+<p>打开配套实验副本，保留原 initialize 的全部逻辑。先在恢复前后打印 generation、frameId 和 fault.value。选正常模式，正常 → 丢失 → 恢复应把 generation 从一变为二，frameId 因重绘继续增加，故障选择不变。再用顶点被裁剪模式重试，恢复后仍黑，抓帧中 x 位移仍为 3。这说明恢复尊重了用户输入，不能简单把“画绿色三角”当作所有模式的通关标准。</p>
+<p>接着制造一个细小但可辨认的恢复错误。在 initialize 中，第一次执行时照常查询 ink；第二次故意保留第一次的 location，其他所有资源都正常重建。只在副本里改成 if (generation===0) ink=gl.getUniformLocation(p,&#39;ink&#39;)。由于 generation 在函数末尾增加，初始执行可正常赋值。重复丢失、恢复并抓帧。预期看到使用与当前程序不匹配的位置时报错或无法写入正确颜色。实验原抓帧代码还会用同一位置读取 uniform，读值失败时诊断输出本身可能异常；先在写入操作后立刻记录 gl.getError()，再跳过对旧位置的 getUniform，把这层诊断失败与渲染失败分开。修复就是每次链接后重新查全部位置。</p>
+<p>再把上述修改撤回，这次故意在恢复时跳过 gl.enableVertexAttribArray(0)。默认新 VAO 的槽 0 关闭，将使用该槽的当前常量属性值，三次顶点会收到同一个位置，面积为零。shader 与 uniform 都正常，可能没有 GL 错误。你可以通过 gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_ENABLED) 取到 false，与第一次初始化为 true 对比。若忘重建的是槽指针而不是开关，读取同一槽的 ARRAY_BUFFER_BINDING 对应查询项 VERTEX_ATTRIB_ARRAY_BUFFER_BINDING 还能检查关联源。先绑定你真正要诊断的 VAO，这些查询才在回答那个对象的问题。只有把错误注入后预言的症状与实际对上，才算验证了“恢复清单上每一项都必要”。</p>
+<p>恢复顺序也能从依赖推出：创建并链接程序后才能拿有效位置；创建缓冲并绑定后才能配置 VAO 指针；创建纹理并分配有效尺寸后才能验收 FBO；设置 viewport 和程序状态之后才能做第一帧验证。按原来初始化顺序集中调用同一个函数，通常比为恢复另抄一份容易遗漏的初始化代码可靠。但“重用初始化”必须有清楚边界，不应顺手重置业务世界、新增一套时钟或清除用户选择。以后在第 22 章你会看到，控制器保留 world，只有 renderer 被替换。</p>
+<h2 id="section-14">异步图片对着哪一代纹理上传</h2>
+<p>黑屏未必发生在恢复事件那一刻，用户有时会说“恢复后一秒才消失”。假设第 1 代发起资源加载，恢复到第 2 代后模块已画过一次占位色。然后第 1 代的回调返回，绑定旧纹理并尝试上传，或者更糟，把一个过期选择的相册图片覆盖到第 2 代。这里有两种不同的过期：渲染资源过期和业务选择过期。仅比较 URL 不能判定 GPU 句柄有效，仅比较代数也不能判定用户仍想看那张图。</p>
+<p>可以先用延时 Promise 模拟图片解码，不接任何网络。选择一项时记录请求序号；准备上传时比较最新序号，再取<strong>当前</strong>渲染器中该项对应的新纹理。若上下文处于丢失状态，将 CPU 端结果保留给重建阶段。下列伪代码中的 uploadCurrent 与 cpuImages 是应用层要实现的动作，目的是展示归属与检查时机：</p>
+<pre><code class="language-js">let selectedId = null, requestNo = 0;
+const cpuImages = new Map();
+async function selectImage(id, decode) {
+  selectedId = id;
+  const token = ++requestNo;
+  const result = await decode(id);
+  if (token !== requestNo || selectedId !== id) return;
+  cpuImages.set(id, result);
+  if (gl.isContextLost()) return;
+  uploadCurrent(id, result); // 在调用时查当前代纹理，不捕获 await 前的纹理
+}
+</code></pre>
+<p>课后实现时故意让 A 解码慢、B 快，按 A 再按 B，预期界面最后总显示 B。再在 B 等待期间模拟丢失，恢复时若 CPU 数据已就绪应上传到新纹理；若还未就绪应保留占位，等它回来再上传。四种事件先后都能说出目标图和可用资源，才算建立了相对完整的恢复逻辑。若业务需要缓存 A 供以后再点，可把写入缓存与“立即显示”的选择检查拆开，但仍不能让旧 A 自动抢回当前画面。</p>
+<h2 id="section-15">两份交接报告：让别人能够复现观察</h2>
+<p><strong>病例一。</strong> 设计工具的一张曲线缩略图变黑。某位同事怀疑“浮点精度”，记录却只有截屏。你补做三步：清离屏目标为白，原样拷贝到屏幕后能见白；同一目标关闭深度与剔除后画固定位置标记也可见；换回曲线数据时读出的缓冲大小为 48 字节，绘制却按 3 个 float 的顶点格式请求 12 个顶点。若每顶点紧密 12 字节，12 个顶点需 144 字节。现有数据只够四个顶点，与精度无关。结论要写准是哪一层的计数约定不同：调用方可能把浮点数个数当成顶点数，或者上游上传了一部分数据。修复前回到数组结构核对，不能盲目把缓冲扩容成 144 字节，因为后面八个顶点本来就可能没有语义。</p>
+<p><strong>病例二。</strong> 地图第一次显示正常，仅点开右下角缩略图再关闭后主画布只剩小角有内容。重新编译 shader 偶尔似乎修好，切换窗口尺寸也会暂时恢复。你在缩略图前后记录两份状态，发现主画布的 framebuffer 已切回 null，viewport 却是 (0,0,180,180)，scissor 仍开启并限制在右下角。两者交集可能为空。让主 pass 一开始显式设置画布视口并关闭或重设 scissor，再用同一套窗口、相机和输入重试。报告中写“图元输入、程序与默认目标已经验证；首次异常发生在缩略图 pass 返回时；恢复两项状态后稳定复现消失”。这比“重置了几个东西，好了”更能帮助其他维护者防止回归。</p>
+<p>书面记录可以保持简短，但要有起点、步骤、对照、实际观察、推断、修复后的验证。把“关闭深度后物体出现”与“深度导致问题”分两句：前者可复查，后者还需要解释清除、比较与写入中的具体一项。若报告没有解释为何同场景中另一物体正常，就还留有未检验的条件；比如只有半透明材质关闭写入后没有恢复，只有第二个 pass 共用了这份污染。把条件逐个写出来，下一次相似的黑屏就可以从已有证据前进一步。</p>
+<h2 id="section-16">隔章检索：不提供调用名的验收题</h2>
+<p><strong>题一。</strong> 把视频编辑器中的蒙版预览切成二分屏，右侧只有背景；同一帧左侧原片正常。你只能先加两个观察点，求尽快区分蒙版数据全零、合成公式失误、右侧几何没覆盖。不要先翻 API 索引，先画出“蒙版输出 → 合成 → 右侧屏幕”的链。</p>
+<p><strong>解题。</strong> 第一个点放在右侧最终绘制，把输出临时设为不依赖输入的亮色，并在右侧内部读像素。若没有亮色，查右侧目标、视口、剪裁和覆盖；它还不能证明蒙版有问题。若亮色存在，第二个点将蒙版在已知非零小块处原样显示或直接读取，准备一张中心白、周围黑的确定输入。原样为零而已知输入应白，就向上查蒙版生成；原样为白但合成黑，则检查合成公式、选取通道和采样坐标。一棵实际使用过的诊断树应能指出每条观察可以排除哪些原因，而非把几个调用排成顺口溜。</p>
+<p><strong>题二。</strong> 三维展厅只在笔记本睡眠后变黑。UI 仍记得“房间二”，FPS 计数仍在变化。隔两章回忆顶点输入的配置，列出至少一个程序层、一个几何层、一个目标层会失效的关联；再给出能证明房间状态确实保留的检验。</p>
+<p><strong>解题。</strong> 程序层检查新链接对象及 location；几何层检查当前代 VAO 的属性开关、指针、索引缓冲；目标层检查附件与真实尺寸。FPS 若只是浏览器回调数，不能证明 draw 成功，要验证默认画布清色、固定几何、业务模型，再逐步恢复材质。房间编号、相机位置、选中展品属于应用状态，恢复前后用相同记录核对；仅新画出房间一的默认相机不算保留。对于有压缩纹理、异步素材的项目，还需检查旧加载回调是否写向新资源。最后关闭故障注入，用真实操作在同一台机器重复一次，另写哪些环境条件仍未验证。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">我想保存“这次 draw 准备用什么”，该问谁？</a></li><li><a href="#api-topic-2">黑色是画出来的，还是根本没覆盖？</a></li><li><a href="#api-topic-3">如何找出源码单独合法、一起却不能运行的两个阶段？</a></li><li><a href="#api-topic-4">真正失去的是哪些对象，恢复通知在何时到？</a></li><li><a href="#api-topic-5">恢复后快照里的 24 字节怎样重新接回槽 0？</a></li></ul></details>
+<h3 id="api-topic-1">我想保存“这次 draw 准备用什么”，该问谁？</h3>
+<table>
+<thead>
+<tr>
+<th>查询与返回值</th>
+<th>参数和使用时机</th>
+<th>什么结论有依据？</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.getParameter(pname) → 值随枚举而定</code></td>
+<td>不需绑定额外对象。<code>VIEWPORT</code>、<code>SCISSOR_BOX</code> 返回 4 项整数数组（左下起的像素位置和长宽）；<code>CURRENT_PROGRAM</code>、<code>VERTEX_ARRAY_BINDING</code>、<code>DRAW_FRAMEBUFFER_BINDING</code> 返回对象或 <code>null</code>，最后一项为 <code>null</code> 表示默认画布。<code>DEPTH_WRITEMASK</code> 给布尔，<code>COLOR_WRITEMASK</code> 是四个布尔。</td>
+<td>在可疑 draw 前取值并复制数组，如 <code>Array.from(gl.getParameter(gl.VIEWPORT))</code>。若随后又渲染 UI，帧末再查只会看到 UI 状态。宽 0 足以解释几何无覆盖，清色仍能填满画布。</td>
+</tr>
+<tr>
+<td><code>gl.isEnabled(cap) → boolean</code></td>
+<td><code>cap</code> 是可开关的能力，如 <code>SCISSOR_TEST</code>、<code>CULL_FACE</code>、<code>BLEND</code>、<code>DEPTH_TEST</code>。与 <code>gl.getParameter(gl.SCISSOR_BOX)</code> 配套查看。</td>
+<td>即使 <code>SCISSOR_BOX</code> 宽为零，测试关闭时也不会挡住 draw。临时关闭一项重画验证，再恢复原值。</td>
+</tr>
+<tr>
+<td><code>gl.getUniformLocation(p,name) → WebGLUniformLocation或null</code>，<code>gl.getUniform(p,location) → 值随类型而定</code></td>
+<td>同一个已链接程序的活跃位置；两者都是查询，第二个显式传 <code>p</code>。成品 <code>gl.getUniform(p,clip)</code> 得一个数，<code>gl.getUniform(p,ink)</code> 得三元素浮点数组。不活跃名会令第一次查询返回 <code>null</code>，应先检查位置再读取。</td>
+<td><code>gl.uniform1f(clip,3)</code> 或 <code>gl.uniform3fv(ink,[0,0,0])</code> 各返回 <code>void</code>，只写当前程序相应的 float 或 vec3。前者使三个 x 都在右边界之外，后者让覆盖区与背景同色。两者的中心都是黑色，读 uniform 可以区分。</td>
+</tr>
+<tr>
+<td><code>gl.getVertexAttrib(index,pname) → 值随枚举而定</code></td>
+<td>先 <code>gl.bindVertexArray(vao)</code>，再以整数槽号查询。<code>VERTEX_ATTRIB_ARRAY_ENABLED</code> 给布尔，<code>VERTEX_ATTRIB_ARRAY_BUFFER_BINDING</code> 给缓冲句柄或 <code>null</code>，<code>VERTEX_ATTRIB_ARRAY_STRIDE</code> 给配置的字节跨度。</td>
+<td>例 <code>gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_ENABLED)</code>。恢复后一堆位置落到同一点，比较此值与上一代的 true；再次调用 <code>gl.enableVertexAttribArray(0)</code> 再画，可证实遗漏。</td>
+</tr>
+<tr>
+<td><code>gl.getError() → GLenum</code></td>
+<td>无参数，取走一个待报告的 GL 错误，也可能是 <code>NO_ERROR</code>；多个错误不能依赖出现顺序。<code>CONTEXT_LOST_WEBGL</code> 另作上下文丢失处理。</td>
+<td><code>viewport(0,0,-1,h)</code> 会产生 <code>INVALID_VALUE</code>，<code>viewport(0,0,0,h)</code> 合法。只在怀疑的一小段调用前后检查，结合现场状态；零错误也可能正确画出黑色。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">黑色是画出来的，还是根本没覆盖？</h3>
+<p><code>gl.bindFramebuffer(gl.FRAMEBUFFER,null) → void</code> 同时选择默认读写目标。<code>gl.viewport(0,0,w,h) → void</code> 以物理像素设置投影矩形。<code>gl.scissor(x,y,w,h) → void</code> 也按左下起的整数像素设矩形，但需 <code>gl.enable(gl.SCISSOR_TEST)</code> 后才约束清除和绘制。<code>gl.colorMask(r,g,b,a) → void</code> 控制四个通道写许可。先 <code>gl.disable(gl.SCISSOR_TEST)</code>、将四写位全设为 true，再 <code>gl.clearColor(1,0,1,1)</code>、<code>gl.clear(gl.COLOR_BUFFER_BIT)</code>，两项都返回 <code>void</code>。若品红现在出现，逐项恢复旧的剪裁框与掩码，就能定位上个 pass 遗留的是哪一项。</p>
+<p><code>gl.frontFace(mode)</code>、<code>gl.cullFace(face)</code>、<code>gl.depthFunc(func)</code> 均返回 <code>void</code>。第一项以 <code>CCW/CW</code> 指定窗口空间正面绕序，第二项以 <code>BACK/FRONT</code> 等指定剔除面，需启用 <code>CULL_FACE</code>；第三项如 <code>LESS</code> 要在开启 <code>DEPTH_TEST</code> 且有深度存储时才决定片元通过。对逆时针探针设置 <code>frontFace(CW)</code> 并剔背可令其完全消失；镜像模型同样会翻转绕序。若关剔除仍黑，在同一回调内先清颜色和深度再画一次，对照仅清颜色且重复画相同深度的结果。</p>
+<p><code>gl.createVertexArray() → WebGLVertexArrayObject|null</code> 配合 <code>gl.bindVertexArray(vao) → void</code> 选一套独立的输入状态。探针用 GLSL 只读 <code>int gl_VertexID</code> 在顶点端生成几何，<code>gl.useProgram(probeProgram)</code>、<code>gl.drawArrays(gl.TRIANGLES,0,3)</code> 各返回 <code>void</code>，分别选择有效程序、从编号零取三个顶点。<code>gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,dst) → void</code> 把当前读目标一个像素写到 <code>Uint8Array(4)</code>，原点在左下。位移取 1.4 时中心可合法为黑，试 <code>x=floor(.925*w)</code>、<code>y=floor(.25*h)</code> 检查裁剪后存留的右侧。探针位置必须随实际缓冲尺寸计算。</p>
+<h3 id="api-topic-3">如何找出源码单独合法、一起却不能运行的两个阶段？</h3>
+<p><code>gl.createShader(type) → WebGLShader|null</code> 的 <code>type</code> 为 <code>VERTEX_SHADER</code> 或 <code>FRAGMENT_SHADER</code>。<code>gl.shaderSource(s,source)</code> 将完整字符串（含版本头）存入该对象，<code>gl.compileShader(s)</code> 请求编译，二者返回 <code>void</code>。<code>gl.getShaderParameter(s,gl.COMPILE_STATUS) → boolean</code> 给判据，<code>gl.getShaderInfoLog(s) → string|null</code> 给日志，空串可能只是没有诊断。成品帮助函数先加版本头，给它传一个只含 <code>main</code> 与声明的函数字符串即可。在编译通过的对照组上只拼错一个变量，日志应指向该阶段的真实拼接后行号。</p>
+<p><code>gl.createProgram() → WebGLProgram|null</code> 建立程序；<code>gl.attachShader(p,s)</code> 把成功编译的顶点、片元对象各自接入，<code>gl.linkProgram(p)</code> 配对接口；两者均 <code>→ void</code>。<code>gl.getProgramParameter(p,gl.LINK_STATUS) → boolean</code> 与 <code>gl.getProgramInfoLog(p) → string|null</code> 负责组合结果。让活跃顶点输出 <code>vec2</code>、对应片元输入 <code>vec3</code>，两份 shader 可各自编译成功但链接失败。<code>gl.deleteShader(s) → void</code> 标记阶段对象待删，仍附着时保留所需资源，不能用它代替失败判据。成功后才 <code>useProgram</code> 并查询位置，程序重新链接时旧位置失效。</p>
+<h3 id="api-topic-4">真正失去的是哪些对象，恢复通知在何时到？</h3>
+<table>
+<thead>
+<tr>
+<th>接口与返回</th>
+<th>谁发起、何时有效</th>
+<th>可重做的恢复试验</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.getExtension(name) → 扩展对象或null</code>，<code>gl.isContextLost() → boolean</code></td>
+<td>名称字符串 <code>&#39;WEBGL_lose_context&#39;</code> 用于请求故障注入；无扩展时模拟按钮禁用。无参数的状态查询可在每个绘制或异步上传入口检查。</td>
+<td>正常状态按“抓取本帧”，记录程序、缓冲长度与像素；模拟失去后应停止本次绘制，保留 CPU 的 <code>positions</code>。</td>
+</tr>
+<tr>
+<td><code>ext.loseContext() → void</code>，<code>ext.restoreContext() → void</code></td>
+<td>两个方法均无参数。前者模拟丢失并引发事件，后者请求稍后恢复；应在已经处理完由该扩展触发的丢失事件后请求恢复。返回时资源尚未同步备好。</td>
+<td>在按钮回调里只请求，在恢复事件中重新建资源。若刚调用请求时就访问旧 location，新的成功帧不能据此得到保证。</td>
+</tr>
+<tr>
+<td><code>canvas.addEventListener(type,listener) → void</code>，<code>event.preventDefault() → void</code></td>
+<td>监听 <code>webglcontextlost</code> 时调用无参数的 <code>preventDefault</code> 表示允许恢复。监听 <code>webglcontextrestored</code> 后重建着色器、程序、uniform 位置、缓冲、VAO 和状态。GPU 资源必须在新一代上下文资源环境中重办。</td>
+<td>在第 2 代故意少开一个属性槽，确认数组开关和像素能指出具体遗漏，恢复它后应回到第 1 代的图像；更换素材还应检查异步回调的请求编号。</td>
+</tr>
+</tbody></table>
+<p>需要查看浏览器允许的恢复时机、扩展调用产生错误的条件，可核对 <a href="https://registry.khronos.org/webgl/extensions/WEBGL_lose_context/">WEBGL_lose_context 扩展</a>；状态查询及着色器接口见 <a href="https://registry.khronos.org/webgl/specs/latest/1.0/">WebGL 基础规范</a> 和 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2.0 规范</a>。</p>
+<h3 id="api-topic-5">恢复后快照里的 24 字节怎样重新接回槽 0？</h3>
+<p><code>gl.createBuffer() → WebGLBuffer|null</code> 创建本次可用的缓冲标识；<code>gl.bindBuffer(gl.ARRAY_BUFFER,b) → void</code> 选中它，<code>gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW) → void</code> 将 CPU 保留的 6 个浮点数复制到缓冲（24 字节）。在新 VAO 已绑定时 <code>gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0) → void</code> 将这个缓冲关联到槽 0，参数依次表示位置、每顶点两分量、浮点类型、无归一化、紧密排列和从第零字节开始。再 <code>gl.enableVertexAttribArray(0)</code>。只查 CPU 的 <code>positions.byteLength</code> 得 24，尚不能证明新 VAO 已连线。比较 <code>getVertexAttrib(0,VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)</code> 取得的对象是否等于新缓冲，再比较中心像素；这两项分别检验连接和结果。</p>
+<p class="start"><a href="retrieval.html#task-5">试做坐标、纹理与合成题</a>。先写自己的预测，再看提示。</p></article><div class="pager"><a href="15.html">← 15　先画进纹理，再处理整幅画</a><a href="17.html">17　从三角形实验到星港第一屏 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

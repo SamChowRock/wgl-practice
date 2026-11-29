@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>签字板局部擦除 · 迁移实验</title><link rel="stylesheet" href="../../book.css">
+<style>
+main{max-width:900px;margin:auto;padding:24px} h1{line-height:1.3}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+figure{margin:12px 0}canvas{width:100%;height:auto;display:block}
+svg{display:block;width:100%;aspect-ratio:2/1}
+select{font:inherit;max-width:100%}output{display:block}
+@media(max-width:650px){.pair{grid-template-columns:1fr}}
+</style>
+<main><a href="../../chapters/retrieval.html#task-1">← 返回签字板题目</a>
+<h1>框里擦白，框外保留</h1>
+<p>签字板保留了一条青色签名线。用户拖出一块选区，你负责把选区擦成白色。先根据下面的布局和选区，写下绘图缓冲中会变白的第一列、最后一列和最底一行。</p>
+<label>测试条件 <select id="case"><option>初次擦除</option><option>同一次擦除，缓冲分辨率改变</option><option>选区贴右下边，横纵缩放不同</option></select></label>
+<p id="numbers"></p>
+<div class="pair">
+<figure><svg role="img" aria-label="目标图：保留框外的签名线，选区擦白" viewBox="0 0 400 200"><rect width="400" height="200" fill="#172e39"/><rect width="400" y="0" height="8" fill="#48cab2" id="guide"/><rect fill="white" id="box"/></svg><figcaption>目标图，按 CSS 布局绘制</figcaption></figure>
+<figure><canvas id="sheet"></canvas><figcaption>你的函数实际留下的颜色</figcaption></figure>
+</div>
+<output id="report" aria-live="polite"></output>
+<p>用编辑器打开项目里的 <code>labs/selection/practice.js</code>，补完 <code>eraseSelection(gl, rect, size)</code> 并刷新。初版保留空函数，右图会保留完整签名。每次切换条件，页面会重新绘制底图，再用保存在 JS 中的选区调用你的函数。两幅图会随阅读窗口缩放，题目的 CSS 坐标以给定的 400 × 200 布局为准。</p>
+<p>验收读取每个像素，并检查裁剪开关是否已交还给下一次绘制。坐标从绘图缓冲左下计数。若擦错位置，先用两条水平边推算 y；若框的形状正确却擦掉了框外签名，检查是哪条命令决定一次清屏可以写到哪里。</p>
+</main>
+<script src="practice.js"></script>
+<script src="check.js"></script>
+</html>

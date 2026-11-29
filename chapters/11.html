@@ -1,0 +1,161 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>11　从四个纹素到一张精灵图集</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details open><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a aria-current="page" href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/11/start.html">打开动手起始页</a><a href="../labs/11/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="11.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>11　从四个纹素到一张精灵图集</h1>
+<p>给一个矩形贴图，至少需要回答三个问题：哪份图像数据已上传，矩形的每个位置取图像的哪一块，显示尺寸变化时如何合并或重复颜色。我们先用四个能背下来的颜色打通路径，然后原封不动地换上 PNG 图集。打开<a href="../labs/11/index.html">纹理取样完成版</a>，保留“2 × 2 字节”和“整张”。你应看到左下红、右下绿、左上蓝、右上黄。左下四分点读回 [255, 0, 0, 255]。</p>
+<figure><a href="../figures/11-lab.png"><img loading="lazy" src="../figures/11-lab.png" alt="实验实测，四个纹素放大为清晰色块"></a><figcaption>实验实测，四个纹素放大为清晰色块</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（7）</summary><ol><li><a href="#section-1">工作台：把四种颜色从片元源码搬进可替换的资源</a></li><li><a href="#section-2">三个外观相似的故障如何分别验证</a></li><li><a href="#section-3">把一串字节变成能采样的图</a></li><li><a href="#section-4">把 PNG 的一格贴满四边形</a></li><li><a href="#section-5">缩小到一个像素要代表许多纹素</a></li><li><a href="#section-6">项目迁移：设计可验证的精灵资源加载器</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：把四种颜色从片元源码搬进可替换的资源</h2>
+<p>复制<a href="../labs/11/start.html">最小绘图页</a>为 practice.html，同一目录保留成品提供的 atlas.png。页面现有程序只会给一个三角形填固定颜色。在第 07 章，我们给三个角分别指定颜色，三角形内部便有了平滑渐变；如果要显示砖墙、一张图标或一百套皮肤，按每个图像像素增加一条几何记录会有多浪费？我们需要一种能在固定四边形上查二维颜色表的机制。纹理提供二维表及采样方式，UV 是查表的地址，sampler 指向要查的表。先把这三个角色分别变成可观察的实验。</p>
+<h3>第一步：先把查表地址画出来</h3>
+<p>把初始三角形换成两个三角形拼成的方形，并将位置和 UV 放在两条独立属性流中。UV 的 U 分量通常沿图像宽度，V 分量沿图像高度。它们由作者赋给顶点，完全可以与位置无关。为简单起见，本例位置数据限定在裁剪空间的 ±1 内，绘制时给一个方形 viewport。两个相邻三角形在对角线两端的 UV 一致，所以沿对角线不会跳变。</p>
+<pre><code class="language-js">attribute(0,[-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1],2);
+attribute(1,[0,0, 1,0, 0,1, 0,1, 1,0, 1,1],2);
+function paint() {
+  begin();
+  gl.viewport(160,0,320,320);
+  gl.drawArrays(gl.TRIANGLES,0,6);
+}
+paint();
+</code></pre>
+<p>在同一次保存中，把顶点与片元的原字符串分别替换为下面两段，同时把原先从 attribute(0,…) 到状态文字的结尾替换为上面的绘制代码。左下应最暗，右下偏红，左上偏绿，右上为黄。现在还完全没有纹理资源，颜色直接编码地址，若这一步就上下颠倒，应该修复属性与插值约定。把 UV 数组里所有上边记录的 v 从 1 改为 0.5（左上角在两个三角形中各有一条，右上角一条，共改三项），顶部绿色会变暗；这表示几何上端现在只走到图像半高，几何本身仍一样大。</p>
+<pre><code class="language-glsl">#version 300 es
+layout(location=0) in vec2 position;
+layout(location=1) in vec2 texcoord;
+out vec2 uv;
+void main(){ uv=texcoord; gl_Position=vec4(position,0.,1.); }
+</code></pre>
+<pre><code class="language-glsl">#version 300 es
+precision highp float;
+in vec2 uv; out vec4 color;
+void main(){color=vec4(uv,0.,1.);}
+</code></pre>
+<p>如果每帧只使用随物体变化的单一颜色，可以用 uniform；角到角的平滑变化可由顶点属性插值产生；文字、瓷砖纹理或不规则边缘已经按二维网格存好，则让多个片元到同一份纹理查表。注意纹理也能存高度或其他数值；要不要插值取决于所存数值的含义。分类编号“草地=1”和“水面=2”的平均数 1.5 没有类别意义，显示平滑照片时却常希望混合邻近颜色。</p>
+<h3>第二步：建立一个可以手算每个字节的样本</h3>
+<p>把下面代码放在 paint 函数定义之后、首次调用 paint() 之前；请保留函数、移动原来末尾的那次调用。第一次试验保持全部地址范围为 0…1。pixels 保存两行数据，每行两组 RGBA 字节，分别是红绿、蓝黄。单位是字节，255 归一化为着色器里的 1。紧接着的一串调用解决三个不同问题。CPU 字节需要在驱动中有一个资源身份，于是创建纹理对象；程序可以同时读多张图，需要给每个读取入口一个编号，于是选中纹理单元 0，再把这张图绑到它的二维槽；最后才为所绑图像分配二乘二的存储并指定滤波。活动单元和纹理对象不是可以互换的实参。普通 RGBA8 的 128 大约对应 0.502；输出到 8 位颜色附件再读回时可看见约 128。这里的数值练习使用普通非 sRGB 纹理与颜色输出，若项目启用 sRGB 采样，RGB 会经过定义的转换。</p>
+<pre><code class="language-js">const pixels=new Uint8Array([
+  255,0,0,255, 0,255,0,255,
+  0,0,255,255, 255,255,0,255
+]);
+const tex=gl.createTexture();
+gl.activeTexture(gl.TEXTURE0);
+gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,2,2,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+</code></pre>
+<p>现在将片元程序主函数之前加上 <code>uniform sampler2D sheet;</code>，主函数改为 <code>color=texture(sheet,uv);</code>。程序链接后获取 sheet 位置，在 <code>gl.useProgram(program)</code> 已执行的前提下调用 <code>gl.uniform1i(gl.getUniformLocation(program,&#39;sheet&#39;),0)</code>。顶点程序完全不用改。省略这行时第一次也可能工作，因为刚链接的 sampler 初始为 0；显式表达材质使用哪个单元，第二张纹理进来时就不会依靠巧合。刷新后四个色块的朝向与数据一致，可以把 UV 渐变和四色版本对照截图。</p>
+<p>逐项阅读字节版 texImage2D：target=TEXTURE_2D 选择当前活动单元已绑定的二维纹理；level=0 是原始分辨率层；internalformat=RGBA8 描述 GPU 纹理内部每个通道的存储；width/height 以纹素计；border 目前须为 0；format=RGBA 表明输入字节的分量次序和数量；type=UNSIGNED_BYTE 表明每个分量是 8 位无符号数；最后的 pixels 是数据源。固定尺寸版本必须自己给宽高；这也允许把 pixels 设为 null 仅分配存储。CPU 对 pixels 的后续更改不会自动反映到纹理，这与第 05 章上传顶点数组后还要显式更新缓冲区，是同一个数据所有权边界。</p>
+<h3>第三步：区分对象、单元与采样器</h3>
+<p>把一份画材想成“图像数据 + 这个图像怎样被采样”，这两项在本例都与纹理对象关联。活动单元是设置调用和绑定操作的入口。texParameteri 的第一个参数找到目标绑定，第二个参数指定要改哪项状态，第三个参数是具体取值。它改的是对象的状态，后续在其他单元绑定同一对象也会继承。sampler2D uniform 存的是单元整数编号，这样着色器便可从所属单元的二维目标找到纹理。WebGL2 也可以额外用独立采样器对象覆盖单元的过滤参数；本章没有绑定这种对象。</p>
+<pre><code class="language-js">// 试验：原单元 0 的纹理仍在；明确绑定到第二个单元并从那里取样。
+gl.activeTexture(gl.TEXTURE1);
+gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.uniform1i(gl.getUniformLocation(program,&#39;sheet&#39;),1);
+paint();
+</code></pre>
+<p>结果应与单元 0 完全相同。如果只改 uniform 指向单元 1，却从未在这里绑定完整纹理，几何仍在但无法得到预期彩色图像。相反，只把活动单元切到 1 而保留 sampler=0，本次 draw 仍从 0 读取；这个状态只改变随后的绑定与设置操作。检验办法是准备两个不同颜色的小纹理，各自绑定在一个单元，随后只切换 sampler 的整数值；两张图切换但几何与 UV 不变。多材质渲染器通常缓存单元分配与 uniform 位置，在创建或切换材质时统一设置。</p>
+<h3>第四步：看近与看远时，屏幕的一格看到了什么</h3>
+<p>在 320×320 的方形上放大 2×2 像素，屏幕 160×160 一片约对应一个源纹素。放大过滤设 NEAREST 时，采样器为每次查询选最接近的中心。把 MAG_FILTER 改为 LINEAR，邻近格子的颜色会平滑过渡。以宽度为 2 为例，u=0.25 和 u=0.75 分别落在两列中心，u=0.5 位于两列之间。设 v=0.25 固定在下排，采样 (0.5,0.25) 应是半红半绿，约 (128,128,0)。再试 (0.5,0.5)，四种颜色各占四分之一，约 (128,128,64)。若只能读到边界左右的一格，先检查 MAG_FILTER 以及目标像素中心是否恰好位于几何中心。</p>
+<p>查表位置并不总在 [0,1] 内。传入 u=1.25，环绕 REPEAT 会回到 0.25，CLAMP_TO_EDGE 则取靠近最右边的纹素；MIRRORED_REPEAT 会在交替区间上镜像。相邻图块共享一张图集时，整个纹理的外缘和每个图块自身的外缘是不同位置。WRAP 只认识整张纹理，不能为内部小格独立夹紧。靠图集内部边界做线性采样可能混入其他图块，这是后面像素图发虚和漏色两种故障要分开的原因。</p>
+<p>若把 64×64 棋盘缩进 8×8 的屏幕，问题变成从多个纹素中求一个代表值。原分辨率上的 NEAREST 或普通 LINEAR，足迹仍只是一小块邻域，取样位置一动就可能在亮暗之间跳变。把图预先逐级缩为 32、16、8……再按屏幕覆盖尺度选择较小的一层，就能以接近需要的尺度采样。这时才有理由调用 generateMipmap。它以目标绑定纹理已有的第零层为起点生成后续层，原图变化之后需要按需求重新生成。MIN_FILTER 决定缩小时使用哪些层、在层内怎样取样；MAG_FILTER 仅可选择 NEAREST 或 LINEAR，不存在放大时使用三线性 mipmap 的选项。</p>
+<h3>第五步：把已知四格换成图片，保留同一套地址</h3>
+<p>恢复使用单元 0 与 sampler=0。使用相同程序、VAO 和 tex 对象。把这段加入 practice.html 末尾，在加载回调中重新上传，并重新绘制。图片异步返回之前应保留四色测试图，确保图片缺失时仍可用一个已知正确的输入检查整个渲染过程。</p>
+<pre><code class="language-js">const image=new Image();
+image.onload=()=&gt;{
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,image);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  paint();
+};
+image.onerror=()=&gt;{statusLine.textContent=&#39;图集未加载，请核对目录和文件名&#39;;};
+image.src=&#39;atlas.png&#39;;
+</code></pre>
+<p>这里的 texImage2D 是图像源重载：target、level、internalformat 仍在，format、type 仍然说明输入解释方式，最后一项换成 DOM 图像对象，省去了显式 width、height、border。原始 PNG 文件是压缩数据，浏览器先解码，再将图像像素上传；不能把 PNG 文件本身当作排列好的 RGBA 数组。pixelStorei 的第一项是上传状态名，第二项为布尔或整数设置。UNPACK_FLIP_Y_WEBGL 控制这里从 DOM 图片上传时的行方向，上传完成后即使将该状态复原，已有 GPU 图像也不会因复原而再次翻转。状态是上下文级，及时复原能防止下一次传入其他图片时被意外继承。</p>
+<h3>第六步：只采一块图集，并替换现有区域</h3>
+<p>在片元着色器的 main 外再声明 <code>uniform vec4 region;</code>，采样改成 <code>texture(sheet,region.xy + uv * region.zw)</code>。程序链接后先设 <code>gl.uniform4f(gl.getUniformLocation(program,&#39;region&#39;),0,0,1,1)</code>，这一步应与整张图相同。忘设初值时四个分量均为零，全部片元会采同一地址，画面呈单色。现将 origin 设为 (0.5,0)、span 设为 (0.5,0.5)，就只显示右下区域；成品页的下拉框允许在这几种区域之间来回比较。</p>
+<p>进一步假设图集宽 256、高 128，某精灵在美术工具里的左上像素坐标 (32,16)，大小 64×48，上传时已翻转 Y。左侧 u=32/256=0.125，下边缘对应图片距顶 64 像素，所以低 v 为 (128−64)/128=0.5；两个跨度为 0.25、0.375。四边形 UV=(0.5,0.5) 的查询结果为 (0.25,0.6875)。不要把像素中心的补偿重复加在每次坐标换算上；给矩形边界算 UV 用边界，查询指定纹素中心则加半个纹素。实际图集要抵抗线性过滤或缩小带来的串色，还会在每个格子外围复制一圈边缘颜色，并按最低显示层级设计留白宽度。</p>
+<p>若图集已分配好，只需改变其中一个图标的少数纹素，反复用 texImage2D 重建全部存储没有必要。可选择 texSubImage2D：它按指定绑定目标（例如 TEXTURE_2D）找到当前纹理对象，再接收层级、目的左下角的 x/y 偏移、子区域的尺寸、源格式类型和数据，更新必须落在原图分配范围内。与第 05 章的 bufferSubData 类比，两者都修改已有存储的一块，但图像坐标用纹素，缓冲偏移用字节。更新零层后，已有远距离 mip 层不会自动跟着改变。界面图标如果从未缩小且采用普通过滤，可以省去这层维护成本。</p>
+<h2 id="section-2">三个外观相似的故障如何分别验证</h2>
+<p>第一张图全黑。先改片元 shader 为输出 vec4(uv,0,1) 并重新取得活跃 uniform 的位置；有渐变即说明几何与 UV 已到达。再换四个已知字节组、显式使用 NEAREST 作为缩小过滤，检查 active unit、绑定和 sampler 是否匹配。若这样有色，而恢复 mipmap 过滤后变黑，检查同一纹理是否具备完整层链。图像始终未加载则要看网络和解码流程，继续改 UV 没有作用。</p>
+<p>第二张图整体上下颠倒。用标有“上”字或四个不同角颜色的图片检查。上下完全互换更像上传方向与 UV 原点不一致；只有选某个子区域时取错格，则检查美术工具给的 y 是自上往下数还是自下往上数，以及转换时是否减去了子图高度。既在 shader 翻 v 又在上传阶段翻 Y 会抵消，可能令第一张对称图片看起来正确而后来的图集边界难以推理。把方向约定集中到加载器或 UV 转换中的一处，并给它一个不对称的回归图，便于跨项目移植。</p>
+<p>第三张图在放大时边缘清楚、缩小时才出现邻近颜色。固定相机和 UV，轮流切换 NEAREST、LINEAR、带层级的过滤。在缩小层才能见的混色，多是图集高层 mip 已经把邻块平均到一起。只在 UV 端点略作半纹素收缩可以缓解某些基础层采样，却无法复原已经在 mip 中混掉的颜色。将同一块单独存成一张纹理再缩小，是区分子图边界污染和几何坐标错误的直接对照。</p>
+<p><strong>换题检索。</strong> 角色名牌有纯色背景、缩放的头像、固定像素风格的职业图标和不断更新的生命百分比。哪些数据需要纹理？哪些只需一次绘制的常量？图标改了之后角色在近处正确、远处仍是旧图，你会查哪里？</p>
+<p><strong>解法。</strong> 背景单色可用颜色 uniform，生命比例可作 float uniform 影响裁剪或填充宽度，二者不必制成图片。头像需要查不规则颜色表，缩放时可选线性和适配尺度的 mipmap。像素风图标可用 NEAREST 放大并尽可能按整倍像素显示。替换过零层后，远处单独错图先查缩小过滤实际取的层，重新生成或按更新策略维护相应层级。若同一绘制批里有多个独立生命比例，uniform 的数据频率就不够，要按实例或按顶点携带；选择取决于所有对象是否共享该值。</p>
+<h2 id="section-3">把一串字节变成能采样的图</h2>
+<p>一个纹素就是纹理里的一个颜色样本。RGBA 每纹素占四个无符号字节，四个纹素恰好十六字节。源码先放红、绿两组，再放蓝、黄两组。默认未翻转的这种上传方式把前两组放在低 v 行。<code>gl.texImage2D</code> 的参数指定目标 TEXTURE_2D、第 0 层、内部格式 RGBA、宽高均为 2、边框 0，接着给出来源格式 RGBA、类型 UNSIGNED_BYTE 和数组。尺寸与行布局必须匹配；此例每行八字节，正好符合默认的四字节对齐。</p>
+<figure><a href="../figures/11-uv.svg"><img loading="lazy" src="../figures/11-uv.svg" alt="四个纹素的中心和图集子区域坐标"></a><figcaption>四个纹素的中心和图集子区域坐标</figcaption></figure>
+<p>顶点着色器把覆盖方形的 position 从 [−1, 1] 线性映射到 [0, 1]，存进输出变量 uv。光栅化会在三角形内部插值，所以片元着色器接到的是当前位置的 uv。左下纹素中心是 (0.25, 0.25)，正好落在四边形几何中心的 (0.5, 0.5) 却处于四格交界，不适合拿来验证唯一的格子。将放大过滤设为 NEAREST 后，色块边界尤其容易辨认。</p>
+<pre><code class="language-js">gl.activeTexture(gl.TEXTURE0);
+gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.uniform1i(uni(&quot;sheet&quot;), 0); // sampler 保存纹理单元编号
+</code></pre>
+<p>纹理对象保存图像和采样参数，纹理单元可绑定对象，程序中的 sampler uniform 引用单元编号。切换图集时检查这三层关系；只调用 activeTexture 并不会上传数据，只绑定对象也不会改变 sampler 选用的编号。实验使用一个单元和一个对象，每次切换控件都重新执行上传和设置，便于从头检查状态。在游戏循环中，加载完成的图片可保存在 GPU，只需在使用时绑定。</p>
+<h2 id="section-4">把 PNG 的一格贴满四边形</h2>
+<p>切换到“图集 PNG”。这张 64 × 64 的图由四个 32 × 32 区域组成，每格都嵌入明暗相间的一像素纹理，给后面的缩小测试使用。HTML 图片的第一行在顶部。实验上传 HTMLImageElement 前将 UNPACK_FLIP_Y_WEBGL 打开，使视觉顶部对应高 v，UV 的 (0,0) 对应视觉左下角。这个设置作用于上传阶段，开关变化后要重新上传才能看到效果。等待 image.onload 再调用带图像源的 texImage2D 重载；服务器根目录和引用路径错误时应先在浏览器网络面板确认 atlas.png 是否成功加载。</p>
+<p>选“左上格”。片元着色器执行下面的映射，四边形自身的 uv 仍覆盖单位方形。指定起点 (0, 0.5)、跨度 (0.5, 0.5) 后，四边形中心便读取整张图的 (0.25, 0.75)。若各精灵尺寸不同，可把左下纹素坐标与尺寸分别除以图集宽高，再上传 region。美术工具若给的是从顶部计数的左上角 (x,y)，对应低 v 起点为 (H−y−h)/H，其中 h 是子图高度。</p>
+<pre><code class="language-glsl">color = texture(sheet, region.xy + uv * region.zw);
+</code></pre>
+<h2 id="section-5">缩小到一个像素要代表许多纹素</h2>
+<figure><a href="../figures/11-mip.svg"><img loading="lazy" src="../figures/11-mip.svg" alt="64 方形图缩到 8 方形时接近第三级 mipmap"></a><figcaption>64 方形图缩到 8 方形时接近第三级 mipmap</figcaption></figure>
+<p>恢复整张 PNG，勾选“缩到 8 × 8”，先用 NEAREST，再勾选“三线性 mipmap”。每个屏幕像素横向覆盖大约八个纹素。只挑一个源纹素会错过邻居，棋盘可能整片偏亮或偏暗。mipmap 为纹理建立逐级缩小的版本，第 1 层边长 32，第 3 层边长 8。LINEAR_MIPMAP_LINEAR 会在相邻适当层级内做线性取样，再按所需尺度混合两层。实验每次上传后调用 generateMipmap；若缩小过滤要求完整层链却没有建立，常见现象是取样返回黑色。选好左上格、切换上传翻转，再缩到 8×8，这三轮应拆开做；检查缩小时先恢复整张图与正确的上传方向。图集外缘的 CLAMP_TO_EDGE 只处理整张图的边界。希望各子图在更低分辨率下保持独立时，应留出并复制边缘纹素，或考虑分别存储。</p>
+<p><strong>失败实验。</strong> 选 PNG 和左上格，关闭“图片上传翻转 Y”。蓝色格变为红色，矩形的形状和区域跨度都没变。可以临时改片元输出为 <code>vec4(uv,0.,1.)</code>，此时红向右增加、绿向上增加，证明几何插值如预期，错误位于图像方向约定。</p>
+<p><strong>独立练习。</strong> 在区域列表增加“右上格”。预计开启图片翻转时它是什么色，以及此块中心应落在整图什么 UV。再估算整张 PNG 缩小到 16 × 16 时应该接近哪一级。</p>
+<p><strong>核对。</strong> 新区域用 [0.5, 0.5, 0.5, 0.5]，中心为 (0.75, 0.75)，看到黄色棋盘。整张图横向缩四倍，接近第 2 层。如果只显示一个 32 宽子图，同样的 16 像素只跨两倍尺度，接近第 1 层。</p>
+<h2 id="section-6">项目迁移：设计可验证的精灵资源加载器</h2>
+<p>如果一张图片出问题时只能看到“地图上的砖块有点糊”，说明系统还缺少可检查的中间结果。给图片资源保存三种信息：原图大小和来源、上传时约定的方向与颜色表示、渲染时图块的矩形与过滤需求。这样在运行中切换设备或改变相机缩放，仍能判断错误来自文件解码、像素上传、地址映射还是采样尺度。下面用两份外观差异很大的资源检验设计：一份是像素风道具栏，一份是远处不断缩小的照片广告牌。</p>
+<h3>行对齐与图片行方向是不同问题</h3>
+<p>现用一张宽三、高二的原始 RGB 图像，每个纹素只有三个字节，一排九字节，两排紧密排列共十八字节。默认解包对齐值为四，WebGL 解释多行原始数据时会按四字节倍数处理每排起始位置；九字节要到下一组四字节边界是十二。它会按下一行从偏移十二开始来解释，紧密的十八字节源不足以提供所需的全部数据。这里就算图像方向正确，也会出现上传失败等问题。可在上传此类紧密 RGB 原始数据前将 UNPACK_ALIGNMENT 设为一，并在随后恢复原约定；或让数据生产方提供正确填充的行。第一排红、第二排蓝被上下颠倒，只是两排位置交换；行对齐错时，一排的像素边界与分量都可能错位，诊断方式不同。</p>
+<p>拿成品的 RGBA 四色测试图比较，宽二、高二、每纹素四字节，每排八字节恰好是四的倍数。把对齐改变成一通常看不出差异，因此不能用这张图证明加载器支持任意宽度与通道数。测试集应当故意包括一种奇数宽的三通道原始数据、一张四角互异的图片、至少一张分辨率远大于屏幕显示尺寸的图。这三种输入分别测试存储布局、方向约定和缩小过滤，三者不应被统称为“贴图能加载”。</p>
+<h3>两个相邻贴图请求同时完成怎么办</h3>
+<p>活动纹理单元和目标绑定都是上下文当前状态，异步回调不能依赖“创建请求时那个对象还绑定着”。假设先发出红图和蓝图的加载，创建两个纹理对象并分别绑定。蓝图先完成，回调上传到当前绑定对象；随后渲染器切换到其他物体，又改过活动单元和绑定；红图最后到达，若直接调用上传函数，此时修改的可能正是其他物体的资源。症状是偶发串图，经常在第一次加载时发生而刷新时复现不稳定。解决方法是在每个回调中明确选择自己的单元、绑定属于该请求的对象，再设置与该来源匹配的像素存储状态并上传。将回调手动延迟以互换完成顺序，最终显示结果应相同。</p>
+<p>还有一种竞态属于同一材质连续收到两次皮肤更换请求。玩家先选 A 再选 B，但 A 网络较慢，最后回来。如果每个回调都直接把返回图设为当前展示资源，玩家会莫名其妙回到旧皮肤。可以把请求序号或目标资源身份随请求保存，在结果返回时只允许当前选择的那份成为活动材质。旧图若仍作为缓存资源，可仅完成自己的纹理上传而不改当前选中项。这里稳定的图形绑定与稳定的业务选择是两个层次：前者防止上传写错对象，后者防止正确对象被错误地选为当前显示项。</p>
+<h3>给两类资源分别估算存储与层级</h3>
+<p>一张宽高均为 256 的未压缩四通道八位纹理，零层大小为 256×256×4=262144 字节。若生成一直缩到 1×1 的完整层链，下一层面积为上层四分之一，理想大小依次为零层乘 1、1/4、1/16……，总和接近零层的四分之三的倒数，即约 1.333 倍。这是纹素内容的估算，实际内存还可能受格式、行布局与驱动分配影响。若道具栏图标永远只按整数倍放大，没有远处缩小用途，可用不要求层链的普通过滤；照片广告牌在世界里从几百像素缩到十几像素，额外层级常能换来更稳定的远景。用场景中真正的最小显示尺寸来决策，比给所有图片套同一个全局开关更直接。</p>
+<p>若图集不是正方形，层级沿两轴分别缩半并至少保留一格。一个宽 256、高 32 的条幅，在较低层级时高度会先降到一格，宽度仍继续减小。这也是纵向只有一小排像素、相邻又摆着其他图标时容易串色的原因。验证时把条幅所在那一行单独导出，保持相机与几何不变，仅换单独纹理，观察远处污染是否消失。若独立图也闪烁，再查是否启用适合缩小的过滤、实际零层和层链是否齐全、图案本身是否包含超出当前显示能力的高频细线。</p>
+<h3>精确选择纹素中心与批量打包的边界</h3>
+<p>假设图块左边从整张纹理第十六列开始，宽八列。它覆盖纹素编号十六到二十三，边界为十六和二十四。若目标是抽查首尾两列的原始字节，应将查询点放在十六点五和二十三点五，再除以整张图的宽；若目标是让整块覆盖一张几何面，则通常把几何边缘对应到十六和二十四。将中心与边界混用会使每格范围略窄，在少数分辨率看似解决邻接污染，换一档尺度就可能带来变形。需要保证整数网格原样出现时，还要让显示的位置与比例和目标像素网格对齐，纹理端改对不代表几何投影一定落在整数边界。</p>
+<p>把含多种用途的素材打进同一张图时，还要考虑它们是否能共享采样参数。锐利像素图和光滑照片若需要不同放大过滤，可以分批时切参数、用独立采样器，或在资源层避免混放。切换参数的时机与绑定对象必须可复查。把两张图分到不同纹理不意味着材质必定画两次，也不意味着可以在普通单元上无限绑定；应结合实际单元数量与着色器所需采样源设计。入门项目先用少数明确命名的材质，明确记录“哪张图、哪个区域、怎样过滤”，比在片元里层层判断图标名字更易诊断。</p>
+<p><strong>不看 API 做决定。</strong> 路面是重复铺设的小方砖，告示牌是图集里的一块文字，游戏角色身上的编号图是离散类别。三者能否共享同一套地址与缩小策略？如果文字边沿在远处混入路面颜色，要怎样证明错误出自图集层链，而不是模型转动？</p>
+<p><strong>参考推导。</strong> 方砖可以让地址跨多个单位并在整张可重复纹理上环绕；子图文字需把地址约束在图集矩形，整张图集的环绕设置无法为它自行建立边界；类别图若做普通线性颜色混合可能得到无意义编号，应按数据语义设计离散取样与缩小策略。先固定相机与模型，在同一几何上换成文字单图；再固定同一图集，分别比较基础层近景与缩小使用更低层级时的边缘。污染只随着图集的低层出现，就有充分理由去检查打包留边与生成层的过程；若连单色测试片元也在原位置闪烁，应转头检查共面深度等几何原因。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">上传时选的纹理和绘制时读的纹理怎样对上？</a></li><li><a href="#api-topic-2">内存里的两排字节、解码的 PNG、改动的一格分别怎样传？</a></li><li><a href="#api-topic-3">怎么区分取错图块、插值和远景层级？</a></li><li><a href="#api-topic-4">暂时去掉采样后，怎样用同一组输入证明 UV 连续？</a></li></ul></details>
+<h3 id="api-topic-1">上传时选的纹理和绘制时读的纹理怎样对上？</h3>
+<table>
+<thead>
+<tr>
+<th>接口（以下设置函数均返回 <code>void</code>）</th>
+<th>参数属于谁、传什么</th>
+<th>一次针对性的检查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.createTexture() → WebGLTexture 或 null</code></td>
+<td>无参数，成功创建可供绑定的对象句柄，丢失上下文等情形可得 <code>null</code>。这时还没有 2×2 颜色数据。</td>
+<td>同时创建一张图集和一张纯色测试图，记录各自的句柄；测试图能显示，可将范围缩到图集资源或其地址。</td>
+</tr>
+<tr>
+<td><code>gl.activeTexture(unit)</code>，<code>gl.bindTexture(target,texture)</code></td>
+<td><code>unit</code> 传如 <code>gl.TEXTURE0+1</code> 的枚举，选择上下文的活动单元；<code>target=gl.TEXTURE_2D</code> 指该单元的二维槽，<code>texture</code> 为同一上下文的二维纹理或用于解绑的 <code>null</code>。纹理首次绑定的目标类型应保持一致。</td>
+<td><code>activeTexture(gl.TEXTURE1)</code> 后绑定图集只改了单元 1；准备好单元 0 的四色图，同时切换下面的 sampler 整数，就能独立验证两个绑定。</td>
+</tr>
+<tr>
+<td><code>gl.getUniformLocation(program,name) → WebGLUniformLocation 或 null</code>，<code>gl.uniform1i(location,i)</code></td>
+<td>从已链接程序按名字找到活跃的 <code>sheet</code>，失配返回 <code>null</code>。<code>gl.useProgram(program)</code> 后用 <code>gl.uniform1i(loc,1)</code> 把采样器关联到<strong>编号</strong> 1。第二项为整数，不要填 <code>gl.TEXTURE1</code> 枚举值。<code>null</code> 位置写入无效果。</td>
+<td>换另一程序，即使它也声明 <code>sheet</code>，需要它自己的 location。先改 sampler，保持 UV 不动；整幅图应在两份已知图之间切换。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">内存里的两排字节、解码的 PNG、改动的一格分别怎样传？</h3>
+<p><code>gl.texImage2D(target,level,internalFormat,width,height,border,format,type,pixels) → void</code> 重新定义<strong>活动单元上绑定纹理</strong>的某一级图像。<code>target=TEXTURE_2D</code>，<code>level=0</code> 为基础层，整数宽高按纹素计，<code>border=0</code>。<code>internalFormat</code> 定义 GPU 存储，<code>format/type</code> 说明输入的分量排列及类型。例 <code>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,2,2,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes)</code>，其中 <code>bytes</code> 为 16 个无符号字节，利用默认行对齐时前 8 字节属于第 0 行。<code>null</code> 可分配存储用于稍后写入。换为 RGB 紧密三列时每行 9 字节，要相应检查行对齐和选用的存储格式。</p>
+<p><code>gl.pixelStorei(pname,param) → void</code> 保存上下文的传输状态，影响<strong>以后的上传</strong>。<code>UNPACK_ALIGNMENT</code> 收 1、2、4 或 8 字节，行长九字节的紧密 RGB 可在传前设 1。<code>UNPACK_FLIP_Y_WEBGL</code> 在本章从 HTML 图片上传时收布尔值，打开后交换源行的上下方向。<code>UNPACK_PREMULTIPLY_ALPHA_WEBGL</code> 决定这类源的 RGB 是否按 alpha 预乘。验证方向请用上蓝下红的图；验证预乘则要用带半透明像素的图，alpha 始终为 1 会掩盖差异。给下一资源切回其约定再传，已写入的存储不会随状态开关改变。</p>
+<p><code>new Image() → HTMLImageElement</code> 建立图像元素。先设置 <code>img.onload=draw</code>、<code>img.onerror=…</code>，再设置 <code>img.src=&#39;atlas.png&#39;</code> 发起资源请求。<code>naturalWidth/Height</code> 是图像的固有尺寸（密度校正的 CSS 像素）；本项目的普通 PNG 为 64×64。<code>gl.texImage2D(target,level,internalFormat,format,type,img) → void</code> 从已就绪的图像源获得尺寸和像素，例 <code>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)</code>。若加载失败，保留四色图并检查加载错误；读取生产素材还须满足图像来源许可。图片资源处理可查 <a href="https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element">HTML 图像元素</a>。</p>
+<p><code>gl.texSubImage2D(target,level,x,y,width,height,format,type,pixels) → void</code> 保留已分配的图像，在目的级别的整数纹素偏移 <code>(x,y)</code> 起写入指定区域。以同一 RGBA8 纹理为例，<code>gl.texSubImage2D(gl.TEXTURE_2D,0,1,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]))</code> 仅改变右下格。矩形越过第 0 层的原有边界会产生错误。用 <code>NEAREST</code> 分别观察四格，先验证只有右下变白；若近景变白、远景仍旧色，更新 mip 层。</p>
+<h3 id="api-topic-3">怎么区分取错图块、插值和远景层级？</h3>
+<p><code>gl.uniform4fv(location,values) → void</code> 上传一个 <code>vec4</code> 时接四个浮点值（数字序列或 <code>Float32Array</code>）；<code>gl.uniform4f(location,x,y,z,w) → void</code> 传四个独立数。成品把 <code>.xy</code> 当单位 UV 起点，把 <code>.zw</code> 当跨度：<code>gl.uniform4fv(region,[0,.5,.5,.5])</code> 让局部中心 <code>(.5,.5)</code> 去整图 <code>(.25,.75)</code>。GLSL <code>texture(sampler2D,vec2) → vec4</code> 在片元阶段按归一化 UV、采样器所指的绑定及过滤方式返回 RGBA。切到图集右下时先检查计算出的中心是否为 <code>(.75,.25)</code>，再修改上传方向。</p>
+<p><code>gl.texParameteri(target,pname,param) → void</code> 写当前绑定纹理的采样参数（本实验使用纹理自身的参数）。<code>TEXTURE_WRAP_S/T</code> 选横纵边界处理，<code>CLAMP_TO_EDGE</code> 限在整图边缘；<code>TEXTURE_MAG_FILTER</code> 可用 <code>NEAREST</code> 或 <code>LINEAR</code>，<code>TEXTURE_MIN_FILTER</code> 还可选依赖多级纹理的模式。令 <code>MAG_FILTER=LINEAR</code>，固定在下行中心 <code>v=.25</code>，挪到 <code>u=.5</code>，红绿两个纹素应大致各贡献一半；换回 <code>NEAREST</code> 可检查两块硬边。图集内部的图块边界不会因为 <code>CLAMP_TO_EDGE</code> 自动隔开。</p>
+<p><code>gl.generateMipmap(gl.TEXTURE_2D) → void</code> 从绑定纹理的有效基础层生成后续层，格式须支持该操作；本章 RGBA8 满足。以 64×64 整图作输入，以 <code>gl.viewport(left,bottom,8,8)</code> 把六个顶点的矩形画成八像素见方。第三级边长 8，<code>LINEAR_MIPMAP_LINEAR</code> 按采样足迹在层内及层间混合。换为 <code>.5×.5</code> 图集跨度后，同样 8 格只跨 32 个基础纹素，层级需求随之改变。<code>gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out)</code> 返回 <code>void</code>，在 draw 后把一个<strong>目标</strong>像素写入四字节 <code>out</code>；这里量到的是过滤所得的组合颜色。上传重载及采样规则见 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2.0 规范</a> 与 <a href="https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf">GLSL ES 3.00 规范</a>。</p>
+<h3 id="api-topic-4">暂时去掉采样后，怎样用同一组输入证明 UV 连续？</h3>
+<p>工作页与成品的顶点读取口都可用一个无纹理片元程序验证。<code>gl.createShader(type)</code> 建立顶点或片元句柄（或 <code>null</code>），<code>gl.shaderSource(s,source)</code> 传完整源码，<code>gl.compileShader(s)</code> 编译；<code>gl.getShaderParameter(s,gl.COMPILE_STATUS)</code> 返回是否成功，<code>gl.getShaderInfoLog(s)</code> 返回字符串日志或 <code>null</code>。<code>gl.createProgram()</code> 返回程序或 <code>null</code>，<code>gl.attachShader(p,s)</code> 依次挂两个阶段，<code>gl.linkProgram(p)</code> 组合，<code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 与 <code>gl.getProgramInfoLog(p)</code> 分别给布尔结果和字符串日志或 <code>null</code>。源码、编译、接入、链接动作不返回句柄，都是 <code>void</code>。若顶点输出 <code>uv</code> 与片元输入的名字或类型不同，先依据链接状态修复，修改纹理过滤解决不了问题。</p>
+<p><code>gl.createVertexArray()</code> 和 <code>gl.createBuffer()</code> 创建输入布局、数组缓冲，返回相应句柄或 <code>null</code>。依次 <code>gl.bindVertexArray(vao)</code>、<code>gl.bindBuffer(gl.ARRAY_BUFFER,b)</code>、<code>gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW)</code>，将六个二维浮点位置共 48 字节放入所选缓冲。<code>gl.getAttribLocation(p,&#39;position&#39;)</code> 返回整数位置或 −1；<code>gl.vertexAttribPointer(i,2,gl.FLOAT,false,0,0)</code> 记录每点 2 个浮点、不归一化、紧密排列且偏移零，<code>gl.enableVertexAttribArray(i)</code> 启用。<code>gl.clearColor(r,g,b,a)</code> 设背景；<code>gl.clear(gl.COLOR_BUFFER_BIT)</code> 清除；<code>gl.drawArrays(gl.TRIANGLES,0,6)</code> 提交无索引矩形。这些改状态及绘制的调用返回 <code>void</code>。把片元色临时写成 <code>vec4(uv,0,1)</code>，对角应从暗向黄过渡。改完程序要按新程序重新查询入口；接着再换回采样，可以把几何断裂和图像断裂分开调查。</p>
+</article><div class="pager"><a href="10.html">← 10　用一个箭尖读懂模型、视图与投影</a><a href="12.html">12　让立方体有远近、遮挡和明暗 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

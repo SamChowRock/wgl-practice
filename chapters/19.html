@@ -1,0 +1,206 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>19　一秒走多远：把模拟时间从显示帧率中分出来</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details open><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a aria-current="page" href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=19">打开分步实验</a><a href="../game/index.html?chapter=19">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="19.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>19　一秒走多远：把模拟时间从显示帧率中分出来</h1>
+<p><a href="../game/index.html?chapter=19">观察采用固定时间步的阶段游戏</a> · <a href="../game/world.js">世界更新与时间累加器</a> · <a href="../tools/check-world.mjs">可执行核验</a></p>
+<p>把飞船放回起点 <code>x=-320</code>，向右以每秒 135 单位飞行一秒，忽略碰撞。正确终点是 <code>x=-185</code>。这个答案只依赖单位和规则。浏览器在这一秒里显示 30 帧、60 帧或 144 帧，都该得到相同终点。测试这件事无需人手掐表。</p>
+<figure><a href="../figures/19-run.png"><img loading="lazy" src="../figures/19-run.png" alt="第19章固定时间步实验。船位来自模拟，页面底部的帧间隔来自浏览器"></a><figcaption>第19章固定时间步实验。船位来自模拟，页面底部的帧间隔来自浏览器</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（9）</summary><ol><li><a href="#section-1">先把时间暂停在纸面上</a></li><li><a href="#section-2">把三种时间放到三个变量里</a></li><li><a href="#section-3">自己写出累加器，再找出两个容易漏掉的边界</a></li><li><a href="#section-4">亲手验证一次碰撞为什么会漏</a></li><li><a href="#section-5">给时间层写两种不同的断言</a></li><li><a href="#section-6">长时间离开时怎么处理</a></li><li><a href="#section-7">把时钟放回 RxJS：一次显示可以对应零次、一次或多次更新</a></li><li><a href="#section-8">从游戏时钟迁移到动画编辑器与输入回放</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先把时间暂停在纸面上</h2>
+<p><a href="../labs/walkthrough/index.html?chapter=19">打开显示时钟实验</a>。初始时船停在 x=−320，模拟时间为零。注意实验页的按钮写的是毫秒，船速却是“世界单位/秒”。如果一行代码的结果比预期大一千倍，最有效的检查是先把每个变量的单位写在变量名旁边。</p>
+<p>按顺序点 +10 ms、+12 ms、+28 ms。第一步过去了真实的十毫秒，但我们的模拟只会整步推进，余额不足一个 16.666… 毫秒的模拟步，故仍然绘制旧位置。第二步时已经攒到 22 毫秒，足够执行一次。世界横坐标从 −320 变成 −317.75，欠下的时间留在 bank 里，约 5.333 毫秒。第三步时可用时间 33.333… 毫秒，执行两次更新。最终位置 −313.25。每个中间值都能不依赖浏览器速度重现。若你看到第二步就走到 −317.03，说明你把整个 22 毫秒交给了这次更新；它可能仍看起来合理，却已经变成另一种时间模型。</p>
+<p>我们为什么需要一个单独的时钟层？可以从一个请求推导：<strong>同一组按步号记录的驾驶输入，在两台不同刷新率的笔记本上要走出同一条航线</strong>。显示回调由浏览器安排，屏幕刷新、前台是否繁忙、页面是否可见都会影响通知间隔。若将“浏览器来了一个回调”直接等同于“世界走一步”，120 Hz 上同样一秒可能走双倍距离。若把实际的秒数直接用于变步长，匀速直线的终点可以对齐，碰撞、加速、追踪等离散算法的结果却可能随步子大小变化。固定模拟步长提供了一个单独的计量单位，使“输入发生在第几步”成为可存储和可重放的信息。</p>
+<figure><a href="../figures/19-workshop.png"><img loading="lazy" src="../figures/19-workshop.png" alt="依次输入 10、12、28 毫秒，实测显示间隔和模拟步数为 0、1、2 的对应表"></a><figcaption>依次输入 10、12、28 毫秒，实测显示间隔和模拟步数为 0、1、2 的对应表</figcaption></figure>
+<h2 id="section-2">把三种时间放到三个变量里</h2>
+<p>先看计时回调提供的是什么。<code>animationFrames()</code> 给出的每条通知带 timestamp 和 elapsed。在本书的 RxJS 版本里，timestamp 是这一帧的时间点，单位毫秒；elapsed 记录自当前动画订阅开始经过的时间，也是毫秒。假如某帧时间点是 1050 ms，上一帧是 1030 ms，船走的是相隔的 20 ms。把绝对时间点 1050 当作本帧间隔，会让重复计算不断膨胀。用 elapsed 直接乘速度可以计算“从某一原点一直向右匀速”的解析位置，但频繁转向、暂停、碰撞后就需要沿事件顺序积分。因此本项目只在帧边界求差，再交给模拟。</p>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>代表的时钟</th>
+<th>谁允许它改变</th>
+<th>能回答的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>previousTime</td>
+<td>上个浏览器帧时间戳，ms</td>
+<td>当前帧的入口</td>
+<td>两次显示通知隔了多长？</td>
+</tr>
+<tr>
+<td>bank</td>
+<td>已接收、尚未换成整步的余额，s</td>
+<td>时间累加器</td>
+<td>现在还够不够再算一步？</td>
+</tr>
+<tr>
+<td>world.time</td>
+<td>已完成的模拟时间，s</td>
+<td>成功执行的 update</td>
+<td>某块碎片该在正弦轨迹的哪个位置？</td>
+</tr>
+<tr>
+<td>world.remaining</td>
+<td>本局剩余的游戏时间，s</td>
+<td>运行阶段的规则</td>
+<td>这一局是否已经超时？</td>
+</tr>
+</tbody></table>
+<p>保存第一帧时间时要处理“此前根本没有一帧”。若取一个默认 0，再用当前的高精度时间戳减它，第一次可能得到页面已经打开几秒的假间隔。初始化为 null，在看到第一帧时返回 dt=0，再记下这帧时间。暂停与重新开局也属于建立新时间基准的场合。这样解除暂停的第一帧能画新 UI，但不会把用户停下来读菜单的那段时间补算给飞船。上面四个量即使数值偶尔相等，其所有权也不同；把它们统一命名为 time，会让以后修复切后台瞬移非常困难。</p>
+<h2 id="section-3">自己写出累加器，再找出两个容易漏掉的边界</h2>
+<p>先把问题缩小到没有 GPU 的纯函数。输入是上次余额、当前显示间隔、处理一步的回调；返回值是新的余额。为什么让调用者传入回调？本函数只负责分配“有几次机会”，不必知道一步里做的是驾驶、方块移动还是一次粒子积分。测试因此可以把世界更新替换成计数。这个接口在概念上对应三个动作：入账、按整步消费、把余量带到下帧。</p>
+<pre><code class="language-js">const fixedStep = 1 / 60;
+function spendTime(oldBalance, displaySeconds, simulate) {
+  const accepted = Math.min(0.1, Math.max(0, displaySeconds));
+  let balance = oldBalance + accepted;
+  let steps = 0;
+  while (balance + 1e-10 &gt;= fixedStep) {
+    simulate(fixedStep);
+    balance -= fixedStep;
+    steps++;
+  }
+  return {balance: Math.max(0, balance), steps};
+}
+let balance = 0, position = -320;
+for (const milliseconds of [10,12,28]) {
+  const result = spendTime(balance, milliseconds/1000, dt =&gt; {
+    position += 135 * dt;
+  });
+  balance = result.balance;
+  console.log(result.steps, balance*1000, position);
+}
+</code></pre>
+<p>理想实数里 50 ms 等于三个步长，在二进制浮点中，多次相加相减可能差极小的尾数。条件里增加 <code>1e-10</code> 秒是为了避免明明数学上凑齐一步，却因微小表示误差推迟到下一帧。它大约是一步的一亿分之一量级；若误写成 0.01 秒，你几乎在一半时间没到时就开始额外走一步。这个容差用于比较舍入，并不代表容许游戏任意提前。扣除后把极小负余额夹回零，避免下一帧继承本来没有的时间债务。</p>
+<p>第二个边界是超大间隔。在手动实验先按重置再按 +600 ms，观察“真实经过”“接收”和“已模拟”三栏。你可能期望看到 36 步；本书限制一次最多接收 0.1 秒，所以只算六步，位移 13.5 而不是 81。若要百分百重播真实经过的时间，就不能直接丢掉 500 ms。另一个选择是把这段欠账保留、每回调最多补若干步，代价是低性能设备可能长期追不回；还有一种是将后台时间按业务规则另行结算。你能在别的项目里选对方案，取决于能否明确“这段未展示的时间到底算不算游戏时间”。例如每日奖励按真实时间判断，平台跳跃的角色坠落通常应随暂停冻结。</p>
+<h2 id="section-4">亲手验证一次碰撞为什么会漏</h2>
+<p>拿一维走廊做实验，角色当作为点，目标覆盖区间 [4,8]。每步末尾只检查角色中心是否在这个区间内。下面的代码可直接在控制台运行，第一种走法只看一次终点，第二种看六次终点。每一行的起点由上一行终点继承，画出这些点，你就能用同一张图向同事解释两种结果。</p>
+<pre><code class="language-js">function tryIntervals(secondsPerStep, stepCount) {
+  let x=0;
+  const observations=[];
+  for (let i=0; i&lt;stepCount; i++) {
+    const previous=x;
+    x += 135 * secondsPerStep;
+    const sampledHit=x&gt;=4 &amp;&amp; x&lt;=8;
+    const segmentHit=Math.max(previous,x)&gt;=4 &amp;&amp; Math.min(previous,x)&lt;=8;
+    observations.push({step:i+1,previous,x,sampledHit,segmentHit});
+  }
+  return observations;
+}
+console.table(tryIntervals(0.1,1));
+console.table(tryIntervals(1/60,6));
+</code></pre>
+<p>第一张表只有 (0→13.5) 一行，终点不在目标内，连接起点与终点的线段却与目标相交。第二张表依次经过 2.25、4.5、6.75、9、11.25、13.5，其中两次采样在目标内。如果把目标缩小到 [5.1,5.2]，六步方案也会漏掉。这是一个能阻止错误泛化的反例。固定步长使离散误差可预测，真正连续的相交问题需要结合几何和相对运动求解。上面 segmentHit 用的是静止一维区间；若目标自身移动，先把角色和目标的运动转到同一相对坐标，再检查两端之间的轨迹。在游戏中把物理更新与绘制分开，正是为了能对这类细节独立推导和测试。</p>
+<h2 id="section-5">给时间层写两种不同的断言</h2>
+<p>验证终点时，至少用两种帧序列。第一组使用相等的显示间隔，能排除“每帧都走一次”的错误。第二组故意长短交错，同样总长一秒，用来排除每帧丢弃余量的错误。两组都保持持续向右，不让碰撞干扰结果。以下代码可在游戏页控制台直接执行：</p>
+<pre><code class="language-js">const {newWorld, update, advance} = await import(&#39;./world.js&#39;);
+function runFrames(intervals) {
+  let w=newWorld(), bank=0, steps=0;
+  for (const dt of intervals) {
+    bank=advance(bank,dt,fixed=&gt;{
+      w=update(w,{x:1,y:0},fixed,false);
+      steps++;
+    });
+  }
+  return {x:w.ship.x, steps, bank};
+}
+for (const fps of [30,60,120,144]) {
+  const result=runFrames(Array(fps).fill(1/fps));
+  console.log(fps,result);
+  console.assert(result.steps===60 &amp;&amp; Math.abs(result.x+185)&lt;1e-8);
+}
+const mixed=Array.from({length:20},()=&gt;[.01,.012,.028]).flat();
+const uneven=runFrames(mixed);
+console.assert(uneven.steps===60 &amp;&amp; Math.abs(uneven.x+185)&lt;1e-8);
+</code></pre>
+<p>如果把 bank 放进每次循环内部并重新初始化，10 ms、12 ms 两个间隔都不足一步，无论两者相加是否已经超过门槛，它们都会被忘记；每个 28 ms 的长间隔独自只能走一步。第二组原应 60 步，错误实现可能只走 20 步。这是非常有辨识度的数字。若把一秒切成六十个完全相等、碰巧刚好等于步长的段落，错误实现也可能通过。测试输入必须真的触及你要排除的错误条件。</p>
+<p>四个 x 都应非常接近 -185。第四个参数 false 暂时关闭拾取、碰撞和倒计时，防止用例中途输掉。这项实验验证的是<strong>给定同一持续输入时</strong>的积分结果；若需要不同帧率下精确回放两帧之间的快速转向，还应给输入事件记录时间或步号，再在对应模拟步消费。</p>
+<h2 id="section-6">长时间离开时怎么处理</h2>
+<p>如果标签页隐藏了一分钟，回到前台立即补算 3600 步既卡顿，也可能让玩家没来得及操作就输掉。项目在可见性变化时重置时间基准，第一帧的 dt 取 0。另设每次最多消费 0.1 秒的限制，一次长抖动最多推进六步。代价要说清：严重卡顿时，模拟内的一秒可能比墙钟的一秒长。星港任务的倒计时使用游戏时间，暂停时也停止，因此这个选择与玩法一致。若是按现实时间发奖的游戏，需要独立的计时规则。</p>
+<figure><a href="../figures/19-bank.svg"><img loading="lazy" src="../figures/19-bank.svg" alt="三个显示间隔如何换成三个固定步，余数跨帧保留"></a><figcaption>三个显示间隔如何换成三个固定步，余数跨帧保留</figcaption></figure>
+<h2 id="section-7">把时钟放回 RxJS：一次显示可以对应零次、一次或多次更新</h2>
+<p>把本章与第 18 章连接起来时，你手里有两个现成量：最近的连续方向和这次帧通知。先取当前输入，再在一个回调内花完可消费的固定步，最后只画一次。这个顺序有三个效果：同一个显示间隔内的所有步暂时使用同一份采样输入；运动和碰撞可以更新多次；本帧只展示最后一个已完成状态。下面是可放在游戏目录练习页的最小接线版本。同一页面应只建立一份帧订阅，调试上章控制器时先将它解除。</p>
+<pre><code class="language-js">import {newWorld, update, advance} from &#39;./world.js&#39;;
+import {sceneFrame} from &#39;./scene.js&#39;;
+import {createNative} from &#39;./native.js&#39;;
+const canvas = document.querySelector(&#39;canvas&#39;);
+const painter = createNative(canvas);
+painter.resize(600,300);
+let world = newWorld();
+let bank = 0, previousTime = null;
+const direction = {x:1,y:0};  // 恒定输入，方便复核终点
+const clock = window.rxjs.animationFrames().subscribe(({timestamp}) =&gt; {
+  const elapsed = previousTime === null ? 0 : (timestamp - previousTime)/1000;
+  previousTime = timestamp;
+  bank = advance(bank, elapsed, step =&gt; {
+    world = update(world, direction, step, false);
+  });
+  const frame = sceneFrame(world, 19, canvas.width/canvas.height);
+  painter.render(frame, {batch:true,post:false});
+});
+window.stopClock = () =&gt; {clock.unsubscribe(); painter.dispose();};
+</code></pre>
+<p>要接真实键盘，将恒定 direction 替换为第 18 章最终的轴向流，用帧流在每次回调时取最新值。不要让内部每一次 simulate 再自行订阅输入流：订阅可能有自己的状态，浏览器回调栈也不会在同一小段同步运算中间任意插入下一条 DOM 键盘消息。若在 100 ms 的停顿中按了两个键，最近值仅告诉我们恢复显示时的方向，不能回答它们发生在哪个模拟步。竞技回放需要单独记录顺序或时刻，是输入建模的新需求。</p>
+<h3>把“抖动”与“算错位置”区分开</h3>
+<p>在 120 Hz 的显示器上，我们有时连续两帧画出同一个模拟位置。假设上一已完成步在 x=0，当前步在 x=2.25，下一步尚未完成，余额为半步。只画已完成状态会显示 x=2.25，两次显示之间看似停顿。若希望视觉上更连续，可以在上一、当前两个已知状态之间插值。先明确代价：这种做法有意让画面比最前端的模拟落后最多一个固定步，换来无需猜测未来位置的平滑运动。把取样坐标写回 authoritative world 就破坏了这一契约，碰撞会随着显示时刻漂移。</p>
+<pre><code class="language-js">function displayPosition(previous, current, balance, step) {
+  const a = Math.max(0,Math.min(1,balance/step));
+  return {
+    x: previous.x + (current.x-previous.x)*a,
+    y: previous.y + (current.y-previous.y)*a
+  };
+}
+console.table([0,1/240,1/120,1/80].map(balance =&gt; ({
+  balance,
+  x:displayPosition({x:0,y:0},{x:2.25,y:0},balance,1/60).x
+})));
+</code></pre>
+<p>应得到 0、0.5625、1.125、1.6875。在每次 update 前把 current 存为 previous，update 后得到新 current。若一帧连续补了两步，应保留<strong>最后相邻</strong>的两份模拟结果；若一帧一步都没执行，两份样本仍应保留，只改变插值系数。转动角度还有一个新陷阱：从 359° 转到 1°，普通线性插值会选择绕行 358° 的路线。需要将角差映射到最短的有向区间再插值。重开或传送时直接令两个样本相同，以免从旧位置横穿地图。这些都是是否值得加视觉插值的成本，确实遇到移动抖动时才需要它。</p>
+<h2 id="section-8">从游戏时钟迁移到动画编辑器与输入回放</h2>
+<p>假设接到一个浏览器动画编辑器需求：左侧时间线每个刻度是 1/24 秒，用户拖拽播放头可以进退到任意刻度，屏幕可能以 60 Hz 刷新。哪些计算应沿用本章的固定步方案？先分析数据类型。若某个图层的 alpha 可由关键帧值和刻度直接算出，拖到第 400 格可以直接插值，没有必要从第 0 格走 400 步；若有碰撞、弹簧、粒子寿命等历史相关状态，就需要按步推进，或者在一些刻度保留快照，再从最近快照重演。一次显示提供重绘机会，同一页面里不同类型的状态对“时间”的依赖可以不同。这比把所有动画一律包进固定步循环灵活得多。</p>
+<p>另一个需求是“按键录制，别人点击播放看到完全同一条轨迹”。最小记录可以是三列：方向 x、方向 y、保持了多少个固定步。例如 [1,0,4] 是四步向右，一共走 9 单位；[0,1,2] 是两步向上，走 4.5 单位。若帧里有两步，仍按步消费；玩家暂停时不消耗输入序列。计数只存整数，便于精确对照哪一条输入出了问题。第 20 章的 flight-record 正是这样的数据。随时间生成危险物的位置需以模拟时间为自变量；如需随机掉落，请保存随机种子与算法，或保存掉落事件本身。否则相同方向记录也可能因为两次出现的障碍位置不同而产生不同结局。不同浏览器、数学实现和外部服务仍可能引入差异，不能把这组简单数值测试外推成跨平台严格确定性的保证。</p>
+<p><strong>延迟检索。</strong> 第二天只看这四个症状，各写一个首选观察量。① 高刷新屏船速正好双倍；② 从隐藏页回来立刻超时；③ 每过数秒位移少一点、低帧率更严重；④ 只有船体动画抖，回放终点准确。答案依次是：先查是否给每个显示通知固定加距离，记录一秒内 update 次数和 dt；查恢复后第一次时间差与倒计时所用时钟；查是不是每帧清空时间余量或过度截断正常间隔；查连续显示帧是否共用同一模拟样本，再评估只用于呈现的插值。每种诊断都指向一个不同的责任层，重新写着色器对这四种故障都不会有帮助。</p>
+<p><strong>变更题</strong>　让 120 Hz 屏幕上的慢速飞船移动得更平滑，同时维持 60 Hz 碰撞更新。先保存相邻两个已完成状态，渲染时用 <code>alpha = bank / STEP</code> 在它们之间插值；碰撞继续读取离散的模拟状态。暂停、重开、传送时重置两个样本，防止在完全无关的位置之间拉出一条轨迹。这个扩展应只影响屏幕坐标，四种刷新率的逻辑测试继续成立。</p>
+<h3>从终点正确走到“过程也正确”</h3>
+<p>现在故意构造两条终点相同的输入。A 先向右四步再向上四步，B 先向上四步再向右四步。在没有边界与障碍的空场，两条路线终点一致；做一个半径为 1 的独立拾取样本，中心放在 A 的拐点：相对起点为 (9,0)。A 第四步正好经过，B 始终离该点至少 9，只有 A 拾取。正式游戏的默认拾取半径是 22，放到这两条九单位长的短路线中，双方一出发就会命中。若想沿用游戏半径，应延长两段航程，让另一条路线离能源超过 22。这个例子解释了为何测试终点坐标通过以后，还要比较事件顺序、收集集合和终局阶段。一条真正有用的回归记录，可以在第几步、输入方向、更新后位置、是否触发事件之间建立一一对应。发生分歧时找到两份记录的第一个不同行，检查的是那一步的状态，而非事后对最后一帧的截图猜原因。</p>
+<p><strong>另一个可直接算的边界。</strong> 用户暂停前有 12 ms 余额，期间浏览器继续发帧；恢复时游戏选择把余额清零。若恢复后第一段实际间隔只有 7 ms，清零策略此时仍不足一步；保留旧余额策略则有 19 ms，能立即走一步。两种规则差异上限不到一个固定步，但它决定暂停须不需要成为严格可回放的控制事件。若回放要连暂停前后的余量都重现，就同时保存时钟状态；若暂停只是重置输入时间基准，让恢复的第一帧静止更容易预测。设计工具中的播放/暂停按钮也要作同样选择。</p>
+<p><strong>做一次核对再进入下一章。</strong> 打开第 20 章的完整规则页，先观察剩余秒数正常减少，然后按 P 暂停，记下剩余秒数和位置。切走标签页后再回来，在恢复游戏前拖动窗口，让浏览器实际重画一帧。布局可以变，倒计时和船位不应该变化。这说明“浏览器今天有没有刷新”不能充当“游戏计时今天有没有推进”的判断条件。若位置正确、剩余秒数却变了，优先检查是否另开了一个 setInterval 直接修改 HUD；这会让界面拥有第二份与世界不同步的时钟。
+第 19 章为了隔离驾驶步长已关闭倒计时，因此在驾驶练习页看到余时一直是 65 秒，无法据此推断暂停是否有效。先证明能观察到变化，再尝试用它验证冻结，这是设计有效对照的前提。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">屏幕交给我们多少时间，怎样把它交给模拟？</a></li><li><a href="#api-topic-2">要观测的究竟是显示、计算耗时还是两步之间的位置？</a></li></ul></details>
+<h3 id="api-topic-1">屏幕交给我们多少时间，怎样把它交给模拟？</h3>
+<table>
+<thead>
+<tr>
+<th>接口归属与签名</th>
+<th>单位、返回、边界与本章用法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>浏览器 <code>requestAnimationFrame(callback) → number</code>、<code>cancelAnimationFrame(id):void</code></td>
+<td>callback(timestamp) 的 timestamp 用毫秒表示。原生调用只请求下一次回调；若自己实现连续时钟，要在回调中续约，退出时取消待执行的 id。隐藏标签页可能暂停派发。</td>
+</tr>
+<tr>
+<td>RxJS 7.8.2 <code>animationFrames(timestampProvider?) → Observable&lt;{timestamp,elapsed}&gt;</code></td>
+<td>可选 provider 提供 now 方法，通常省略。每个订阅有自己的起点；两个字段单位都是毫秒。游戏消耗相邻 timestamp 之差除以 1000。显示回调可能间隔 8.3、16.7 或 600 ms，不承诺每个值对应一次规则更新。</td>
+</tr>
+<tr>
+<td>RxJS <code>clock.pipe(withLatestFrom(axis)).subscribe(tick) → Subscription</code></td>
+<td>withLatestFrom(axis) 在时钟触发时提供最近的维度为二的方向对象；tick 接收一个数组 <code>[{timestamp,elapsed},{x,y}]</code>。方向需先有默认值。单独实验直接在 subscribe 回调中使用恒定方向；退出调用返回对象的 unsubscribe()。</td>
+</tr>
+<tr>
+<td>项目 <code>advance(bank:number,elapsed:number,step:(seconds:number)=&gt;void) → number</code></td>
+<td>两个输入和返回的余额都用秒。传非负、有限数；实现将本次 elapsed 限制在 0 至 0.1，然后每凑满 STEP=1/60 就调用一次 step(STEP)，保留不足一步的余数。回调的返回值不用；要在回调内接住新的 world。超过上限的时间当帧舍弃，下一帧不会补回来。</td>
+</tr>
+<tr>
+<td>项目 <code>update(world,input,dt,rules=true) → World</code></td>
+<td>dt 是模拟秒数，本章传固定 STEP，rules=false 暂停关卡规则。速度 135 世界单位/秒，向右回调一次横移 2.25。每次回调使用上次返回的世界，显示帧结束时统一绘制；只修改同名局部变量会让账本走了但船不动。</td>
+</tr>
+<tr>
+<td>项目 <code>resetClock():void</code></td>
+<td>main.js 的私有闭包函数，把 last 设 null、bank 设 0。首次或恢复后的帧以 0 秒建基准；该函数不清船位或关卡进度。暂停后重开浏览器标签的验证应对照恢复后的第二帧。</td>
+</tr>
+</tbody></table>
+<p>工作台的 <code>push(ms)</code> 是一个按钮适配器，没有加入游戏时钟。依次给 10、12、28 ms，应分别模拟 0、1、2 步，最终余额约 0；此处换算仅在 push 入口发生一次。若从录制文件重放已经按步编号的方向，直接逐步调用 update；若输入仍是现实时间间隔，交给 advance 保存余数。<a href="../game/world.js">世界时钟实现</a> · <a href="../labs/walkthrough/19.js">工作台</a> · <a href="https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames">浏览器动画帧</a></p>
+<h3 id="api-topic-2">要观测的究竟是显示、计算耗时还是两步之间的位置？</h3>
+<ul>
+<li>浏览器 <code>performance.now() → DOMHighResTimeStamp</code> 给当前时间原点以来的单调毫秒值。用同一来源在 render 前后各读一次，差值反映 JS 提交路径经历的时间。RxJS 解构出的 timestamp 则用来算两个显示回调相隔多久；不要混入 Date.now() 的历元毫秒。观察 600 ms 的停顿，应在工作台同时看显示累计与模拟累计。<a href="https://www.w3.org/TR/hr-time-3/#dom-performance-now">High Resolution Time</a> · <a href="https://github.com/ReactiveX/rxjs/blob/7.8.2/src/internal/observable/dom/animationFrames.ts">RxJS 对应版本</a></li>
+<li>正文练习函数 <code>spendTime(oldBalance,displaySeconds,simulate) → {balance,steps}</code> 是 advance 的分步重建；<code>runFrames(intervals:number[]) → {x,steps,bank}</code> 接收秒数组，用步数、余数和终点核算。适合比较同一秒不同切分下的结局。输入含超长帧时须先扣掉各帧被舍弃的时长，才可比较。</li>
+<li>插值练习 <code>displayPosition(previous,current,balance,step) → {x,y}</code> 读前后两个位置和两个秒数，用无单位权重 balance/step 混合坐标。保留该结果给 renderer；碰撞继续读取 current。取前后 x=0、2.25 和半步余额，可预测显示 x=1.125，再查 current.x 仍为 2.25。</li>
+</ul>
+</article><div class="pager"><a href="18.html">← 18　按住移动与按下暂停，需要两种输入语义</a><a href="20.html">20　一局游戏怎样开始、输掉、通关和重开 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

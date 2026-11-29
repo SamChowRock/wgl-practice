@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 · 两艘船如何共用一个程序</title>
+<style>
+*{box-sizing:border-box}body{margin:2rem auto;padding:0 1rem;max-width:48rem;font:16px/1.6 system-ui;color:#17343e;background:#f7faf7}h1{font-size:1.6rem}canvas{width:100%;aspect-ratio:2/1;display:block}label{display:block;margin:1rem 0}input{vertical-align:middle}pre{white-space:pre-wrap}#report{padding:.8rem;background:#e3eeeb}
+</style>
+<h1>07　两艘船如何共用一个程序</h1>
+<canvas aria-label="WebGL2 实验画布"></canvas>
+<label>左船的水平偏移 <input id="slider" type="range" min="-0.7" max="0.5" step="0.01" value="-0.4"> <output></output></label>
+<label><input id="fault" type="checkbox"> 故障实验 · 让第二艘船沿用第一艘的位置</label>
+<p id="report" aria-live="polite"></p>
+<script>
+const canvas = document.querySelector('canvas');
+const slider = document.querySelector('#slider');
+const fault = document.querySelector('#fault');
+const report = document.querySelector('#report');
+const gl = canvas.getContext('webgl2');
+if (!gl) {
+  report.textContent = '此浏览器未能创建 WebGL2 上下文。';
+  throw new Error(report.textContent);
+}
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+}
+
+function clearFrame() {
+  gl.clearColor(0.04, 0.09, 0.15, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+function compile(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error(log || '着色器编译失败');
+  }
+  return shader;
+}
+
+function makeProgram(vertex, fragment) {
+  const vs = compile(gl.VERTEX_SHADER, vertex);
+  let fs;
+  let program;
+  try {
+    fs = compile(gl.FRAGMENT_SHADER, fragment);
+    program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || '链接失败');
+    }
+    return program;
+  } catch (error) {
+    if (program) gl.deleteProgram(program);
+    throw error;
+  } finally {
+    gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+  }
+}
+
+const vertexSource = `#version 300 es
+layout(location=0) in vec2 aPosition;
+layout(location=1) in vec3 aColor;
+uniform float uX;
+out vec3 vColor;
+void main() {
+  gl_Position = vec4(aPosition + vec2(uX, 0.0), 0.0, 1.0);
+  vColor = aColor;
+}`;
+const fragmentSource = `#version 300 es
+precision highp float;
+in vec3 vColor;
+uniform vec3 uTint;
+out vec4 outColor;
+void main() {
+  outColor = vec4(vColor * uTint, 1.0);
+}`;
+const program = makeProgram(vertexSource, fragmentSource);
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+const buffer = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+const vertices = new Float32Array([
+  -.19,-.32, 1,.3,.2,
+   .19,-.32, .2,1,.3,
+     0, .41, .3,.3,1
+]);
+gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 20, 8);
+const xLoc = gl.getUniformLocation(program, "uX");
+const tint = gl.getUniformLocation(program, "uTint");
+function render() {
+  resize();
+  clearFrame();
+  const value = Number(slider.value);
+  const broken = fault.checked;
+  document.querySelector('output').textContent = slider.value;
+  gl.useProgram(program);
+  gl.uniform1f(xLoc, value);
+  gl.uniform3f(tint, 1, .65, .65);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (!broken) gl.uniform1f(xLoc, .42);
+  gl.uniform3f(tint, .65, .85, 1);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  report.textContent = `两次 draw 的 uX 分别为 ${value}、${broken ? value : .42}；各使用 3 个顶点`;
+}
+slider.addEventListener('input', render);
+fault.addEventListener('change', render);
+window.addEventListener('resize', render);
+new ResizeObserver(render).observe(canvas);
+render();
+</script></html>

@@ -1,0 +1,223 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>20　一局游戏怎样开始、输掉、通关和重开</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details open><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a aria-current="page" href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=20">打开分步实验</a><a href="../game/index.html?chapter=20">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="20.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>20　一局游戏怎样开始、输掉、通关和重开</h1>
+<p><a href="../game/index.html?chapter=20">在阶段游戏中试玩胜负规则</a> · <a href="../game/world.js">游戏规则</a> · <a href="../game/main.js">界面与输入</a></p>
+<p>这一章开始有风险。青色圆环是停靠区，金色菱形是能源，珊瑚红碎片会上下漂移。拿齐三枚能源后回到圆环才算成功。在阶段游戏里可以故意输一局。飞向红色碎片，记下碰撞时的船位，继续按住方向键。画面仍会刷新，坐标却应保持不变。按 R，位置、能源、剩余时间和尾迹全部恢复初始值。</p>
+<figure><a href="../figures/20-run.png"><img loading="lazy" src="../figures/20-run.png" alt="第20章运行画面，三个能源与漂移碎片都使用世界坐标参与判断"></a><figcaption>第20章运行画面，三个能源与漂移碎片都使用世界坐标参与判断</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（12）</summary><ol><li><a href="#section-1">先给每条规则一个反例，再决定函数的边界</a></li><li><a href="#section-2">用 JS 写一个比游戏小得多的拾取器</a></li><li><a href="#section-3">世界更新要保留上一步哪些事实？</a></li><li><a href="#section-4">决定这一局的唯一时间线</a></li><li><a href="#section-5">一步里先做什么，后做什么</a></li><li><a href="#section-6">把关卡规则从 GPU 隔离出来测试</a></li><li><a href="#section-7">用一次游戏动作更新两种视图，避免 UI 偷走规则</a></li><li><a href="#section-8">碰撞调试时为什么不读取画布像素？</a></li><li><a href="#section-9">需求变更带做：把“碰到立即结束”改成一次护盾</a></li><li><a href="#section-10">换一个行业再选工具</a></li><li><a href="#section-11">重开为什么只替换世界</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先给每条规则一个反例，再决定函数的边界</h2>
+<p><a href="../labs/walkthrough/index.html?chapter=20">打开规则试验台</a>。这是不经过键盘和 GPU 的实验。给定“上一次世界”、一份方向输入和一小段时间，我们要能精确说出下一次世界。这样做解决一个实际困难：手动把飞船停在距能源恰好 22.000 个世界单位的位置很难，浏览器刷新时间也无法由玩家安排。若只能通过玩游戏验证，边界上的错误就会表现为偶尔“捡不到”“碰到了却没事”。把判断写成普通 JS 函数，能让同一组坐标反复进入同一条规则。</p>
+<p>先不给答案，预测这四种情况。A 距金色能源 22，按键全松；B 距同一枚能源 22.001；C 在停靠圈中心，恰好收齐能源，与此同时倒计时从小于一步降到 0；D 已经暂停，提供一秒的向右输入。写下你期望的“能源集合、阶段、位置”。试验台前两个按钮只差 0.001；返港与超时的比较只差剩余时间。A/B 的答案来自包含端点的距离条件；C 的答案来自设计者规定的优先级；D 检查的是谁拥有时间。经常有人试图用浮点数“容差”解决所有边界问题，这里只有第一组涉及几何边界，后两组是状态机语义，不能靠加 epsilon 来解决。</p>
+<figure><a href="../figures/20-workshop.png"><img loading="lazy" src="../figures/20-workshop.png" alt="返港条件已满足，但同一步超时；试验台保留更新前后的快照"></a><figcaption>返港条件已满足，但同一步超时；试验台保留更新前后的快照</figcaption></figure>
+<h2 id="section-2">用 JS 写一个比游戏小得多的拾取器</h2>
+<p>先从玩家熟悉的 UI 概念借一步：购物车由商品 ID 决定，按两次“加入”可以增加数量；而能源是地图上唯一可取的实体，重复站在它上面只能算一次。于是收集状态要记住<strong>具体是哪几枚</strong>。只有 score=2 不能回答下一次遇到 id=1 时它是否已被拾取。收藏品很少时，数组和 includes 足够；若世界有十万枚能源，就要重新评估查找和复制成本，可以用 Set、位图或分区数据结构，但必须保留可序列化与可回放的约定。</p>
+<p>在控制台写出与世界无关的小函数。它只接收当前位置、能源表和先前记录。为什么要把能源表当参数？这样你能造一枚位于 (0,0) 的测试能源，不必引入整个星港关卡。距离取点到点的欧氏距离，把它与拾取半径比较。电脑不会识别“图像看上去已经碰到”，几何规则用的是我们选定的点和半径。</p>
+<pre><code class="language-js">function collectNearby(ship, energyCenters, previousIds, radius) {
+  const nextIds = previousIds.slice();
+  energyCenters.forEach(([ex,ey], id) =&gt; {
+    if (nextIds.includes(id)) return;
+    const dx = ex - ship.x;
+    const dy = ey - ship.y;
+    if (dx*dx + dy*dy &lt;= radius*radius) nextIds.push(id);
+  });
+  return nextIds;
+}
+const onlyEnergy = [[0,0]];
+const cases = [
+  {x:22, y:0}, {x:22.001, y:0},
+  {x:12, y:16}, {x:16, y:16}
+];
+for (const ship of cases) {
+  console.log(ship, collectNearby(ship, onlyEnergy, [], 22));
+}
+</code></pre>
+<p>逐个核算。第一行 22²=484，取等号，得到 [0]。第二行略大于 484，结果为空。第三行 144+256=400，对应距离 20，得到 [0]；第四行 256+256=512，超过阈值，结果为空。若你写成 <code>abs(dx)&lt;=22 &amp;&amp; abs(dy)&lt;=22</code>，同一个 (16,16) 会被算作命中，那是一个轴对齐方框。飞船收集用圆，表格选单元格常用矩形，选择依据是业务到底规定何种边界。只说“做碰撞就用这个函数”会在坐标换成真实 UI 卡片时马上失效。</p>
+<p>本书正式代码用 Math.hypot 返回距离再比较，可读性高，适合一次只测少量对象。平方比较去掉开平方，但仍每个步逐个检查；障碍非常多时，先缩小候选集合比省掉一次平方根更重要。你可以把世界划成固定大小格子，只检查玩家和相邻格的物体。为什么还要查相邻格？当玩家中心贴着格子边界，另一边的一枚能源可能在半径 22 以内。格子是筛选候选项的工具，最终是否命中仍由几何条件决定。把这两步分开，才能既提升性能又不改变规则。</p>
+<h2 id="section-3">世界更新要保留上一步哪些事实？</h2>
+<p>点击试验台“重复拾取”。上一步 collected 已经包含 [0]，下一步仍为 [0]。如果实现直接对 previousIds.push，尚未更新的历史快照也会改变，调试面板可能出现“更新前就已经拾取”的假象。复制一份小数组再修改，让状态转换可比较。本书还保留上一姿态角：输入为零时不移动，也不把船头强行回到朝右。想象停车场定位服务在没有新方向数据的时候，若把角度默认为 0，每次停车图标都会突然转头。缺少方向和一个有效的零角度是两种数据。</p>
+<p>试着用下面的函数实现“给定起点，向右走到有效世界边界就停下”。它只处理位移，暂时不处理碰撞。选择将实体中心限制在地图范围内；若产品要求整个飞船轮廓都在界内，边界还应减去投影到各轴上的尺寸，旋转后范围也可能不同。这些条件属于规则设计，不能靠 CSS overflow 解决。</p>
+<pre><code class="language-js">function nextShip(previous, direction, seconds) {
+  const speed = 135;
+  const magnitude = Math.hypot(direction.x, direction.y);
+  const nx = magnitude ? direction.x / magnitude : 0;
+  const ny = magnitude ? direction.y / magnitude : 0;
+  const bound = (value, max) =&gt; Math.max(-max, Math.min(max, value));
+  return {
+    x: bound(previous.x + nx*speed*seconds, 420),
+    y: bound(previous.y + ny*speed*seconds, 190),
+    angle: magnitude ? Math.atan2(ny, nx) : previous.angle
+  };
+}
+const edgeShip = {x:419.5, y:0, angle:0};
+console.log(nextShip(edgeShip, {x:1,y:0}, 1/60));  // x 到 420
+console.log(nextShip(edgeShip, {x:0,y:0}, 1/60));  // 保持 419.5
+</code></pre>
+<p>向右一步本来要走到 421.75，经裁切后只到 420。下一步继续向右仍是 420。改成向左立即可以离开边界。若把“撞边”错误地实现为整局 phase=paused，下一个向左输入也会被状态机拦住。问清楚边界是“拒绝越界的一部分位移”还是“触发一个终局事件”，你才能知道该调整数值还是改变阶段。这类区分在拖动表单滑块和控制三维相机移动范围时同样常见。</p>
+<h2 id="section-4">决定这一局的唯一时间线</h2>
+<p>现在把移动、拾取、碰撞、倒计时和返港组合起来。构造每步流程时，先把 <strong>读取旧状态</strong> 和 <strong>按新时刻判断</strong> 分清。出生时的碎片位置由 t=0 决定；经过一步后，玩家和碎片双方都要以 t+dt 的状态参与离散碰撞。如果玩家用新船位，而障碍物却从上一张屏幕截图里取旧位置，就会产生一帧相位差。高速度或低刷新时尤其明显。页面可以选择把画面作平滑插值，规则依旧使用模拟空间的同一时刻。</p>
+<p>这一关生成第 i 块碎片的世界 x 为 −241 + i×54，纵向位置为 sin(i×2.3 + t×0.65)×126。对第 0 块，t=0 时 y=0；经过 1/60 秒，角度增加约 0.010833 弧度，y 约为 1.365。若误以为 sin 接收角度制或把时间传成毫秒，y 会一下跳到很远的位置。用这个单块、单步的数字先确认运动，再打开全部碎片的碰撞。半径取 8+i%4，船的碰撞核心取 6，因此第 0 块的中心距离门槛是 14。这个门槛与画面上红色轮廓的某个像素无关；在关闭后处理或改变画布像素比后，规则保持一致。</p>
+<p>为了看清同一步多个条件为真时发生什么，可把最终判定摘出来测试。函数接受的是已经计算好的布尔值和数量；它对几何细节一无所知。若这一步恰好收最后一枚，collectedCount 必须来自新数组，不能拿上一帧 UI 上的文字推断。</p>
+<pre><code class="language-js">function decidePhase(remaining, hitRock, collectedCount, total, insideDock) {
+  if (remaining &lt;= 0 || hitRock) return &#39;lost&#39;;
+  if (collectedCount === total &amp;&amp; insideDock) return &#39;won&#39;;
+  return &#39;playing&#39;;
+}
+console.table([
+  [10,false,2,3,true],
+  [10,false,3,3,false],
+  [10,false,3,3,true],
+  [0,false,3,3,true],
+  [10,true,3,3,true]
+].map(args =&gt; ({inputs:JSON.stringify(args),result:decidePhase(...args)})));
+</code></pre>
+<p>前两行各缺一个成功条件，第三行成功，后两行虽然到达港口且收齐，仍然判负，因为规则给超时或撞击更高优先级。这里用早返回表达优先级很自然。若把它写成三个独立 if，每个都能给 phase 赋新值，代码顺序就会不知不觉变成隐藏规则。产品后来改成“最后一刻返港有效”，要调整优先级并增加刚好同时发生的用例；只玩一局顺利通关几乎验证不到该条件。</p>
+<h2 id="section-5">一步里先做什么，后做什么</h2>
+<p>如果同一步既碰到最后一枚能源又碰到碎片，结局是什么？渲染顺序回答不了规则问题。翻开 <code>update</code>，顺次执行：</p>
+<ol>
+<li>检查阶段。只有 playing 允许推进；暂停和终局直接返回已有世界。</li>
+<li>根据输入算新船位，限制在世界边界内。将模拟时间增加 dt，以新的时刻计算碎片的位置。</li>
+<li>用新船位检测能源，已存在于 collected 的 id 跳过。能源拾取半径 22，检测的是两中心的欧氏距离。</li>
+<li>超时或碰撞优先判负；其余情况，若能源齐全且距停靠区不超过 30，判赢。</li>
+<li>返回下一个世界。HUD 只读取这个结果，绘图也读取它，能避免“计分牌说成功，下一帧世界却已经判负”。</li>
+</ol>
+<p>在关卡规则中，船的位置用世界单位，小碎片以几何近似圆参与碰撞，船用半径 6 的核心区域。船尖还有一小段装饰。两者视觉上擦过但核心还没相撞是当前手感的选择。若换成长条形障碍并要求精确碰撞，须改变碰撞形状；调整画布像素比并不会提高几何判定精度。</p>
+<h2 id="section-6">把关卡规则从 GPU 隔离出来测试</h2>
+<p>从游戏页面控制台执行下面几行。先选 t=1，因为该时刻三处能源都与碎片有足够间隙。这一步很重要：若目标用例只检验拾取，却把船传送到一颗恰好飞来的碎片上，就会在测试别的问题。</p>
+<pre><code class="language-js">const {newWorld, update, ENERGY, DOCK} = await import(&#39;./world.js&#39;);
+let w = {...newWorld(), time:1};
+for (const [x,y] of ENERGY) {
+  w = update({...w,ship:{x,y,angle:0}}, {x:0,y:0}, 0);
+  console.log(w.collected, w.phase);
+}
+w = update({...w,ship:{x:DOCK[0],y:DOCK[1],angle:0}}, {x:0,y:0}, 0);
+console.log(w.phase); // won
+</code></pre>
+<p>用 dt=0 是有意控制变量：你传入一个明确位置，纯函数只需回答“在这一时刻会发生什么”。同一个能源上再更新一次，收集数仍只增一次。在项目根目录运行 <code>node tools/check-world.mjs</code> 可重做这些断言，也包含碰撞、超时、暂停与刷新率检查。</p>
+<h3>从出生点验证整条航线</h3>
+<p>单点测试能隔离拾取或碰撞，却不能证明关卡从出生点可通关。测试脚本还会读取<a href="../tools/flight-record.json">一段真实可执行的方向记录</a>。每一行是横向输入、纵向输入、持续的固定步数。例如第一条 <code>[1,1,42]</code> 表示右上飞 42 步，共 0.7 秒，并经过正常的归一化、碰撞和拾取逻辑。从 newWorld 开始回放，收集顺序为 0、1、2，模拟时间 9.30 秒时返港获胜。下图按每段输入的实际终点绘制。若你改了速度或碎片运动规律，旧航线不一定仍然安全，这正是回归测试能告诉你的信息。</p>
+<figure><a href="../figures/20-flight.svg"><img loading="lazy" src="../figures/20-flight.svg" alt="只输入方向、不传送飞船得到的一条完整回收与返港航线"></a><figcaption>只输入方向、不传送飞船得到的一条完整回收与返港航线</figcaption></figure>
+<h2 id="section-7">用一次游戏动作更新两种视图，避免 UI 偷走规则</h2>
+<p>收集一枚能源时，画面上的菱形应消失，计分牌应增加。直觉的写法是在指针或碰撞回调里直接删掉 Mesh，同时查找 DOM 把分数加一。想想三种需要重做画面的场合：窗口改变尺寸、切换渲染器、上下文恢复。若唯一的收集记录残存在被删掉的 Mesh 和某段文字上，新渲染器就不知道哪个 id 要跳过。更可靠的因果链是“世界存 ID → 生成帧时跳过 ID → HUD 读取同一个数组的长度”。把 <code>world.collected</code> 保存成 JSON 就能重新画出相同的剩余能源，无需知道刚才是玩家拿走它，还是从存档里恢复这一步。</p>
+<p>控制台可以在完全相同的起始世界上只改变一项输入，再比较两份场景组。打开<strong>第 20 章游戏页</strong>，执行：</p>
+<pre><code class="language-js">const {newWorld, update, ENERGY} = await import(&#39;./world.js&#39;);
+const {sceneFrame} = await import(&#39;./scene.js&#39;);
+const w0 = {...newWorld(), time:1, ship:{x:ENERGY[0][0], y:ENERGY[0][1], angle:0}};
+const w1 = update(w0,{x:0,y:0},0);
+function inspect(world) {
+  const frame = sceneFrame(world,20,2);
+  const items = frame.groups.find(([name]) =&gt; name === &#39;energy&#39;)[1];
+  return {
+    score:world.collected.length,
+    ids:JSON.stringify(world.collected),
+    countInScene:items.length,
+    centers:items.map(item =&gt; [item.x,item.y].join(&#39;,&#39;)).join(&#39; | &#39;)
+  };
+}
+console.table([inspect(w0),inspect(w1)]);
+</code></pre>
+<p>第一行有三个能源实例、score 为 0；第二行有两个实例、score 为 1。还可以做一条更强的断言：两个组的数量加上已收集数量应当等于关卡初始总数，除非产品规则允许能源在局中动态生成或销毁。这个等式把数据错误缩小到一段管线：若世界数组正确、场景数量没变，故障在生成可见组；若场景数量已减而仍留一个金色图标，查渲染器实例 count 是否重置；若画面正确而 HUD 不变，查 DOM 写入的来源。三个地方都出现过“模型没更新”的表述，能拆成三项观测就可以独立排查。</p>
+<h3>写一份能够倒回上一步的记录</h3>
+<p>游戏的输入很多，调试只靠随机操作会遇到“失败以后我也忘了怎么走到这里”。短期记录最后几步即可把故障固定下来。以下代码将某一小段变更记录为普通数组；为了清晰，只保存关键字段，而非每一帧装有顶点的缓冲区。</p>
+<pre><code class="language-js">const records = [];
+let w = {...newWorld(), time:1, ship:{x:-200,y:90,angle:0}};
+for(let step=1; step&lt;=8; step++) {
+  const before = w;
+  w = update(before, {x:1,y:0}, 1/60);
+  records.push({
+    step, x:w.ship.x,
+    energyBefore:before.collected.length, energyAfter:w.collected.length,
+    added:w.collected.filter(id=&gt;!before.collected.includes(id)).join(&#39;,&#39;),
+    phase:w.phase
+  });
+}
+console.table(records);
+</code></pre>
+<p>离第一枚能源的初始距离为 30；每步走 2.25。第三步距离 23.25，还没有拾取；第四步距离 21，刚进入半径，added 出现 0。第五步更靠近，但同一 id 已在列表，added 重新为空。你可以算出“状态一直为 true”与“事件只发生一次”的区别。想播放拾取音效时，以 added 的边沿为触发条件，就只会响一次。若把“距离小于半径”作为每帧触发，声音会连续叠加；若把音效直接写进纯 update，回放一段用于检查的历史也会发声，还可能在固定步补算时把若干声音不加区别地挤成一团。较好的边界是规则产生带步号的事件，音频、HUD 和记录器分别消费。这个设计思路同样适用于库存扣减后只发一封通知。</p>
+<h2 id="section-8">碰撞调试时为什么不读取画布像素？</h2>
+<p>第 9 章学过读取像素；现在用户说“飞船撞到红色就输”，有理由停一下问，是否应采样飞船中心下的颜色。理论上可在某些玩法中这么做，不过本局规则要求换渲染器、降低分辨率、暂停灰度时碰撞仍然一致。颜色受抗锯齿、混合、灯光和后处理影响；同一个红色像素未必属于危险物体；每步读回像素还可能迫使渲染管线同步。规则已经拥有每个物体的中心和半径，用数学距离能直接回答问题。反之，如果真实需求是“用户点击的是哪一个经复杂变形后渲染的可见对象”，CPU 上难以复现几何，独立绘制对象 ID 再读一个像素才有明确价值。判断依据是你希望返回<strong>世界逻辑结果</strong>还是<strong>最终视图里的可见对象</strong>。</p>
+<p>再看碰撞时间。按下暂停时，世界和危险物停止，UI 仍可以继续响应。若碎片由 JS 的墙钟 <code>Date.now()</code> 在渲染器里决定位置，而碰撞使用冻结的 world.time，恢复后画面上的红块和真实危险区域会分离。验证的方法是暂停前记录第一个碎片中心，再等待五秒只重画同一快照；若两次几何中心不同，就查绘制函数读取了哪些世界以外的可变数据。要实现装饰闪烁可以使用单独呈现时钟，但必须确保碰撞不依赖该装饰。数学函数本身可以很简单，关键是它的自变量和状态属于哪一层。</p>
+<h2 id="section-9">需求变更带做：把“碰到立即结束”改成一次护盾</h2>
+<p>先设计规则，别急着在 if 里改 <code>lost</code>。新设两个量：剩余护盾次数和无敌截止的模拟时间。为什么需要第二项？60 Hz 的更新中，船停在一块碎片内至少好几步；若第一步刚扣盾，第二步立刻无盾判负，玩家几乎感知不到防护。模拟时间用于无敌窗口，意味着暂停期间不会消耗无敌时长。若设计者希望暂停也会消耗，就得换一个时钟来源。</p>
+<p>在 <code>world.js</code> 的练习副本给 newWorld 增加 <code>shield:1</code> 和 <code>immuneUntil:0</code>。在 update 中，从原来的 let phase 开始，一直到 const trail 之前，整段替换成下面代码。示例已保留原来的 ENERGY.forEach，所以不用再粘贴一次拾取循环。shield、immuneUntil 和 phase 放在 if (rules) 外面，拾取、碰撞和终局放在里面。返回世界时加入这两个护盾字段。注意这一点：如果只定义局部变量却忘记放入返回值，下步会丢失护盾记录。</p>
+<pre><code class="language-js">let shield = world.shield;
+let immuneUntil = world.immuneUntil;
+let phase = &#39;playing&#39;;
+if (rules) {
+  // 原来的拾取逻辑保留在这里，再判断障碍和终局。
+  ENERGY.forEach(([x,y], id) =&gt; {
+    if (!collected.includes(id) &amp;&amp; touches(x,y,22)) collected.push(id);
+  });
+  const hit = rocks(time).some(rock =&gt;
+    Math.hypot(ship.x-rock.x,ship.y-rock.y) &lt;= rock.radius + 6
+  );
+  if (remaining &lt;= 0) {
+    phase = &#39;lost&#39;;
+  } else if (hit &amp;&amp; time &gt;= immuneUntil) {
+    if (shield &gt; 0) {
+      shield--;
+      immuneUntil = time + 1;
+    } else {
+      phase = &#39;lost&#39;;
+    }
+  }
+  if (phase === &#39;playing&#39; &amp;&amp; collected.length === ENERGY.length &amp;&amp;
+      Math.hypot(ship.x-DOCK[0], ship.y-DOCK[1]) &lt;= 30) {
+    phase = &#39;won&#39;;
+  }
+}
+// 尾迹与 HUD 仍由原有路径更新。原函数末尾使用：
+// return {ship,time,remaining,phase,collected,trail,shield,immuneUntil};
+</code></pre>
+<p>现在写三次验收。第一次在 t=1 的碎片中心，盾数从 1 到 0，阶段仍是 playing，无敌结束时间为 2。第二次在 1.4 时，将船再次放到此刻碎片中心，若仍在 playing 说明防护真正跨越了多个模拟步；若误把截止时间保存在渲染器或 DOM，世界函数的测试会立刻暴露。第三次在 2.0 放到相同关系的位置，此时等号属于“无敌结束”，应判负。让 tested time 完全可控，比用 setTimeout 等一秒后检查稳定得多。还有一个设计细节：若玩家耗盾的同一刻也达成返港条件，这段实现允许胜利；若要扣盾后禁止当步返港，就需要在规则中显式写出。学习的重点在于你能从一条看似模糊的需求推导出哪些边界必须被规定。</p>
+<h2 id="section-10">换一个行业再选工具</h2>
+<p>网页画板允许用户框选多个对象，锁定对象不能删除，删除动作可撤销。这里也有对象集合、离散命令和可视化。先试着回答：按 Delete 应检查像素还是对象状态？清空画布就等于删除对象吗？撤销要保存什么？从本章可以迁移的答案是：选中与锁定属于文档模型，删除应先基于模型判断有效对象；清除绘图缓冲只删除本帧像素，下一次依文档渲染会全部回来；要撤销，应保存能恢复顺序和属性的模型记录或可逆操作。你现在遇到“要用 WebGL 的哪个 API 删除一颗能源”的问题，应先想到它也许是一个世界状态操作。读完第 24 章后再看这道题，框架中的 mesh.count、对象可见性和 dispose 都有用，但它们各自回答完全不同的问题。</p>
+<h2 id="section-11">重开为什么只替换世界</h2>
+<p>把 <code>newWorld()</code> 想成一局游戏的初值，把 <code>createNative(canvas)</code> 想成打开这台绘图设备。按 R 执行 <code>fresh()</code>，它创建新世界，清零时间余额和上一帧时间戳。现有 program、VAO、纹理、DOM 监听和 RxJS 主订阅继续服务下一局。反复重建输入订阅却遗漏退订会造成一种隐蔽故障：按一次 P，两个监听器各执行一次，画面像是根本没暂停。用“重开三次，按一次 P，船位和倒计时都冻结”可以查到它。</p>
+<figure><a href="../figures/20-states.svg"><img loading="lazy" src="../figures/20-states.svg" alt="游戏阶段与触发转换的事件，重开回到新的 playing 世界"></a><figcaption>游戏阶段与触发转换的事件，重开回到新的 playing 世界</figcaption></figure>
+<p><strong>自己验证</strong>　先收一枚能源再按 P，记下剩余秒数。等五秒恢复，数字应从暂停时继续。随后点 R，能源归零。第 20 章暂停仅显示状态，灰度效果在下一章引入。</p>
+<p><strong>新的边界题。</strong> 调小护盾无敌时长后，如何证明连续两步命中的是同一块碎片，还是刚好跨过两块交叠的碎片？将命中日志从布尔值改为包含危险物 ID 和模拟步号的记录，再比较两步的集合。若需求是每块碎片每次穿越只扣一次，单个全局截止时间无法区分不同碎片，需要保存本步与上步重合对象的身份集合，计算“刚进入”的差集。这个需求只有在新碎片应能立刻造成伤害时才值得额外状态。</p>
+<h3>用“删除以后再撤销”检查资源所有权</h3>
+<p>把练习再推进一步。假设多个飞船共用同一份几何数据，玩家删除其中一艘后还能撤销。你需要分别考虑三种寿命：玩家何时看不见这艘船；场景对象何时不再参与绘制；共同使用的顶点数据何时可以释放。若删除一艘就销毁共享缓冲，余下的船可能一起消失；若只把这一艘改成透明度零，渲染器可能仍为它提交实例，碰撞系统也可能仍认为它存在。对小规模游戏，先从实体列表中移除相应身份，并把可逆的世界记录保存在撤销栈里；共享形状保留到整个场景不再使用。这个方案让撤销只需恢复一条对象记录，下帧渲染器就能再次画出它。</p>
+<p>怎样把这条设计变成测试？创建三个共享形状但身份不同的对象甲乙丙，删除乙后断言世界中只有甲丙、绘制批次里有两个姿态、两者仍能显示；随后撤销，要求出现三个独立姿态，拾取和碰撞的身份关系不串号。若用数组下标直接当作永久身份，删除中间一项会让丙占据乙以前的下标，旧撤销记录可能恢复错对象。本项目能源表在整局中顺序固定，下标才是稳定身份。迁移到支持增删和排序的编辑器时，应为每个对象分配独立 ID，将顺序和身份分别保存。此时原先“数组下标即可”的知识有了明确适用边界。</p>
+<p>最后用同一条因果链复查护盾练习。无敌时间内你可以让船闪烁提示玩家，但闪烁只属于表现。假设玩家将画面切到后台恢复，第一帧恰好处于“船体不可见”的闪烁半周期，船仍能在规则里移动。如果你把不可见理解成实体已经移除，可能导致恢复后所有危险物都无法命中玩家。合适的诊断顺序是先查看世界快照的护盾数和截止时刻，再比较同一个模拟时刻的碰撞判定，最后查看透明度。模型、业务事件和像素代表三类可观察的事实，调试时每次选择与问题相符的那一个。全部判断都能在纸面用状态推出来，再让画面替你验证。</p>
+<p><strong>最后一个反问。</strong> 玩家看到的是灰色碎片时，拾取规则是否应该改变？除非规则明确把“处于灰度模式”定义为新的玩法，否则应继续用同一世界坐标和身份表做判断。这个答案可直接用传入相同世界快照、分别开启和关闭后处理的两次运行验证。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">怎样构造能重复判定的一次碰撞？</a></li><li><a href="#api-topic-2">多个规则同时成立，由哪一层给出唯一结果？</a></li></ul></details>
+<h3 id="api-topic-1">怎样构造能重复判定的一次碰撞？</h3>
+<p>本章主要接口都是项目函数，可以只载入 world.js 运行。坐标、半径、速度均以同一世界尺度表示，显示像素不会进入参数。</p>
+<table>
+<thead>
+<tr>
+<th>项目或语言接口</th>
+<th>参数、返回与可验证的边界</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>newWorld() → World</code></td>
+<td>提供新的 ship、collected 和 trail，起点 (-320,-25)，倒计时 65 秒，phase 为 playing。每次运行新案例重新调用；若从旧对象展开，单独替换要改变的嵌套对象。</td>
+</tr>
+<tr>
+<td><code>update(world, input:{x,y}, dt:number, rules=true) → World</code></td>
+<td>输入是方向，dt 是本步模拟秒数，rules 是关卡开关。playing 时返回新快照；paused/won/lost 时原样返回旧引用。试验台传 dt=0 只判断当前几何关系，也能拾取和判胜负。正式游戏传 STEP=1/60。rules=false 仍移动、计时、记录尾迹，仅绕过倒计时扣减及关卡判定。</td>
+</tr>
+<tr>
+<td><code>rocks(timeSeconds) → Array&lt;{x,y,radius}&gt;</code></td>
+<td>每次按时刻生成一组世界坐标，无需上一帧的碎片对象。规则用 time=旧 time+dt。工作台将船放到 <code>rocks(1)[0]</code> 再用同一时刻判定；若 dt 不为 0，要计入碎片在该步的移动。</td>
+</tr>
+<tr>
+<td><code>Math.hypot(dx,dy) → number</code>、<code>Math.atan2(y,x) → radians</code>、<code>Math.sin(angle) → number</code></td>
+<td>hypot 返回与输入同单位的欧氏长度；归一化方向前判断长度为零。atan2 先 y 后 x，向上约为 π/2；无输入保留旧朝向。碎片高度用 sin(相位+模拟秒×角速度)×振幅。传毫秒会使障碍在相邻步突跳。</td>
+</tr>
+<tr>
+<td><code>touches(x,y,radius) → boolean</code></td>
+<td>正式版 update 的局部函数，读取本步的新船心；阈值包含等号。能源 r=22、港口 r=30、碎片 r=碎片半径+6。用于两个圆碰撞时比较半径和；若需求由两中心距离决定，直接传业务阈值。</td>
+</tr>
+<tr>
+<td><code>arr.slice() → Array</code>、<code>ids.includes(id) → boolean</code>、<code>ids.push(id) → number</code>、<code>arr.some(test) → boolean</code></td>
+<td>slice 在这里复制 ID 数组；includes 阻止同一能源重复入账；push 改写新数组并返回长度，不能把这个返回值当作 collected；some 在第一个命中时停止。正式版用能源表索引作 ID。若允许表内重新排序，应改用稳定 ID。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">多个规则同时成立，由哪一层给出唯一结果？</h3>
+<ul>
+<li>讲解用的 <code>collectNearby(ship,energyCenters,previousIds,radius) → number[]</code> 传位置对象、中心坐标对数组、已收集的索引数组和非负世界半径，返回一份更新后的索引数组。对原点传 (16,16) 与半径 22 应未命中；这例能揭露把圆写成矩形的错误。</li>
+<li>讲解用的 <code>nextShip(previous,direction,seconds) → {x,y,angle}</code> 根据归一化方向先走再裁切，限制的是船心。用 x=419.5 向右走一步，结果为 420。练习把船改成有半宽的货车时，需要先决定允许车心走到哪里。</li>
+<li>讲解用的 <code>decidePhase(remaining,hitRock,collectedCount,total,insideDock) → &#39;playing&#39;|&#39;won&#39;|&#39;lost&#39;</code> 接收扣减后的剩余秒数、碰撞布尔值、两个整数计数及停靠布尔值。正式版在 update 内按同一顺序分支。传 (0,false,3,3,true) 应判 lost。这项判断完全不需要 GPU 或 DOM。</li>
+<li>正式版 <code>togglePause(world) → World</code> 在 playing 和 paused 之间返回浅拷贝，遇到终局原样返回；<code>fresh():void</code> 是 main.js 私有控制函数，以 newWorld() 替换世界并复位时钟，复用已建资源。渲染帧读 collected、remaining 和 phase；HUD 的 <code>Math.ceil(remaining)</code> 返回向上取整的显示秒数。拿 0.001 秒试验：HUD 仍显示 1，下一模拟步才判超时。<a href="../game/world.js">游戏规则</a> · <a href="../labs/walkthrough/20.js">可重复边界用例</a> · <a href="https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-math-object">ECMAScript 数学函数</a></li>
+</ul>
+</article><div class="pager"><a href="19.html">← 19　一秒走多远：把模拟时间从显示帧率中分出来</a><a href="21.html">21　一千颗星、相机跟随和暂停灰度 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

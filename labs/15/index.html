@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>把第一遍的像素交给第二遍</title>
+<style>*{box-sizing:border-box}body{max-width:920px;margin:36px auto;padding:0 18px;background:#f4f3ec;color:#16252b;font:16px/1.6 system-ui,sans-serif}h1{font-size:clamp(24px,4vw,40px)}.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}select,button{font:inherit;color:inherit;background:white;border:1px solid #809899;padding:5px 10px;border-radius:5px}button:disabled{opacity:.5}canvas{display:block;width:100%;height:auto;aspect-ratio:2 / 1;background:#101e28}pre{white-space:pre-wrap;background:#e4eae6;padding:12px;overflow-wrap:anywhere}</style>
+<main><h1>把第一遍的像素交给第二遍</h1><div class="controls"><label>第二遍 <select id="effect"><option value="0">原图</option><option value="1">灰度</option><option value="2">横向差分</option></select></label><label>第一遍分辨率 <select id="scale"><option>1</option><option>0.5</option><option>0.25</option></select></label><button id="narrow">切换画布宽度</button></div><canvas aria-label="把第一遍的像素交给第二遍"></canvas><pre id="status" aria-live="polite"></pre></main>
+<script type="module">
+const canvas = document.querySelector('canvas');
+const status = document.querySelector('#status');
+const gl = canvas.getContext('webgl2', {antialias:false, alpha:false});
+if (!gl) { status.textContent='未能创建 WebGL 2 上下文。请检查浏览器图形支持。'; throw Error(status.textContent); }
+function program(vertex, fragment) {
+  const p=gl.createProgram();
+  for (const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const s=gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\n'+source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  return p;
+}
+function resizeCanvas() {
+  const ratio=window.devicePixelRatio || 1;
+  const w=Math.max(1,Math.round(canvas.clientWidth*ratio));
+  const h=Math.max(1,Math.round(canvas.clientHeight*ratio));
+  if(canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }
+}
+
+const screenVS=`out vec2 uv;
+void main(){
+  vec2 corner=vec2((gl_VertexID==1)?2.:0.,(gl_VertexID==2)?2.:0.);
+  uv=corner; gl_Position=vec4(2.*corner-1.,0.,1.);
+}`;
+const scene=program(screenVS,`precision highp float;
+in vec2 uv; out vec4 color;
+void main(){
+  float tile=mod(floor(uv.x*12.)+floor(uv.y*6.),2.);
+  vec3 c=mix(vec3(.08,.15,.23),vec3(.13,.34,.39),tile);
+  if(distance((uv-vec2(.37,.5))*vec2(2.,1.),vec2(0))<.29) c=vec3(1.,.55,.22);
+  if(abs(uv.y-.16-.56*uv.x)<.024) c=vec3(.46,1.,.8);
+  color=vec4(c,1);
+}`);
+const post=program(screenVS,`precision highp float;
+in vec2 uv; uniform sampler2D source; uniform int mode; out vec4 color;
+void main(){
+  vec3 c=texture(source,uv).rgb;
+  if(mode==1) c=vec3(dot(c,vec3(.2126,.7152,.0722)));
+  if(mode==2){
+    vec2 stepUV=1./vec2(textureSize(source,0));
+    c=min(vec3(1),4.*abs(texture(source,uv+vec2(stepUV.x,0.)).rgb-c));
+  }
+  color=vec4(c,1);
+}`);
+const texture=gl.createTexture(), target=gl.createFramebuffer();
+const sampler=gl.getUniformLocation(post,'source'), mode=gl.getUniformLocation(post,'mode');
+const scale=document.querySelector('#scale'), effect=document.querySelector('#effect');
+gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texture);
+for(const pname of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,pname,gl.NEAREST);
+for(const pname of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,pname,gl.CLAMP_TO_EDGE);
+gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+let w=0,h=0;
+function draw(){
+  resizeCanvas();
+  const tw=Math.max(1,Math.round(canvas.width*Number(scale.value)));
+  const th=Math.max(1,Math.round(canvas.height*Number(scale.value)));
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+  if(w!==tw || h!==th){
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+      status.textContent='离屏目标不完整';return;
+    }
+    w=tw;h=th;
+  }
+  gl.bindTexture(gl.TEXTURE_2D,null);
+  gl.viewport(0,0,w,h); gl.useProgram(scene); gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,canvas.width,canvas.height); gl.useProgram(post);
+  gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(sampler,0);gl.uniform1i(mode,Number(effect.value));
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  status.textContent='离屏 '+w+' × '+h+'　画布 '+canvas.width+' × '+canvas.height+'　颜色附件 '+(4*w*h).toLocaleString()+' 字节';
+}
+scale.onchange=effect.onchange=draw;
+document.querySelector('#narrow').onclick=()=>{canvas.style.width=canvas.style.width==='65%'?'100%':'65%';draw();};
+new ResizeObserver(draw).observe(canvas);draw();
+
+</script></html>

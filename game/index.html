@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星港回收 · WebGL 2 实验室</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<nav><a href="../index.html">← 返回教程</a><span id="mode"></span></nav>
+<header><div><h1>星港回收</h1><p id="mission">收集三枚金色能源，绕开珊瑚红碎片，返回青色停靠环。</p></div>
+<div class="hud"><div><small>能源</small><strong id="score">0 / 3</strong></div><div><small>剩余秒数</small><strong id="time">65</strong></div></div></header>
+<div class="screen"><canvas id="sky" aria-label="星港游戏画面"></canvas><output id="state"></output></div>
+<div class="controls"><button id="pause">暂停 / 继续（P）</button><button id="restart">重新开始（R）</button><label>实现 <select id="engine"><option value="native">原生 WebGL 2</option><option value="three">Three.js</option></select></label></div>
+<p id="help">方向键或 WASD 移动。金色菱形可回收，青色双环为起点与终点。</p>
+<div class="panel"><label>星点 <input id="stars" type="range" min="10" max="1000" step="10" value="400"><output id="count">400</output></label>
+<label><input id="batch" type="checkbox" checked>合批绘制</label>
+<label><input id="post" type="checkbox" checked>离屏后处理</label>
+<label id="orbitLabel">停靠舱视角 <input id="orbit" type="range" min="0" max="6.28" step=".01" value=".55"></label>
+<button id="context">模拟上下文丢失并恢复</button></div>
+<footer><output id="metrics"></output><span id="position"></span></footer>
+</main>
+<script src="vendor/rxjs.umd.min.js"></script><script type="module" src="main.js"></script></html>

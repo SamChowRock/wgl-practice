@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 · 画布、上下文与第一帧</title>
+<style>
+*{box-sizing:border-box}body{margin:2rem auto;padding:0 1rem;max-width:48rem;font:16px/1.6 system-ui;color:#17343e;background:#f7faf7}h1{font-size:1.6rem}canvas{width:100%;aspect-ratio:2/1;display:block}label{display:block;margin:1rem 0}input{vertical-align:middle}pre{white-space:pre-wrap}#report{padding:.8rem;background:#e3eeeb}
+</style>
+<h1>01　画布、上下文与第一帧</h1>
+<canvas aria-label="WebGL2 实验画布"></canvas>
+<label>画布右侧的清屏区域（%） <input id="slider" type="range" min="10" max="100" step="1" value="60"> <output></output></label>
+<label><input id="fault" type="checkbox"> 故障实验 · 把 CSS 宽高当作 viewport 像素</label>
+<p id="report" aria-live="polite"></p>
+<script>
+const canvas = document.querySelector('canvas');
+const slider = document.querySelector('#slider');
+const fault = document.querySelector('#fault');
+const report = document.querySelector('#report');
+const gl = canvas.getContext('webgl2');
+if (!gl) {
+  report.textContent = '此浏览器未能创建 WebGL2 上下文。';
+  throw new Error(report.textContent);
+}
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+}
+
+function clearFrame() {
+  gl.clearColor(0.04, 0.09, 0.15, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+function render() {
+  resize();
+  clearFrame();
+  const value = Number(slider.value);
+  const broken = fault.checked;
+  document.querySelector('output').textContent = slider.value;
+  const width = gl.drawingBufferWidth;
+  const height = gl.drawingBufferHeight;
+  const viewportWidth = broken ? Math.round(canvas.clientWidth) : width;
+  const viewportHeight = broken ? Math.round(canvas.clientHeight) : height;
+  gl.viewport(0, 0, viewportWidth, viewportHeight);
+  // clear 不受 viewport 限制。用 scissor 把当前 viewport 的右侧标出来。
+  const left = Math.round(viewportWidth * (1 - value / 100));
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(left, 0, viewportWidth - left, viewportHeight);
+  gl.clearColor(.12, .66, .64, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.disable(gl.SCISSOR_TEST);
+  report.textContent = `CSS ${canvas.clientWidth} × ${canvas.clientHeight}；缓冲区 ${width} × ${height}；viewport ${viewportWidth} × ${viewportHeight}；裁剪框左边界 ${left} px`;
+}
+slider.addEventListener('input', render);
+fault.addEventListener('change', render);
+window.addEventListener('resize', render);
+new ResizeObserver(render).observe(canvas);
+render();
+</script></html>

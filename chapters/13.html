@@ -1,0 +1,249 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>13　半透明卡片为什么要排队</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details open><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a aria-current="page" href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/13/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="13.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>13　半透明卡片为什么要排队</h1>
+<p>把两个 div 设成半透明，改变堆叠次序会改变重叠处的颜色。WebGL 对应的操作发生在某个片元通过深度测试之后：混合器读取该像素已经保存的目标颜色，用当前片元提供的源颜色和一对系数计算新值。要让远处的玻璃透过近处的玻璃呈现，需要既知道谁先提交，又知道谁能通过深度测试。</p>
+<p>打开<a href="../labs/13/index.html">透明卡片实验</a>。蓝色矩形偏左，红色偏右，背景为完全不透明的黑。两张卡片的 alpha 均为 0.5，默认从远到近画，保持透明深度写入关闭。试着只看中心像素，在切换顺序以前先回答：蓝和红各占多少？</p>
+<figure><a href="../figures/13-lab.png"><img loading="lazy" src="../figures/13-lab.png" alt="实验实测，中心像素包含半份红和四分之一份蓝"></a><figcaption>实验实测，中心像素包含半份红和四分之一份蓝</figcaption></figure>
+<details class="inside-toc"><summary>本章小节（12）</summary><ol><li><a href="#section-1">在一张卡上搭起可以测量的工作台</a></li><li><a href="#section-2">打开混合前，写下三列预测</a></li><li><a href="#section-3">按像素跟踪两次绘制</a></li><li><a href="#section-4">用四次重绘解开“顺序”和“深度”两个开关</a></li><li><a href="#section-5">深度测试与深度写入各管哪一步</a></li><li><a href="#section-6">预乘表示换了哪一个因子</a></li><li><a href="#section-7">给卡片中部加一面挡板</a></li><li><a href="#section-8">从两张平行卡到一叠可排序的玻璃</a></li><li><a href="#section-9">一个常见的边缘问题：透明像素里面也有 RGB</a></li><li><a href="#section-10">验收：只动一种状态，让预测落到像素上</a></li><li><a href="#section-11">第二课时：给透明标注层选择正确的输出格式</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">在一张卡上搭起可以测量的工作台</h2>
+<p>先复制实验的 index.html 作为自己的工作页。保留开头的 canvas、着色器编译链接、attr、uni、pixel 以及 attr(&quot;position&quot;, ...) 那一行，把原有 draw 函数暂时替换为下面的 card、draw 定义。保留结尾的 document.oninput=draw;draw();。本节手写版先固定参数。原页的下拉框不会自动改变你在 card(...) 中写死的颜色与顺序；直到正文说“恢复实验原版”时，再回另一标签操作这些控件。这一步的目标是在两个矩形相交前，先保证一张不透明卡确实覆盖了预定像素。画布的绘图缓冲固定为 640×320；即使窗口窄到 CSS 把画布缩小，读数仍按 640×320 计算。</p>
+<pre><code class="language-js">const placeLocation = uni(&quot;place&quot;);
+const inkLocation = uni(&quot;ink&quot;);
+
+function card(x, z, rgba) {
+  gl.uniform3f(placeLocation, x, 0, z);
+  gl.uniform4fv(inkLocation, rgba);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+function draw() {
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.colorMask(true, true, true, true);
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clearDepth(1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  card(-0.22, 0.4, [0, 0, 1, 1]);
+  out.textContent = JSON.stringify([
+    pixel(160, 160), pixel(320, 160), pixel(480, 160)
+  ]);
+}
+</code></pre>
+<p>三个读数应该依次是蓝、蓝、黑。为什么在 x=160 取蓝？局部矩形的 x 介于 −0.48 和 +0.48，加位移 −0.22 后为 [−0.70,0.26]。按窗口变换 x像素 = (x裁剪 + 1) × 320，对应约 [96,403]。红卡向右移 0.22 后覆盖约 [237,544]。于是左侧 160 只见蓝、中心 320 两张都有、右侧 480 只见红。选点离边界有几十像素余量，三角形共边的填充约定不会影响判断。若三个点全黑，先修复基础绘制；此时甚至还没打开混合，调 SRC_ALPHA 没有帮助。</p>
+<p>然后在蓝卡之后插入 card(0.22, -0.4, [1,0,0,0.5])。预期中心红为 255，尽管写了 alpha=0.5：当前 BLEND 处于关闭状态，后到的红直接替换原颜色。把两行互换，中心立即变蓝。这项试验拆开了数据和操作：片元里带有 alpha 是一个事实，管线是否依据 alpha 与目标合成是另一个开关。对照上一步的 RGB，才能判定“透明从哪一行开始生效”。</p>
+<h2 id="section-2">打开混合前，写下三列预测</h2>
+<p>在 draw 里保留清屏和最后的三点取样，把原先绘制两张卡的语句整个替换为下段；这样每个颜色只提交一次。为避免测到上一轮状态，每次刷新都执行这段配置。默认的混合方程是相加，若将代码移入较大的引擎，你也可以在此显式指定 gl.blendEquation(gl.FUNC_ADD)。</p>
+<pre><code class="language-js">gl.enable(gl.BLEND);
+gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA,
+                     gl.ONE,       gl.ONE_MINUS_SRC_ALPHA);
+card(-0.22,  0.4, [0, 0, 1, 0.5]);
+card( 0.22, -0.4, [1, 0, 0, 0.5]);
+</code></pre>
+<p>blendFuncSeparate 有四个实参，前两个分别乘源与目标的 RGB，后两个分别乘源与目标的 alpha。SRC_ALPHA 中的“源”指<strong>当前正在写入的片元</strong>。一张蓝卡送来 alpha=0.5 时，它的目标是清屏留下的黑。红卡到来时，目标已换成“蓝卡与背景的合成结果”。浏览器不会保存之前的卡片列表等你事后调顺序，同一像素通常只保留上次合成结果。因而讨论层叠时，最好画出每次 draw 前后的数值，而非只给每个物体贴个半透明标签。</p>
+<table>
+<thead>
+<tr>
+<th>取样列</th>
+<th>蓝提交后 RGB</th>
+<th>红提交后 RGB</th>
+<th>做一次独立检查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>160</td>
+<td>(0,0,0.5)</td>
+<td>(0,0,0.5)</td>
+<td>红矩形的范围不包含该列</td>
+</tr>
+<tr>
+<td>320</td>
+<td>(0,0,0.5)</td>
+<td>(0.5,0,0.25)</td>
+<td>红透过率 0.5，乘到已有蓝上</td>
+</tr>
+<tr>
+<td>480</td>
+<td>(0,0,0)</td>
+<td>(0.5,0,0)</td>
+<td>该列只受到红影响</td>
+</tr>
+</tbody></table>
+<p>把这张表放在控制台旁，在第二次 card 后调用 pixel。如果右侧的红约为 128 而中心也是纯红约 128，源颜色表示很可能成立；此时要检查蓝是否先被写入，以及中心是不是实际覆盖区。反过来，若右侧和中心的红都约 64，问题在红自身的贡献，优先检查 alpha 是否重复相乘。这是三个读点比只看截图多给出的信息。</p>
+<h2 id="section-3">按像素跟踪两次绘制</h2>
+<p>用 0 到 1 表示通道，直通 alpha 意味着片元传入的 RGB 与 alpha 独立，例如半透明红写成 (1,0,0,0.5)。常见的 source-over 合成把源 RGB 乘源 alpha，将目标 RGB 乘剩下的透过比例 1−alpha，然后相加。此处目标最初是黑色。蓝先来，得到 (0,0,0.5)；红再来，得到 (0.5,0,0) + (0,0,0.25) = (0.5,0,0.25)。转成 8 位结果接近 [128,0,64,255]。实现中的量化可能让最后一位有差异，观察各通道的比例即可。</p>
+<figure><a href="../figures/13-mix.svg"><img loading="lazy" src="../figures/13-mix.svg" alt="卡片互换顺序后只有交叠处变色"></a><figcaption>卡片互换顺序后只有交叠处变色</figcaption></figure>
+<p>用原版的顺序控件切为“近红 → 远蓝”；若在手写工作页，就互换两次 card 调用。保持深度写入关闭。先写的红被后来的蓝衰减，中间读数约为 [64,0,128,255]。左右两端始终只收到一张卡的颜色，亮度都接近一半。用这种局部比较可以分辨两类错误：如果只有交叠处变色，先检查提交顺序和遮挡；如果单张卡独占区域也变暗，就要检查 RGB 是否被 alpha 乘了两次。</p>
+<h2 id="section-4">用四次重绘解开“顺序”和“深度”两个开关</h2>
+<p>恢复实验原版，或者继续在工作版里做：清除之前 depthMask(true)，两张卡之前 enable(DEPTH_TEST)、depthFunc(LESS)，随后设置是否写深度。颜色、透明度、偏移和背景保持不动。先填中心 RGB 的预测，再分别操作四次。下表用红蓝分量写出理想浮点值，绿色恒为 0。</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>透明写深度</th>
+<th>第一次通过后深度</th>
+<th>第二次片元</th>
+<th>中心 (R,B)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>蓝 → 红</td>
+<td>关</td>
+<td>仍是 1</td>
+<td>0.3 &lt; 1，通过</td>
+<td>(0.5,0.25)</td>
+</tr>
+<tr>
+<td>红 → 蓝</td>
+<td>关</td>
+<td>仍是 1</td>
+<td>0.7 &lt; 1，通过</td>
+<td>(0.25,0.5)</td>
+</tr>
+<tr>
+<td>蓝 → 红</td>
+<td>开</td>
+<td>蓝写入 0.7</td>
+<td>0.3 &lt; 0.7，通过</td>
+<td>(0.5,0.25)</td>
+</tr>
+<tr>
+<td>红 → 蓝</td>
+<td>开</td>
+<td>红写入 0.3</td>
+<td>0.7 &lt; 0.3 不成立</td>
+<td>(0.5,0)</td>
+</tr>
+</tbody></table>
+<p>注意第一格和第三格恰好得到相同颜色。有人看到第三格“看起来对了”，就以为透明材质应该一直写深度。用第二种提交次序就能证明这条结论的适用范围很窄。在透明物体前面摆一块不透明物体，还能看到关闭<strong>整个深度测试</strong>的代价。下面从一块不透明墙开始，把“测试开但写入关”放回实际用途。</p>
+<h2 id="section-5">深度测试与深度写入各管哪一步</h2>
+<p>两张卡的裁剪坐标 w 均为 1，蓝的 z 为 +0.4，红为 −0.4，映射到窗口深度分别是 0.7、0.3。默认 LESS 测试使更小的深度胜出。维持“近红 → 远蓝”，勾选“透明物体写深度”。红片元一旦把 0.3 写入缓冲，蓝片元的 0.7 就无法通过，混合器根本收不到它。这时中心应只有半强度的红。恢复远蓝先画，又能得到第一次的红蓝组合，所以只用一种提交次序测试很容易漏掉这个问题。</p>
+<p>一帧含不透明地板和几张玻璃时，先用开启的深度测试和写入绘制所有不透明表面。接着保留深度测试，关闭深度写入，透明表面由远到近提交。位于地板后方的玻璃会被已经写入的地板深度挡住；位于前方的多张玻璃可以逐层合成。用物体中心排序适合本例两个平行平面，若透明曲面交叉，单一对象顺序无法同时满足所有像素，需要拆分几何或采用更专门的透明算法。</p>
+<pre><code class="language-js">gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND);
+gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA,
+                     gl.ONE,       gl.ONE_MINUS_SRC_ALPHA);
+gl.depthMask(false);
+// 从远到近绘制透明表面
+gl.depthMask(true);
+</code></pre>
+<p>最后一行会影响下一帧。深度写入掩码也约束清深度，若上一轮留下 false，又直接调用 clear，前一帧的深度可能残留。实验在清除前显式恢复 true。分开指定 alpha 通道的混合因子，则可得到 A_new = A_src + (1−A_src) A_dst。背景 alpha 已是 1，所以此例合成后的 alpha 仍为 1，页面背景不会参与本次像素计算。</p>
+<h2 id="section-6">预乘表示换了哪一个因子</h2>
+<figure><a href="../figures/13-alpha.svg"><img loading="lazy" src="../figures/13-alpha.svg" alt="预乘色和混合因子配对时得到同样的半亮红"></a><figcaption>预乘色和混合因子配对时得到同样的半亮红</figcaption></figure>
+<p>选“预乘 + 匹配因子”。着色器接到的红色已是 (0.5,0,0,0.5)，源 RGB 系数改用 ONE，目标仍乘 ONE_MINUS_SRC_ALPHA。结果与正确的直通模式相同。选“预乘 + 再乘一次”则给预乘值再乘 0.5，独占的红区只剩 0.25。两种数据表示各有匹配公式，因此先问美术资源和着色器究竟交给混合器哪种值，再决定 blendFuncSeparate。贴图上传时的 UNPACK_PREMULTIPLY_ALPHA_WEBGL 和浏览器把透明 canvas 合成到网页时的上下文选项 premultipliedAlpha 分属不同阶段。本实验没有纹理，画布的 alpha 选项为 false，将变量限定在片元到帧缓冲的混合这一段。</p>
+<p><strong>独立练习。</strong> 在源码中保持蓝卡 alpha = 0.5，将红卡改为 0.25。两张卡仍从远到近画在黑色上。请先手算中心结果，再分别用直通与预乘两种匹配模式验证。若仅改变传给 uniform4f 的第四个参数，哪种模式会出错？</p>
+<p><strong>核对。</strong> 蓝先画出 0.5。红到来后红通道为 0.25，蓝通道为 0.5 × 0.75 = 0.375，8 位近似 [64,0,96,255]。可在循环内写 <code>const a = r === 1 ? .25 : .5</code>，然后令 <code>s = mode === 0 ? 1 : a</code>，并将 uniform4f 最后一个参数改为 a。若只改第四项，预乘模式仍传入 0.5 的红分量，会把红色画得过亮。</p>
+<h2 id="section-7">给卡片中部加一面挡板</h2>
+<p>在工作版 draw 中，清屏后先关闭 BLEND，打开 DEPTH_TEST 和深度写入。在上面已经能画两张卡的手写副本中，将 vertex 字符串里的 position+place.xy 换为 position*extent+place.xy，在同一份顶点源码的 main 之外新增 uniform vec2 extent，然后保存刷新以重新链接。沿用现成的 uni 帮助函数查询新位置。extent=(1,1) 保持已有几何；extent=(0.2,1) 得到中央窄墙。无需为每张卡复制顶点，VAO 与颜色程序都能复用。把描画部分换成下列顺序：</p>
+<pre><code class="language-js">gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LESS);
+gl.depthMask(true);
+gl.disable(gl.BLEND);
+gl.uniform2f(uni(&quot;extent&quot;), 0.2, 1);
+card(0, 0, [0, 0.8, 0, 1]);       // 墙的窗口深度 0.5
+
+gl.uniform2f(uni(&quot;extent&quot;), 1, 1);
+gl.enable(gl.BLEND);
+gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA,
+                     gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+gl.depthMask(false);
+card(-0.22,  0.4, [0, 0, 1, 0.5]); // 蓝在墙后
+card( 0.22, -0.4, [1, 0, 0, 0.5]); // 红在墙前
+gl.depthMask(true);
+</code></pre>
+<p>墙覆盖 x∈[−0.096,+0.096]，对应约第 289 至 350 列。中心的蓝片元深度为 0.7，被墙挡住；红为 0.3，通过且与绿色墙混合。预期中心为 (0.5,0.4,0)，8 位 RGB 约 [128,102,0]。再取第 270 列，那里仍在两卡交集内，却已落在墙外，应该回到红蓝混合色。这次查验同时证明两个事实：深度测试读取了先前的不透明深度，颜色混合读取了同一像素的目标颜色。深度缓冲和颜色缓冲是不同存储，各有自己的写入条件。</p>
+<p>再做一次故障注入：仅在画透明物体前写 gl.disable(gl.DEPTH_TEST)，不动深度掩码。墙后的蓝也参与合成。中心将接近 (0.5,0.2,0.25)，有了原先应为零的蓝。对模型复杂的项目，只要找到一个已知应被遮住的像素，也能这样分辨“测试没开”和“颜色公式用错”。</p>
+<h2 id="section-8">从两张平行卡到一叠可排序的玻璃</h2>
+<p>本实验的裁剪空间 z 与深度顺序单调对应，蓝的 z 更大也更远。推广到相机会转动的三维场景时，要在观察空间判断距离。假设相机看向视图空间的负 z，三块玻璃中心 z 分别为 −4、−12、−7，远到近次序应为 −12、−7、−4。比较模型自身的局部 z 没用，物体模型矩阵和相机矩阵都可能改变实际深度。一个简易透明队列可以这样接入已有不透明 pass：</p>
+<pre><code class="language-js">// visibleCards 每项含物体中心变换到观察空间后的 viewZ、稳定的数字 id 和 draw()
+const ordered = visibleCards.slice().sort((a,b) =&gt; a.viewZ-b.viewZ || a.id-b.id);
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND);
+gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+gl.depthMask(false);
+for (const part of ordered) part.draw();
+gl.depthMask(true);
+</code></pre>
+<p>令两块玻璃中心离相机一样远，分别位于左和右，若屏幕上的投影没有交叠，谁先画对结果无影响。若旋转后两张玻璃像剪刀一样穿过彼此，交线左边 A 在前，右边 B 在前，排序一个中心永远只能满足一侧。这时可以先分割交叉部分再排序。对于只有“全透明洞”和“不透明叶片”的树叶纹理，还可以用 alpha 阈值 discard 掉洞，让剩余片元走普通深度测试与写入。阈值会丢掉软边，不适合期待多层玻璃连续透光的材质。</p>
+<h2 id="section-9">一个常见的边缘问题：透明像素里面也有 RGB</h2>
+<p>把一张仅含两个纹素的小图想成精灵的边缘：左边为不透明黄 (1,1,0,1)，右边储存为透明黑 (0,0,0,0)。开启线性过滤，在它们正中间采样时，四个通道均按一半插值，得到 (0.5,0.5,0,0.5)。如果按直通输入混合，再乘 0.5，黑底上的边缘变成 (0.25,0.25,0)；饱和黄的半覆盖理应得到 (0.5,0.5,0)。错误显现在边缘而非不透明中心。用预乘表示存储并过滤，采到的 RGB 已是该片元对背景的实际贡献，源因子取 ONE 即可。另一种直通贴图处理策略是把邻近的不透明颜色扩到透明边缘，减轻过滤引入的黑色；资源处理与运行时因子必须同时核对。</p>
+<p>这件事可以完全在手工卡片上重现：把右卡 uniform 临时改成 [0.5,0.5,0,0.5]，在单卡区域读数。切换源因子 SRC_ALPHA 与 ONE，会得到约 [64,64,0] 与 [128,128,0]。相同一组四个数字能够代表“半亮黄色的直通颜色”，也能够代表“全亮黄色的预乘结果”。工程上最好在上传、采样、材质输出、浏览器画布合成四处分别写清约定；只交换两个混合因子，很容易修好某张贴图同时弄坏另一张。</p>
+<h2 id="section-10">验收：只动一种状态，让预测落到像素上</h2>
+<p><strong>挑战。</strong> 在绿色挡板前再加一张白色卡，窗口深度 0.2、alpha 0.25。先画墙、蓝、红、白。求墙中心最终 RGB，并找出哪条命令能让白卡不改深度但照样改颜色。最后把白卡挪到墙后、蓝卡之前的一段深度，重新预测中心。</p>
+<p><strong>答案。</strong> 墙中心在白卡到来前为 (0.5,0.4,0)。白色源贡献 (0.25,0.25,0.25)，旧颜色乘 0.75 后是 (0.375,0.3,0)，相加得 (0.625,0.55,0.25)，约 [159,140,64]。置 depthMask(false)，LESS 仍执行，0.2 通过测试。把白卡移到窗口深度 0.6，相当于本例裁剪 z=0.2，墙的 0.5 会拦住白；中心回到 [128,102,0]。注意只断言墙中心，因此这一项预测不依赖白卡在墙外的顺序；要验证整张图的正确层叠，还应在墙外用从远到近的顺序提交白和红。</p>
+<h2 id="section-11">第二课时：给透明标注层选择正确的输出格式</h2>
+<p>两张玻璃在黑背景上看似做对了，产品又提出要把地图上的标注单独存成透明图层，浮在网页或另一张场景图上。提出这个要求就改变了目标：此前只需让最终颜色正确，因为背景始终不透明；现在中间结果将被再次合成，它的 alpha 也必须有明确含义。先把一张红卡和一张蓝卡合到透明底，再把中间结果铺到白底，应该和在白底上依序画同样两张卡相符。这个“拆成两次仍得同一结果”的性质可以变成验收测试。</p>
+<h3>穿透率可以逐层相乘</h3>
+<p>一层半透明红挡住一半背景，透过一半。再加一层半透明蓝，穿过两层的背景比例是 0.5×0.5=0.25，所以图层整体应有四分之三的覆盖量。两层的 alpha 不能简单相加成 1。更一般地，若前后两层的透明度用覆盖量 A 与 B 表示，透过量分别是 1−A 和 1−B，同时透过两层要相乘，整体覆盖量是 1−(1−A)(1−B)。这正好能整理成 A+(1−A)B，即上文独立指定 alpha 因子的公式。注意覆盖量与颜色的处理不同：交换两层时整体覆盖量没有改变，可见颜色仍随顺序改变。</p>
+<p>先做一份无需 GL 的数值小样。在实验页控制台单独粘贴下面代码，它用三通道“已乘覆盖量的贡献值”加上覆盖量表示中间颜色。函数 srcOver 的输入前后顺序明确为“新源覆盖已经画好的目标”。这个约定是后续绘制顺序的数值参照，不能随意交换两个形参：</p>
+<pre><code class="language-js">const paint = (r,g,b,a) =&gt; [r*a,g*a,b*a,a];
+function srcOver(src,dst) {
+  const left = 1-src[3];
+  return [src[0]+left*dst[0],src[1]+left*dst[1],
+          src[2]+left*dst[2],src[3]+left*dst[3]];
+}
+const clear = [0,0,0,0], white = [1,1,1,1];
+const blue = paint(0,0,1,.5), red = paint(1,0,0,.5);
+const layer = srcOver(red,srcOver(blue,clear));
+const direct = srcOver(red,srcOver(blue,white));
+console.log(layer,srcOver(layer,white),direct);
+</code></pre>
+<p>应先看到图层 (0.5,0,0.25,0.75)，然后看到两种白底结果都是 (0.75,0.25,0.5,1)。逐通道解释：前景贡献的红、绿、蓝分别为 0.5、0、0.25，白底还可穿过剩余四分之一，所以每个通道都加 0.25。若把中间图层当作直通 RGB 再乘它的 0.75，白底结果会错误地变为 (0.625,0.25,0.4375)。黑边或暗边有时就在这种“已合成的图层被当成未经合成的色值”处产生。运算中将每步舍入到八位时可能出现一两个码值的差异，检验时应允许量化误差，而非认为两种处理的画面必须逐位相同。</p>
+<p>为什么要同时保存覆盖量？只看到某个黑底像素为四分之一红，你不能分辨它是一块本来就很暗的不透明红，还是很亮的红仅覆盖四分之一。这两种图放到白底效果完全不同。网页上透明画布的边缘若和预期不符，先在白底和黑底各显示一次，比较差值。根据推导，两个背景之间的差乘上剩余透过率会进入最终像素；两种底色提供了识别覆盖量的额外证据。只用一种黑底截图校准四个通道，信息是不够的。</p>
+<h3>在自己的工作台上单独读取 alpha</h3>
+<p>从成品 index.html 重新复制一份专供透明底使用，保留原 draw、顺序控件和完整像素报告，避免沿用挡板副本的绿色不透明墙。最早的配套实验设置 alpha:false，这是为了排除网页背景。该上下文创建后再以 alpha:true 请求同一画布并不能重建一份带 alpha 的缓冲，因此要在副本最初的 getContext 调用处修改为 alpha:true，保存并刷新。棋盘底容易分辨透明度，可用 CSS 给 canvas <strong>所在容器</strong>添加背景；图形 API 不会把容器的背景一同写入默认帧缓冲。将清屏黑色改为四个分量均为零，保留正确的四个混合系数，开启远蓝先绘、深度写入关闭。</p>
+<p>选定中心 (320,160)，预期读到接近 [128,0,64,191]，而非之前的 alpha=255。左右单层区域的 alpha 应约为 128，画布外观在背景变动时也应变化。随后故意将 alpha 通道的源因子改成 SRC_ALPHA，目标保持 ONE_MINUS_SRC_ALPHA。第一笔把 0.5 再乘 0.5，得到覆盖量 0.25；第二笔再算 0.25+0.5×0.25=0.375，中心 alpha 约九十六，RGB 仍可能接近 [128,0,64]。这时图层的 RGB 和 alpha 已不能共同描述一张合理的预乘图，放到其他背景上会有意外结果。读四通道比隔着网页截图更能定位是颜色错了还是覆盖量错了。</p>
+<p>若把 CSS 背景换成白，浏览器合成时读取的画布表示也必须与上下文约定匹配。这个练习产生的 RGB 为已合成贡献，默认 premultipliedAlpha:true 适合它。若自己用最后一遍把 RGB 除以累计 alpha 来输出直通表示，再考虑相应的浏览器合成约定。除法还要对 alpha 接近零的像素设清晰策略，透明黑就保持零，避免生成无意义的大颜色值。课堂练习只改变一个环节，每轮把“源交给混合器的表示”“目标存储得到的表示”“网页合成期望的表示”三栏写下来；三者都叫 alpha 的选项不一定处在同一个阶段。</p>
+<h3>为三种不同的叠层要求算账</h3>
+<p>第一种是玻璃标注。前景要遮掉后景一部分，还应透出剩余部分，前面推导的源覆盖目标公式合适。第二种是叠加两束灯光。若追求数值相加的风格，可以让目标颜色保持、把新光贡献加入。例如黑底上先加红光 0.4 再加蓝光 0.3，得 (0.4,0,0.3)。在没有通道饱和等附带步骤影响的这组简单数里，交换顺序仍同色。若把同样的做法套给玻璃，后层完全不受前层透过率衰减，结果就不再表达遮挡。第三种是像素艺术的剪纸：只有“有片”和“洞”两个状态，拒绝被洞覆盖的片元，让实心部分按不透明物体绘制、正常写深度。它能解决很多叶片与铁丝网的排序成本，但会将边缘软过渡切成锯齿。先说清产品要的是透过、发光还是硬覆盖，才有依据挑对应的处理。</p>
+<p>发光练习不必修改全部程序。以现有工作台黑底、无墙、关闭深度写入为起点，把红蓝的贡献预先乘好，再让颜色通道源、目标因子都取 ONE；若最终仍需透明层，请另定 alpha 的业务含义，不要直接照搬玻璃的公式。让怪兽眼睛与光粒各输出 0.7 红，在 RGBA8 固定点目标上，总和 1.4 无法保存，会钳制到 1。第二颗光粒继续加时，通道已经饱和，不再变亮。只有需要保存大于一的中间亮度、随后做色调映射，才值得引入能力与完整性均已验证的高动态范围目标。这一章不需要为普通玻璃分配昂贵格式，但应知道两个不同故障的边界：顺序颠倒使红蓝比例互换，而饱和使同一通道逐渐失去层次。</p>
+<h3>三块透明膜的手写测试</h3>
+<p>现在不用任何按钮或 API 名称，做一个迁移题。建筑平面图要用红、绿、蓝三层风险覆盖信息。背景黑，三层从远到近分别是蓝覆盖 0.2、绿覆盖 0.4、红覆盖 0.5，各满色。业务要求选中某层后把它移到最上方，同时覆盖量统计保持不变。问默认重叠像素、选中蓝层移到最上时的像素，以及如何只取两个点验证操作成功。</p>
+<p>先手算远蓝在黑底上贡献 0.2；绿压上来时蓝剩 0.12，绿为 0.4；红再压上来时蓝余 0.06、绿余 0.2，红为 0.5，默认中心 RGB=(0.5,0.2,0.06)。把蓝放最前，绿先画出 0.4；红到来使绿剩 0.2，自身为 0.5；蓝又让这两通道乘 0.8，最后 RGB=(0.4,0.16,0.2)。两种顺序的层本身覆盖量均为 1−0.8×0.6×0.5=0.76。如果直接绘在不透明黑底，最终像素 alpha 仍然是 1，想读出 0.76 必须把图层先画到透明底。一个探针放三层共同覆盖处，应见红变弱、蓝变强；另一个放只含蓝的角落，应保持蓝贡献 0.2。若独占蓝角落也变暗，排序以外还有颜色表示或采样变化。</p>
+<p>可以在控制台用刚才的 srcOver 复算任何排列，更进一步写一个交换相邻层的误差公式。前层 A 与后层 B 的直通颜色分别为 Cₐ、Cᵦ，覆盖量为 a、b；在相同背景上先 B 后 A 与先 A 后 B 的颜色差为 ab(Cₐ−Cᵦ)。当两个覆盖量之一为零、两层颜色相同或几何根本不相交时，互换不会显色；这解释了为什么有些排序 bug 长期没有在截图里暴露。给已有测试换上差异明显的红和蓝，把两层 alpha 都设到适中值，就比用同色玻璃更容易观察差异。</p>
+<p><strong>隔章复现。</strong> 完成离屏处理那章，再回到标注图层题。不要翻前面的公式，先解释为什么“把红蓝合成结果作为一张纹理再贴到白底”应与“一开始就在白底上画红蓝”基本一致；再找一个会打破这一性质的实现错误。解题时将每层贡献分成自身与透过两项，中间纹理需同时保存红蓝贡献与剩余透过率的补量。如果只在第一遍保存 RGB、把 alpha 强写为 1，那么第二遍会完全盖住白底，白色不再透出。若虽然保存 alpha 却又把已合成 RGB 乘一次，也会使前景变暗。用相同两张卡、同一中心、两种底色与独占区域做四项对照，不需要重建模型就能查出是哪条路径出错。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">是哪两个颜色在运算，四个因子各乘了谁？</a></li><li><a href="#api-topic-2">同一张卡的透明度、深度、位置分别由谁提供？</a></li><li><a href="#api-topic-3">将帧缓冲与网页背景分开量应选哪个接口？</a></li><li><a href="#api-topic-4">只出现一张卡时，如何确认第二次真的拿到了同一网格？</a></li></ul></details>
+<h3 id="api-topic-1">是哪两个颜色在运算，四个因子各乘了谁？</h3>
+<p><code>gl.enable(gl.BLEND) → void</code> 开启上下文的片元混合，<code>gl.disable(gl.BLEND) → void</code> 让后续通过测试的片元直接写颜色。本章的源是<strong>这一次 draw</strong> 输出的片元，目的地是<strong>同一像素已经存的</strong>颜色。先 <code>gl.clearColor(0,0,0,1)</code> 记录背景，再 <code>gl.clear(gl.COLOR_BUFFER_BIT)</code> 写入不透明黑，两者均返回 <code>void</code>；清屏不会用卡片的混合公式与旧颜色做合成。</p>
+<p><code>gl.blendEquation(mode) → void</code> 决定两个加权项怎样组合，对 RGB 和 alpha 同时起效。<code>gl.FUNC_ADD</code> 把它们相加，也是初始值。<code>gl.blendFuncSeparate(srcRGB,dstRGB,srcAlpha,dstAlpha) → void</code> 接四个枚举，在当前上下文分别为两条方程选系数。直通颜色调用如下，<code>SRC_ALPHA</code> 取本次源 alpha，<code>ONE_MINUS_SRC_ALPHA</code> 取它的补数，<code>ONE</code> 即常量 1。</p>
+<pre><code class="language-js">gl.enable(gl.BLEND);
+gl.blendEquation(gl.FUNC_ADD);
+gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA,
+                     gl.ONE,       gl.ONE_MINUS_SRC_ALPHA);
+</code></pre>
+<p>半透明红压在已有半强蓝 RGB <code>(0,0,.5)</code> 上，RGB 算 <code>(1,0,0)×.5+(0,0,.5)×.5=(.5,0,.25)</code>。若片元先输出预乘红 <code>(.5,0,0,.5)</code>，把<strong>第一个</strong>因子改成 <code>ONE</code>，其余三个保持原值。若只把第四项错改为 <code>ZERO</code>，单看黑底的 RGB 可能察觉不到，但透明底经过两张半透明卡后 alpha 只留下 .5，正确值为 <code>.5+(.5×.5)=.75</code>。用两个不同探针区分“源颜色重复乘 alpha”和“只写错目标 alpha 因子”。</p>
+<h3 id="api-topic-2">同一张卡的透明度、深度、位置分别由谁提供？</h3>
+<table>
+<thead>
+<tr>
+<th>接口及返回（设置为 <code>void</code>）</th>
+<th>本章参数来源</th>
+<th>迁移检查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.getUniformLocation(program,name) → WebGLUniformLocation 或 null</code>，<code>gl.uniform3f(place,x,y,z)</code></td>
+<td><code>place</code> 是当前程序的 <code>vec3</code> 位置，非活跃名字得 <code>null</code>。四边形着色器令 <code>w=1</code>，所以这里的 x/y 偏移及 z 都在 NDC 数值范围解释。实验两次提交的 z 分别为 <code>.4</code> 与 <code>-.4</code>，默认深度范围映射为 <code>.7</code> 与 <code>.3</code>。</td>
+<td>两张玻璃交换提交顺序时，先保持 z 和颜色不动，再观察重叠区，能单独测试混合次序。</td>
+</tr>
+<tr>
+<td><code>gl.uniform4f(ink,r,g,b,a)</code>、<code>gl.uniform4fv(ink,rgba)</code>；带二维尺寸的工作页还用 <code>gl.uniform2f(loc,x,y)</code></td>
+<td>传独立浮点分量，或含四个数的数组给 <code>vec4</code>。这些值属于当前程序，改后在下一次 <code>gl.drawArrays(gl.TRIANGLES,0,6)</code> 参与绘制；三个参数是图元、起始顶点、顶点数。预乘红例 <code>gl.uniform4f(ink,.5,0,0,.5)</code>。</td>
+<td>独立测源值时关闭混合、关闭遮挡，测卡片内部。同一张卡的源值正确而叠层错误，再查公式。</td>
+</tr>
+<tr>
+<td><code>gl.enable(gl.DEPTH_TEST)</code>、<code>gl.depthFunc(gl.LESS)</code>、<code>gl.depthMask(flag)</code></td>
+<td>前两项指定比较是否执行以及比较函数，掩码布尔值控制通过后是否能写入深度。透明遍一般保留不透明物已留下的深度，设置 <code>gl.depthMask(false)</code>，由远至近提交透明卡。恢复 <code>true</code> 后再清下一帧。</td>
+<td>用绿色不透明挡板作证人。挡板后面的玻璃应被比较挡住，挡板前面的玻璃仍应贡献颜色。只关比较会让后面的玻璃也画上来。</td>
+</tr>
+<tr>
+<td><code>gl.clearDepth(d)</code>、<code>gl.clear(mask)</code>、<code>gl.colorMask(r,g,b,a)</code></td>
+<td><code>d</code> 是 0…1 的深度清除值，用 1 配 <code>LESS</code>；<code>mask</code> 用按位或同时选颜色、深度。<code>colorMask</code> 四个布尔指定颜色写入通道，也约束清颜色，与 <code>depthMask</code> 独立。</td>
+<td>只写 RGB、保留目的 alpha 时可临时 <code>gl.colorMask(true,true,true,false)</code>。做下一次透明底测试前先把四项全部恢复，否则 alpha 清不干净。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-3">将帧缓冲与网页背景分开量应选哪个接口？</h3>
+<p><code>canvas.getContext(&#39;webgl2&#39;,{alpha:true,premultipliedAlpha:true,antialias:false}) → WebGL2RenderingContext|null</code> 在首次创建画布上下文时请求带 alpha 的绘图缓冲，并指定浏览器合成画布时对颜色的解释。成品选 <code>alpha:false</code>，默认画布的 alpha 读数固定为 255。换成透明标签时，从创建入口修改选项、刷新，再 <code>gl.clearColor(0,0,0,0)</code>。容器的 CSS 棋盘在 WebGL 绘制之后才参与页面显示；不会进入 <code>gl.readPixels</code>。</p>
+<p><code>gl.readPixels(x,y,w,h,format,type,dst) → void</code> 从当前读目标的左下起整数像素矩形写往 <code>dst</code>。在已画完的 640×320 卡片场景传 <code>(320,160,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out)</code>，<code>out</code> 为四字节数组；透明黑底和蓝后红前约得 <code>[128,0,64,191或192]</code>，允许量化相差一档。把探针放进仅红卡处，预乘结果应约 <code>[128,0,0,128]</code>。若产品只需叶片上的全透明洞，可在片元着色器用 <code>if (a &lt; .5) discard;</code>。<code>discard</code> 是 GLSL 控制语句，没有返回值，该片元不再输出颜色和深度；在叶片后放一块不透明物，洞内应能看见它。半透明玻璃则需要连续贡献，调阈值只会产生硬边。各通道因子、写掩码及画布合成约定见 <a href="https://registry.khronos.org/webgl/specs/latest/1.0/">Khronos WebGL 规范</a>。</p>
+<h3 id="api-topic-4">只出现一张卡时，如何确认第二次真的拿到了同一网格？</h3>
+<p><code>gl.createVertexArray()</code>、<code>gl.createBuffer()</code> 返回布局与缓冲对象或 <code>null</code>。<code>gl.bindVertexArray(vao)</code>、<code>gl.bindBuffer(gl.ARRAY_BUFFER,b)</code> 选好目标，用 <code>gl.bufferData(gl.ARRAY_BUFFER,position,gl.STATIC_DRAW)</code> 上传六对浮点位置。<code>gl.getAttribLocation(p,&#39;position&#39;)</code> 以已链接程序、变量名求活跃槽号，失败为 −1；<code>gl.vertexAttribPointer(i,2,gl.FLOAT,false,0,0)</code> 为本 VAO 的槽保存缓冲及两个浮点一行的读法，跨度、偏移零字节，<code>gl.enableVertexAttribArray(i)</code> 打开它。<code>gl.viewport(0,0,640,320)</code> 设置整张默认画布的物理像素范围。上述绑定、上传与设置都返回 <code>void</code>。先把两张卡平移到互不重叠处各读一格，再将它们移回重叠位置；走这一步可以只用一个网格检验两种问题。</p>
+<p><code>gl.createShader(type)</code> 以阶段枚举创建句柄或得 <code>null</code>，<code>gl.shaderSource(s,source)</code> 写源码，<code>gl.compileShader(s)</code> 编译。<code>gl.getShaderParameter(s,gl.COMPILE_STATUS)</code> 返回布尔结果，<code>gl.getShaderInfoLog(s)</code> 返回日志字符串或 <code>null</code>。<code>gl.createProgram()</code> 创建程序句柄或 <code>null</code>，<code>gl.attachShader(p,s)</code> 依次挂入两个阶段，然后 <code>gl.linkProgram(p)</code>、查 <code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 和 <code>gl.getProgramInfoLog(p)</code>（布尔结果、日志字符串或 <code>null</code>）。<code>gl.useProgram(p)</code> 使后续 <code>place/ink</code> 更新作用于这对 shader；这些改变对象及上下文的调用均返回 <code>void</code>。想在片元阶段改做预乘，先验证新程序编译和链接成功，再查源颜色，避免把旧程序的画面误当新公式的证据。</p>
+</article><div class="pager"><a href="12.html">← 12　让立方体有远近、遮挡和明暗</a><a href="14.html">14　一次提交，画出一千个物体 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

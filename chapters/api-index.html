@@ -1,0 +1,347 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>API 索引　从当前要做的事回到案例</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a href="api-index.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>API 索引　从当前要做的事回到案例</h1>
+<p>查参数时先问三个问题：这个数的单位是什么？调用改变哪个对象或上下文状态？下一次绘制会从哪里读它？下表采用教材实际用到的调用形式，省略共同的 <code>gl.</code> 前缀。每行末尾链接到有解释或可运行实验的章节。</p>
+<details class="inside-toc"><summary>本章小节（9）</summary><ol><li><a href="#section-1">一时叫不出 API 名，可以从现象反查</a></li><li><a href="#section-2">开一张画布，定位一个像素</a></li><li><a href="#section-3">编译、传参和定位数据</a></li><li><a href="#section-4">提交几何，控制遮挡与合成</a></li><li><a href="#section-5">上传纹理，切换输出</a></li><li><a href="#section-6">在多个程序、附件和缓冲之间传递结果</a></li><li><a href="#section-7">读取按键、推进时间和清理订阅（RxJS）</a></li><li><a href="#section-8">用 Three.js 表达同一帧</a></li><li><a href="#section-9">直接去一章的 API 附录</a></li></ol></details><h2 id="section-1">一时叫不出 API 名，可以从现象反查</h2>
+<table>
+<thead>
+<tr>
+<th>接到的改动</th>
+<th>先做一个判别</th>
+<th>该沿哪条路查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>“把编辑器右侧四分之一变成预览窗。”</td>
+<td>清掉预览底色时，左边的笔画应当保留吗？窗内的物体是否还要按整个预览窗重新取景？</td>
+<td>限制写入矩形查裁剪；让几何映射到新矩形查视口；要同时清底和重新取景，两者都要设置。把背景清成醒目的颜色，再画一个已知大小的三角形，分别验收这两步。<a href="../labs/selection/index.html">局部擦除实验</a> · <a href="25.html">双视口</a></td>
+</tr>
+<tr>
+<td>“这一批标记里，只有第 2 号换了颜色。”</td>
+<td>一次绘制要让其他标记仍保留各自颜色吗？新颜色由整枚标记共用，还是三角形三个角的颜色还要渐变？</td>
+<td>整次 draw 共用的值可用 uniform；每个角各一份，按顶点取数；同一几何重复很多次，每个标记一份，则按实例取数。找对记录以后，再用局部上传覆盖那一段。<a href="07.html">uniform 与顶点色</a> · <a href="14.html">按实例取数</a></td>
+</tr>
+<tr>
+<td>“拖动控制点后，数据面板更新了，屏幕没动。”</td>
+<td>为这个点算一个字节地址。先比 JS 数值与缓冲读回，再比缓冲读回与预期顶点，最后查它是否落在屏幕内。</td>
+<td>第一处不一致指向上传范围或绑定对象；数据正确却读错点，查 VAO 的步长与偏移；前两处都对，再算观察坐标。换成折线、地图或网格仍然能用相同顺序定位。<a href="05.html">缓冲更新</a> · <a href="06.html">顶点布局</a> · <a href="10.html">相机</a></td>
+</tr>
+<tr>
+<td>“手一直按着，物体应该持续移动。”</td>
+<td>在两次绘制之间按下再松开。下一帧是否应该继续向右？若两次绘制之间按的是暂停，是否允许漏掉这次命令？</td>
+<td>方向可以在帧到来时取最新状态；暂停应消费一次按下的边沿。先在手动帧里检验两种预测，再接真实刷新时钟。<a href="../labs/walkthrough/index.html?chapter=18">手动发送按键与帧</a> · <a href="18.html">RxJS 输入</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-2">开一张画布，定位一个像素</h2>
+<table>
+<thead>
+<tr>
+<th>调用或字段</th>
+<th>参数与状态</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>canvas.getContext(&#39;webgl2&#39;, options)</code></td>
+<td>在该画布上获取上下文，失败返回 null。深度、透明等创建选项要在第一次创建时提交。</td>
+<td><a href="01.html">搭建第一屏</a></td>
+</tr>
+<tr>
+<td><code>canvas.width / height</code>、<code>getBoundingClientRect()</code></td>
+<td>绘图缓冲用像素，布局矩形用 CSS 像素。高像素密度下两者可相差数倍。改变画布尺寸后重新设置视口。</td>
+<td><a href="01.html">两套尺寸</a> · <a href="09.html">指针换算</a></td>
+</tr>
+<tr>
+<td><code>viewport(x,y,width,height)</code></td>
+<td>四项均为窗口像素，原点在左下。它是上下文状态，切换 FBO 时要按新目标尺寸重设。</td>
+<td><a href="02.html">坐标映射</a> · <a href="15.html">分辨率切换</a></td>
+</tr>
+<tr>
+<td><code>enable(SCISSOR_TEST)</code>、<code>scissor(x,y,w,h)</code>、<code>disable(SCISSOR_TEST)</code></td>
+<td>用左下角和像素宽高指定可写矩形；设置矩形后还要开启测试。清除也受它约束。若下一遍需要整幅输出，在调用处恢复约定的状态。</td>
+<td><a href="01.html">清一块保留其余</a> · <a href="../labs/selection/index.html">在已知边界实测</a></td>
+</tr>
+<tr>
+<td><code>clearColor(r,g,b,a)</code>、<code>clear(mask)</code></td>
+<td>前者设置后续清除颜色，后者向当前绘制目标执行清除。用位或合并颜色与深度位；清除受相应写掩码与剪裁测试影响。</td>
+<td><a href="01.html">清屏实验</a> · <a href="12.html">深度清除</a></td>
+</tr>
+<tr>
+<td><code>readPixels(x,y,w,h,format,type,dst)</code></td>
+<td>从当前读取目标按像素取矩形，<code>RGBA/UNSIGNED_BYTE</code> 的 1×1 结果需要 4 字节。DOM 的上方行转换为 <code>h-1-row</code>。</td>
+<td><a href="09.html">指针读像素</a> · <a href="16.html">黑屏读数</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-3">编译、传参和定位数据</h2>
+<table>
+<thead>
+<tr>
+<th>调用或字段</th>
+<th>参数与状态</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>createShader(type)</code>、<code>shaderSource(s,src)</code>、<code>compileShader(s)</code></td>
+<td>阶段由 VERTEX_SHADER 或 FRAGMENT_SHADER 指定。以 COMPILE_STATUS 查该 shader，用 getShaderInfoLog 定位 GLSL 源码错误。</td>
+<td><a href="03.html">编译诊断</a></td>
+</tr>
+<tr>
+<td><code>createProgram()</code>、<code>attachShader(p,s)</code>、<code>linkProgram(p)</code>、<code>useProgram(p)</code></td>
+<td>链接核对两个阶段的接口并生成可执行程序。检查 LINK_STATUS 与 getProgramInfoLog，绘制前切到正确的当前程序。</td>
+<td><a href="04.html">程序链接</a></td>
+</tr>
+<tr>
+<td><code>getUniformLocation(p,name)</code>、<code>uniform2f(loc,x,y)</code></td>
+<td>location 属于指定程序及其当前链接结果。写值前 useProgram；未激活的 uniform 查询结果为 null。uniform 值可跨该程序的多次 draw 保留。</td>
+<td><a href="07.html">两艘船的位置</a></td>
+</tr>
+<tr>
+<td><code>uniformMatrix4fv(loc,false,array)</code></td>
+<td>每个 mat4 提供 16 个 float，按列排列。本书按列打包，传 false；WebGL 2 也接受 true，此时按行解释输入数组；裁剪位置按所选坐标约定依次应用模型、视图及投影。</td>
+<td><a href="10.html">模型与相机</a> · <a href="12.html">透视</a></td>
+</tr>
+<tr>
+<td><code>bindBuffer(target,b)</code>、<code>bufferData(target,dataOrBytes,usage)</code></td>
+<td>修改当前绑到 target 的缓冲存储。传整数时为<strong>字节数</strong>；传 TypedArray 时复制该视图的数据。usage 表达使用意图。</td>
+<td><a href="05.html">24 字节的三角形</a></td>
+</tr>
+<tr>
+<td><code>bufferSubData(target,dstByteOffset,src)</code></td>
+<td>目标缓冲内偏移以字节计，已有存储须足够。向 Float32Array 的第 3 个 float 写一项，目标偏移为 8。</td>
+<td><a href="05.html">局部更新</a></td>
+</tr>
+<tr>
+<td><code>getBufferSubData(target,srcByteOffset,dst)</code></td>
+<td>将已绑定缓冲的一段字节复制进现有视图，覆盖 dst。查第 3 个 float 时传源偏移 8，提供长度为 1 的 Float32Array。先确认读的是绘制用的那块缓冲。</td>
+<td><a href="05.html">上传和读回对照</a></td>
+</tr>
+<tr>
+<td><code>vertexAttribIPointer(slot,size,type,stride,offset)</code></td>
+<td>给着色器的整数输入读取整数标记。值 128 要用作分类编号时原样传 128；若字节表示亮度并期望约 0.502，则应给浮点输入配置普通指针并启用归一化。</td>
+<td><a href="06.html">同一字节的两种含义</a></td>
+</tr>
+<tr>
+<td><code>bindVertexArray(vao)</code>、<code>enableVertexAttribArray(slot)</code>、<code>vertexAttribPointer(slot,size,type,normalized,stride,offset)</code></td>
+<td>当前 VAO 记住属性槽、启用状态、当时绑定的源缓冲和取数格式。size 是分量数，stride 和 offset 均为字节。stride=0 表示该属性紧密排列。</td>
+<td><a href="06.html">交错顶点布局</a></td>
+</tr>
+<tr>
+<td><code>bindBuffer(ELEMENT_ARRAY_BUFFER,indices)</code></td>
+<td>索引缓冲绑定记在当前 VAO 中。每个索引选择同一个顶点编号的各项属性。</td>
+<td><a href="08.html">四顶点矩形</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-4">提交几何，控制遮挡与合成</h2>
+<table>
+<thead>
+<tr>
+<th>调用或字段</th>
+<th>参数与状态</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>drawArrays(mode,first,count)</code></td>
+<td>first 是起始顶点编号，count 是顶点数。TRIANGLES 的每三项组成一个三角形。</td>
+<td><a href="04.html">第一次 draw</a></td>
+</tr>
+<tr>
+<td><code>drawElements(mode,count,type,offset)</code></td>
+<td>count 是索引项数，offset 是索引缓冲中的<strong>字节偏移</strong>，并须按 type 对齐。跳过三个 UNSIGNED_SHORT 索引应传 6。</td>
+<td><a href="08.html">索引与偏移</a></td>
+</tr>
+<tr>
+<td><code>vertexAttribDivisor(slot,d)</code>、<code>drawArraysInstanced(mode,first,vertexCount,instanceCount)</code></td>
+<td>divisor 属于 VAO 属性槽，0 按顶点推进，正值 d 每 d 个实例推进一行。最后两个计数分别给出每实例的顶点数和实例总数。</td>
+<td><a href="14.html">实例取数与实测</a> · <a href="21.html">游戏星群</a></td>
+</tr>
+<tr>
+<td><code>enable(DEPTH_TEST)</code>、<code>depthFunc(func)</code>、<code>depthMask(flag)</code></td>
+<td>比较函数决定片元是否通过测试，掩码决定能否写深度。透明 pass 关闭深度写入后，下一次清深度或画不透明物体前恢复写入。</td>
+<td><a href="12.html">立方体遮挡</a> · <a href="13.html">透明排序</a></td>
+</tr>
+<tr>
+<td><code>enable(BLEND)</code>、<code>blendFunc(src,dst)</code>、<code>blendFuncSeparate(srcRGB,dstRGB,srcA,dstA)</code></td>
+<td>上下文中的混合因子决定源与目标的权重；选因子前核对 RGB 是否已乘 alpha，需要独立合成目标 alpha 时使用四参数版本。</td>
+<td><a href="13.html">两层卡片</a></td>
+</tr>
+<tr>
+<td><code>gl_Position</code>、<code>gl_VertexID</code>、<code>gl_InstanceID</code></td>
+<td>顶点阶段分别写出齐次裁剪坐标、读取顶点编号及实例编号；实例编号从本次 draw 的 0 起步。</td>
+<td><a href="02.html">裁剪坐标</a> · <a href="14.html">实例表</a> · <a href="15.html">覆盖全屏的三角形</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-5">上传纹理，切换输出</h2>
+<table>
+<thead>
+<tr>
+<th>调用或字段</th>
+<th>参数与状态</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>activeTexture(TEXTURE0+i)</code>、<code>bindTexture(target,t)</code>、<code>uniform1i(samplerLoc,i)</code></td>
+<td>上下文中每个单元按纹理目标记录绑定。前者用枚举值选择单元；采样器 uniform 接收整数 i，例如单元 0 传 0。</td>
+<td><a href="11.html">精灵图集</a> · <a href="15.html">读取离屏图</a></td>
+</tr>
+<tr>
+<td><code>texImage2D(target,level,internal,w,h,0,format,type,src)</code></td>
+<td>w、h 为纹素数。指定目标与层级后分配或上传图像，null 可只分配。DOM 图片上传另有直接接收图像源的重载。</td>
+<td><a href="11.html">四个纹素</a> · <a href="15.html">离屏分配</a></td>
+</tr>
+<tr>
+<td><code>pixelStorei(UNPACK_FLIP_Y_WEBGL,flag)</code></td>
+<td>本书从 DOM 图片向纹理上传时，用它控制行方向。设置作用于之后的上传，改回 false 不会翻转已经传完的图；先用四角各异的图片确认哪端算顶。</td>
+<td><a href="11.html">PNG 与 UV</a></td>
+</tr>
+<tr>
+<td><code>texParameteri(target,pname,param)</code>、<code>generateMipmap(target)</code></td>
+<td>给当前绑定纹理设置过滤和环绕方式，生成后续 mip 层级。仅提供第 0 层时应检查缩小过滤与纹理完整性。</td>
+<td><a href="11.html">缩小时采什么</a></td>
+</tr>
+<tr>
+<td><code>bindFramebuffer(FRAMEBUFFER,fbo)</code>、<code>framebufferTexture2D(target,attachment,textarget,t,level)</code></td>
+<td>用 FRAMEBUFFER 同时选作读写目标，再把纹理指定层接到当前 FBO 的附件。若只绑定 DRAW_FRAMEBUFFER，原先的读取目标仍然有效；读像素前检查 READ_FRAMEBUFFER。用 FRAMEBUFFER 绑定 null 时，读写都回到画布。重分配后用 checkFramebufferStatus 检查完整性。</td>
+<td><a href="15.html">两遍后处理</a></td>
+</tr>
+<tr>
+<td><code>texture(s,uv)</code>、<code>textureSize(s,lod)</code></td>
+<td>着色器中前者按纹理坐标和采样状态取样，后者返回该层尺寸。右邻一个纹素在 u 上相距 1/width。</td>
+<td><a href="15.html">差分与 resize</a></td>
+</tr>
+<tr>
+<td><code>getParameter(pname)</code>、<code>getError()</code>、<code>isContextLost()</code></td>
+<td>状态查询在调用时取值；getError 消耗一个待取错误。裁剪后画面全黑也可能没有 GL 错误。丢失恢复后，重建资源及其绑定。</td>
+<td><a href="16.html">抓住黑屏的一帧</a> · <a href="22.html">项目恢复</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-6">在多个程序、附件和缓冲之间传递结果</h2>
+<table>
+<thead>
+<tr>
+<th>调用组合</th>
+<th>最容易写错的关系</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>getUniformBlockIndex(p,name)</code>、<code>uniformBlockBinding(p,index,point)</code>、<code>bindBufferBase(UNIFORM_BUFFER,point,b)</code></td>
+<td>index 属于程序，point 属于上下文的索引绑定。按 std140 布局计算成员字节偏移。</td>
+<td><a href="advanced.html#section-1">附录 A · 共用相机</a></td>
+</tr>
+<tr>
+<td><code>texStorage2D(target,levels,format,w,h)</code>、<code>texSubImage2D(...)</code></td>
+<td>levels 是包含基础层在内的层数。存储格式、尺寸固定后仍可更新内部矩形，偏移与宽高均以纹素计。</td>
+<td><a href="advanced.html#section-2">附录 B · mip 链</a></td>
+</tr>
+<tr>
+<td><code>texStorage3D(TEXTURE_2D_ARRAY,levels,format,w,h,layers)</code>、<code>texSubImage3D(...)</code></td>
+<td>二维数组的最后一维是图层数，更新时 zoffset 指定起始层。GLSL 的 sampler2DArray 用第三坐标选层。</td>
+<td><a href="advanced.html#section-3">附录 C · 三层图案</a></td>
+</tr>
+<tr>
+<td><code>drawBuffers(list)</code>、<code>readBuffer(attachment)</code></td>
+<td>对自建 FBO，列表的第 i 项只能是 NONE 或 COLOR_ATTACHMENTi，分别表示丢弃或写入该位置的结果。要读其中一个附件，另用 readBuffer 指定。</td>
+<td><a href="advanced.html#section-4">附录 D · 点选编号</a></td>
+</tr>
+<tr>
+<td><code>transformFeedbackVaryings(p,names,mode)</code>、<code>beginTransformFeedback(mode)</code>、<code>endTransformFeedback()</code></td>
+<td>链接前指定捕获的输出。开始捕获前把独立目标缓冲绑定到当前反馈对象对应槽，结束后交换源与目标，并恢复光栅化。</td>
+<td><a href="advanced.html#section-5">附录 E · 更新粒子</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-7">读取按键、推进时间和清理订阅（RxJS）</h2>
+<table>
+<thead>
+<tr>
+<th>调用或组合</th>
+<th>数据与生命周期</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fromEvent(target,type)</code>、<code>filter(test)</code>、<code>map(project)</code>、<code>merge(...sources)</code></td>
+<td>订阅时注册监听。把键盘按下、松开和窗口失焦归并成同一输入序列，离散暂停命令用 repeat 过滤重复按下。</td>
+<td><a href="18.html">输入边沿</a></td>
+</tr>
+<tr>
+<td><code>scan(reduce,seed)</code>、<code>startWith(initial)</code></td>
+<td>scan 的 seed 是累积起点；要让第一帧在尚无输入事件时取得初值，需要显式发出 initial。按物理键保存 Set，再换算轴方向。</td>
+<td><a href="18.html">按住与松开</a></td>
+</tr>
+<tr>
+<td><code>animationFrames().pipe(withLatestFrom(input))</code></td>
+<td>帧流触发一次采样；在 input 至少发出一次之后，结果含帧对象及最新输入。timestamp 是毫秒，速度若按秒定义，则两帧之差除以 1000。</td>
+<td><a href="18.html">帧采样</a> · <a href="19.html">固定步累加</a></td>
+</tr>
+<tr>
+<td><code>subscribe(tick)</code>、<code>subscription.add(child)</code>、<code>unsubscribe()</code></td>
+<td>每次订阅有自己的执行与清理，统一持有根订阅可在退出页面时撤销其管理的输入与时钟。</td>
+<td><a href="22.html">项目生命周期</a> · <a href="../game/main.js">输入控制器源码</a></td>
+</tr>
+</tbody></table>
+<h2 id="section-8">用 Three.js 表达同一帧</h2>
+<table>
+<thead>
+<tr>
+<th>调用或字段</th>
+<th>参数、单位与状态出处</th>
+<th>案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>new WebGLRenderer({canvas})</code>、<code>setSize(w,h,false)</code>、<code>render(scene,camera)</code></td>
+<td>setSize 使用逻辑尺寸，并按 renderer 的 pixelRatio 决定绘图缓冲尺寸；false 保留 CSS 布局。本项目外部已乘 DPR，渲染器保持像素比 1。</td>
+<td><a href="23.html">单船迁移</a></td>
+</tr>
+<tr>
+<td><code>new BufferGeometry()</code>、<code>setAttribute(&#39;position&#39;,new Float32BufferAttribute(data,3))</code></td>
+<td>3 为每顶点的分量个数，几何对象拥有属性的布局。由二维位置扩展到 (x,y,0)，同一网格可交给多艘船使用。</td>
+<td><a href="23.html">单船迁移</a> · <a href="../game/three-renderer.js">渲染器源码</a></td>
+</tr>
+<tr>
+<td><code>OrthographicCamera(left,right,top,bottom,near,far)</code>、<code>updateProjectionMatrix()</code></td>
+<td>边界是相机空间的世界单位，改变边界后更新投影。相机位置与可见半宽分别控制跟随中心与取景范围。</td>
+<td><a href="23.html">正交相机</a> · <a href="24.html">场景迁移</a></td>
+</tr>
+<tr>
+<td><code>new InstancedMesh(g,m,count)</code>、<code>setMatrixAt(i,M)</code>、<code>setColorAt(i,C)</code></td>
+<td>i 为零起始实例编号。构造时分配容量，逐帧设置 mesh.count 与各槽，批量写完标记 instanceMatrix、instanceColor 的 needsUpdate。</td>
+<td><a href="24.html">星群和材质</a></td>
+</tr>
+<tr>
+<td><code>new ShaderMaterial(options)</code>、<code>material.uniforms.name.value</code></td>
+<td>着色器、uniform 和透明、深度写入等设置属于材质；以 GLSL3 模式编写时，核对库注入的变量与自定义属性名。</td>
+<td><a href="24.html">材质与实例数据</a></td>
+</tr>
+<tr>
+<td><code>new WebGLRenderTarget(w,h)</code>、<code>setRenderTarget(target)</code>、<code>target.setSize(w,h)</code></td>
+<td>离屏目标尺寸用纹素数；设为 null 恢复画布。后处理材质采样 target.texture，改变尺寸时画布和目标均须更新。</td>
+<td><a href="24.html">Three.js 后处理</a> · <a href="15.html">原生对照</a></td>
+</tr>
+<tr>
+<td><code>PerspectiveCamera(fov,aspect,near,far)</code>、<code>lookAt(x,y,z)</code>、<code>Object3D.rotation.z</code></td>
+<td>fov 是<strong>垂直视场角的度数</strong>，aspect 为宽/高；物体 rotation.z 使用弧度。lookAt 的目标是世界空间位置。</td>
+<td><a href="25.html">三维空间站预览</a></td>
+</tr>
+<tr>
+<td><code>setScissorTest(flag)</code>、<code>setScissor(x,y,w,h)</code>、<code>setViewport(x,y,w,h)</code></td>
+<td>小预览先限制清屏与绘制区域，再让相机将图像映射到对应视口；回到主画面前关闭剪裁并恢复视口。</td>
+<td><a href="25.html">双视图</a></td>
+</tr>
+<tr>
+<td><code>renderer.info.render.calls</code>、<code>renderer.info.reset()</code>、<code>dispose()</code></td>
+<td>需要统计多个 pass 时关闭 info.autoReset 并每显示帧统一重置。退出时分别释放归应用所有的几何、材质、纹理、目标及渲染器。</td>
+<td><a href="22.html">生命周期</a> · <a href="25.html">迁移结果对照</a></td>
+</tr>
+</tbody></table>
+<p>进一步核对平台约定可查 <a href="https://registry.khronos.org/webgl/specs/2.0.0/">WebGL 2.0 规范</a>、<a href="https://rxjs.dev/api/operators/withLatestFrom">RxJS withLatestFrom</a>、<a href="https://threejs.org/docs/pages/InstancedMesh.html">Three.js InstancedMesh</a> 与 <a href="https://threejs.org/docs/pages/WebGLRenderer.html">Three.js WebGLRenderer</a>。</p>
+<h2 id="section-9">直接去一章的 API 附录</h2>
+<ul>
+<li><a href="00.html#api-appendix">00 画布与上下文</a> · <a href="01.html#api-appendix">01 尺寸与清屏</a> · <a href="02.html#api-appendix">02 从顶点到像素</a> · <a href="03.html#api-appendix">03 阶段编译</a> · <a href="04.html#api-appendix">04 链接与绘制</a></li>
+<li><a href="05.html#api-appendix">05 缓冲与局部更新</a> · <a href="06.html#api-appendix">06 属性与字节布局</a> · <a href="07.html#api-appendix">07 插值与 uniform</a> · <a href="08.html#api-appendix">08 索引</a> · <a href="09.html#api-appendix">09 指针与像素</a></li>
+<li><a href="10.html#api-appendix">10 矩阵与变换</a> · <a href="11.html#api-appendix">11 纹理与采样</a> · <a href="12.html#api-appendix">12 透视与深度</a> · <a href="13.html#api-appendix">13 透明合成</a> · <a href="14.html#api-appendix">14 实例</a> · <a href="15.html#api-appendix">15 离屏处理</a> · <a href="16.html#api-appendix">16 诊断与恢复</a></li>
+<li><a href="17.html#api-appendix">17 原生渲染入口</a> · <a href="18.html#api-appendix">18 RxJS 输入</a> · <a href="19.html#api-appendix">19 时钟与步进</a> · <a href="20.html#api-appendix">20 游戏规则</a> · <a href="21.html#api-appendix">21 批量绘制</a> · <a href="22.html#api-appendix">22 生命周期</a></li>
+<li><a href="23.html#api-appendix">23 Three.js 几何与相机</a> · <a href="24.html#api-appendix">24 材质、实例与目标</a> · <a href="25.html#api-appendix">25 三维窗口与点选</a> · <a href="advanced.html#api-appendix">GPU 数据流</a> · <a href="retrieval.html#api-appendix">迁移练习</a></li>
+</ul>
+</article><div class="pager"><a href="advanced.html">← 选读　把每帧反复搬运的数据留在 GPU</a><a href="retrieval.html">换一个项目，你会从哪里下手？ →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同一快照的像素对照</title><style>
+*{box-sizing:border-box}body{max-width:1000px;margin:26px auto;padding:0 18px;background:#fafbf6;color:#213b38;font:16px/1.7 system-ui}h1{font-size:27px}section{display:grid;grid-template-columns:1fr 1fr;gap:15px}figure{margin:0}canvas{width:100%;background:#091422}button,select{font:inherit}code{background:#e7ece5;padding:2px 4px}output{display:block;margin:15px 0;color:#075a51}a{color:#06634e}@media(max-width:600px){section{grid-template-columns:1fr}}
+</style><a href="../../chapters/24.html">← 第 24 章</a><h1>对照两种渲染器输出的同一帧</h1>
+<p>固定输入为起点世界、400 颗星和 2∶1 视口。选择后处理，再读取两张 800 × 400 画布；两个渲染器各自获得相同数据。</p>
+<label><input type="checkbox" id="post" checked>启用离屏处理</label>
+<label><input type="checkbox" id="fault">只把 Three.js 的相机向右移 1 世界单位</label>
+<section><figure><figcaption>原生 WebGL 2</figcaption><canvas id="raw"></canvas></figure>
+<figure><figcaption>Three.js</figcaption><canvas id="three"></canvas></figure></section>
+<output id="result"></output><figure><figcaption>RGB 最大通道差 × 8（亮处表示两幅图的像素不同）</figcaption><canvas id="delta" width="800" height="400"></canvas></figure>
+<script type="module">
+import {createNative} from '../../game/native.js';
+import {createThree} from '../../game/three-renderer.js';
+import {newWorld} from '../../game/world.js';
+import {sceneFrame} from '../../game/scene.js';
+const $=id=>document.getElementById(id);
+try{
+const renderers=[createNative($('raw')),createThree($('three'))];
+renderers.forEach(r=>r.resize(800,400));
+function compare(){
+ const frame=sceneFrame(newWorld(),24,2,400);
+ const images=renderers.map((r,i)=>{
+  r.render({...frame,cameraX:frame.cameraX+(i===1&&$('fault').checked?1:0)},{batch:true,post:$('post').checked});
+  const canvas=i===0?$('raw'):$('three'),gl=canvas.getContext('webgl2');
+  const bytes=new Uint8Array(800*400*4);
+  gl.readPixels(0,0,800,400,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  return bytes;
+ });
+ const ctx=$('delta').getContext('2d'),out=ctx.createImageData(800,400);
+ let changed=0,max=0,total=0;
+ for(let y=0;y<400;y++)for(let x=0;x<800;x++){
+  const i=4*(800*y+x),j=4*(800*(399-y)+x);
+  const diff=Math.max(...[0,1,2].map(c=>Math.abs(images[0][i+c]-images[1][i+c])));
+  if(diff>4)changed++;max=Math.max(max,diff);total+=diff;
+  out.data.set([Math.min(255,diff*8),Math.min(255,diff*8),Math.min(255,diff*8),255],j);
+ }
+ ctx.putImageData(out,0,0);
+ $('result').textContent='左下 RGB　'+images.map(p=>Array.from(p.slice(0,3)).join(', ')).join(' ／ ')+'　·　超过 4 级差异的像素 '+changed+' / 320000　·　最大通道差 '+max+'　·　像素最大通道差均值 '+(total/320000).toFixed(3);
+}
+$('post').onchange=compare;$('fault').onchange=compare;compare();
+}catch(e){$('result').textContent=e.message;throw e;}
+</script></html>

@@ -1,0 +1,253 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>14　一次提交，画出一千个物体</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details open><summary>基础篇 · 组织和诊断一帧</summary><a aria-current="page" href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/14/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="14.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>14　一次提交，画出一千个物体</h1>
+<p>做一张有 1024 个标记的地图。每个标记都是三个顶点，轮廓相同，位置不同。上一章的办法仍然能工作：设位置、画三角形，再设位置、再画。但是录下一帧，你会看到 JavaScript 和图形驱动之间发生了 1024 次几乎相同的绘制请求。能否预先把位置放在一张表里，让同一个绘制请求遍历它？这就是实例化。完成本章时，你应该能从一段实例数据自行算出屏幕上第几个三角形会落在哪里，并决定一次计时能支持什么结论。</p>
+<details class="inside-toc"><summary>本章小节（10）</summary><ol><li><a href="#section-1">准备两个变化速度不同的输入</a></li><li><a href="#section-2">从四个标记开始实现，先保留逐个绘制的版本</a></li><li><a href="#section-3">让顶点装配器按实例取数</a></li><li><a href="#section-4">做一次能复验的计时</a></li><li><a href="#section-5">独立变更与核对</a></li><li><a href="#section-6">给一行实例数据增加可见的变化</a></li><li><a href="#section-7">检查取数规则，而不是只检查 draw 次数</a></li><li><a href="#section-8">用两个极端数据集判断是否值得合批</a></li><li><a href="#section-9">第二课时：把一组实时变化的车辆接进地图</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">准备两个变化速度不同的输入</h2>
+<p>打开<a href="../labs/14/index.html">实例化实验</a>，先选 256 个实例、逐个提交。横向颜色渐变让我们可以同时检查左右方向与位置输入。下图是实际渲染的 16 行，每行 16 个。此时把绘制方式改成“一次实例化”，找一找两幅画面中同一个角落的三角形。</p>
+<figure><a href="../figures/14-grid256.png"><img loading="lazy" src="../figures/14-grid256.png" alt="16 行 16 列由青绿逐渐变橙的三角形"></a><figcaption>16 行 16 列由青绿逐渐变橙的三角形</figcaption></figure>
+<p>形状表只有三行，局部坐标为 (-0.75,-0.7)、(0.75,-0.7)、(0,0.8)。位置表有 256 行，每行是中心点 (x,y)。每个实例都从形状表第一行开始读；位置表则要到当前实例的三个顶点都用完才前进一行。设列数为 C，每格在标准化设备坐标中占 2/C，半格为 1/C。列号 j 对应中心 x = -1 + (j + 0.5) × 2/C，行号同理。以 C=16 为例，第一个中心是 (-0.9375,-0.9375)。将左下顶点的局部 x 除以 16 再加中心，得到 -0.984375，落在第一格内。这里 gl_Position.w=1，裁剪坐标的 xy 数值就等于除法后的 xy。画布宽高比为 2，左右和上下相同的坐标增量在屏幕上对应不同的像素距离，图中的三角形因而较宽。</p>
+<p>为 1024 个实例重复这个计算，得到 32×32 的格子。形状仍占 3×2×4 = 24 字节，位置表占 1024×2×4 = 8192 字节。放大下面这张图可以检查首末行边界。两张图展示的是数量变化；比较性能时应固定数量。</p>
+<figure><a href="../figures/14-grid1024.png"><img loading="lazy" src="../figures/14-grid1024.png" alt="32 行 32 列的实测结果，格子变小而两端色带保持"></a><figcaption>32 行 32 列的实测结果，格子变小而两端色带保持</figcaption></figure>
+<h2 id="section-2">从四个标记开始实现，先保留逐个绘制的版本</h2>
+<p>复制<a href="../labs/14/index.html">本章实验</a>，保留 HTML、resizeCanvas、program 与声明顶点及片元着色器的 const p=program(...)。从 const mesh=... 到 script 结束之间，用下面三个小步骤重建。这一阶段直接写固定数量 4，一次只找四个形状比满屏时更容易发现一整行放错了。副本的数量与计时控件暂时不接线；本章先连好两种绘法的切换，测量 256–4096 个实例时再回到成品。着色器已经约定槽 0 是局部顶点 pos，槽 1 是中心 offset，uniform cell 是半格大小。因此两种实现可以使用同一支程序、同一组数学公式。</p>
+<p><strong>第一步，造一张只包含四个中心的表。</strong> 把代码写入现有 type=&quot;module&quot; 脚本，并紧跟一句 console.log(Array.from(centers))。开发者工具能看到八个数，但控制台顶层不能直接按名字访问这个模块的局部 centers。</p>
+<pre><code class="language-js">function makeGrid(n) {
+  const side = Math.ceil(Math.sqrt(n));
+  const centers = new Float32Array(2*n);
+  for (let i=0; i&lt;n; i++) {
+    const col = i % side;
+    const row = Math.floor(i / side);
+    centers[2*i]   = (col+0.5)*2/side - 1;
+    centers[2*i+1] = (row+0.5)*2/side - 1;
+  }
+  return {centers, side};
+}
+const {centers, side} = makeGrid(4);
+</code></pre>
+<p>预期顺序是左下 (−0.5,−0.5)、右下 (0.5,−0.5)、左上 (−0.5,0.5)、右上 (0.5,0.5)。若按 DOM 思维让第一行在顶部，请写 y=1−(row+0.5)×2/side；位置表改一处，两种绘制模式都应跟着改变。n=5 时 side=3，第一排 3 项、第二排 2 项，第三排为空。着色器不会替你生成第 6 至 9 条实例记录，draw 的实例数应该是实际 n，不能直接写 side×side。本章菜单使用完全平方数以便做规整画面对照。</p>
+<p><strong>第二步，只装共享形状，位置先由 JS 每次设置。</strong> 一个 VAO 表示执行 draw 时各属性怎样取值。新建的 VAO 里，属性数组最初都关闭；我们只启用槽 0，槽 1 保持关闭，稍后借它传一个常量。程序里的两个属性都是浮点向量。如果改成整型输入，写入与指针的 API 也要改为对应整数接口。</p>
+<pre><code class="language-js">const mesh = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+gl.bufferData(gl.ARRAY_BUFFER,
+  new Float32Array([-0.75,-0.7, 0.75,-0.7, 0,0.8]), gl.STATIC_DRAW);
+
+function makeShapeVAO() {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  return vao;
+}
+const oneVAO = makeShapeVAO();
+const cellLoc = gl.getUniformLocation(p, &quot;cell&quot;);
+function startGrid() {
+  resizeCanvas();
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.04, 0.1, 0.14, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(p);
+  gl.uniform1f(cellLoc, 1/side);
+}
+function drawOneByOne() {
+  startGrid();
+  gl.bindVertexArray(oneVAO);
+  for (let i=0; i&lt;centers.length/2; i++) {
+    gl.vertexAttrib2f(1, centers[2*i], centers[2*i+1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+drawOneByOne();
+</code></pre>
+<p>预期四个格子各有一个三角形，右侧两个偏橙。值得在循环中设一次断点：i=1 时，中心已经改成右下角，mesh 与程序却从未重新上传或重新链接。顶点属性“常量”的意义是对这一次 draw 的顶点保持不变；下一次调用 vertexAttrib2f 仍可以换值。若只看到中心有一个三角形，检查着色器是否真的把 offset 加到了 pos 上。若能看到四个尖角但颜色位置反了，打印位置表第一列、再检查片元着色器收到的 ink。不要在还没证实逐个模式正确时就用批量模式排错，否则缺少可信的比较对象。</p>
+<p><strong>第三步，让一次绘制中的中心能够自行换行。</strong> 目前常量槽只能由 JS 在两条 draw 之间换值。若把中心直接改成上一章那样的普通数组槽，它又会在同一三角形的三个角之间向前读三行。缺的正是一个可单独配置的字段推进速率：让形状每个顶点换一行，让中心每个实例才换一行。设置这个速率的调用是 vertexAttribDivisor；相应的实例绘制入口还要多给一个实例总数，才知道同一套形状重复几轮。 接在上面代码之后。完整实验有两套 VAO，对应本节 oneVAO 与 manyVAO。两套都引用同一份 mesh，所以改动局部顶点后，两种绘法都会反映出来。后者配置期间把缓冲 centersGPU 绑定到 ARRAY_BUFFER，再建立槽 1 指针。它将来从哪个 buffer 取值，在这行调用完成时已经确定。</p>
+<pre><code class="language-js">const manyVAO = makeShapeVAO();
+const centersGPU = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
+gl.bufferData(gl.ARRAY_BUFFER, centers, gl.STATIC_DRAW);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(1, 1);
+
+function drawMany() {
+  startGrid();
+  gl.bindVertexArray(manyVAO);
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, centers.length/2);
+}
+drawMany();
+document.querySelector(&#39;#mode&#39;).onchange = e =&gt; {
+  if (e.target.value === &#39;batch&#39;) drawMany();
+  else drawOneByOne();
+};
+</code></pre>
+<p>切换模式，四个三角形的位置和颜色都应完全一致。要复核，可在 draw 返回前取一个像素。例如左下格的几何中心附近是 (width×0.25,height×0.25)，用 readPixels 取整读取，两种模式的 RGBA 应相同。再读右上格中心，红分量应比左下格大。如果拿渲染几秒后控制台里任意时刻的默认画布去读，可能读不到刚才的内容，应把探针放在 draw 后同一个回调中。这一步核的是几何与颜色，测时前删掉 readPixels，以免同步读取掺入提交开销。</p>
+<h2 id="section-3">让顶点装配器按实例取数</h2>
+<p>下面是实验中实例 VAO 的位置表配置。先创建并绑定 VAO，再绑定装有中心坐标的缓冲。此时执行 vertexAttribPointer，会把当前缓冲与属性槽 1 关联起来。此后更换 ARRAY_BUFFER 绑定不会把已经配置的槽改指别处。程序顶点着色器用 layout(location=1) in vec2 offset 接这个槽。</p>
+<pre><code class="language-js">gl.bindVertexArray(batch);
+gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(1, 1);
+gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1024);
+</code></pre>
+<p>vertexAttribPointer 的六个实参依次指定槽、每项分量数、存储类型、是否归一化、跨步字节数、起始字节偏移。连续排放的两个 float 用跨步 0 即可，实际每行占 8 字节。槽 0 是形状，保留默认 divisor=0，按顶点推进。槽 1 设置 divisor=1，实例编号 0、1、2 分别读取位置行 0、1、2。若设成 2，行号成为 floor(实例编号/2)，相邻两个三角形完全重叠。它们仍然消耗顶点工作量。两种模式共用同一个着色器；逐个提交的 VAO 关闭槽 1 的数组，通过 vertexAttrib2f 为这次绘制设置常量中心。所以这次比较没有更换着色算法。divisor 和槽开关都保存在 VAO 中，关闭数组时使用的常量属性值则是上下文状态。</p>
+<figure><a href="../figures/14-fetch.svg"><img loading="lazy" src="../figures/14-fetch.svg" alt="按行看实例编号，按列看三个局部顶点；同一实例重复使用同一中心行"></a><figcaption>按行看实例编号，按列看三个局部顶点；同一实例重复使用同一中心行</figcaption></figure>
+<p>drawArraysInstanced 的 3 表示每个实例取 3 个顶点，1024 表示实例数。一批完成后，提交次数为 1，参与绘制的顶点仍有 3072 个。顶点着色器中的 gl_InstanceID 可直接取得本次绘制的零起始实例编号。若位置永远是规则网格，可以从编号推算行列；若位置来自业务数据，就保留位置表。对于透明图元，批量绘制依然按相应的图元顺序处理，业务层有前后排序要求时须先把实例数据按所需顺序排好。</p>
+<h2 id="section-4">做一次能复验的计时</h2>
+<ol>
+<li>保持页面在前台，固定 1024、窗口大小及设备像素比。在逐个提交模式点“测量 60 帧”，记下调用数、中位数与设备信息。</li>
+<li>只改绘制方式，再测一次。再交换先后顺序各做一轮。实验预热 10 帧，从随后的 60 帧分别记录绑定 VAO 到绘制循环结束的 JavaScript 墙钟时间，将排序后中间两个值取平均。生成位置、清屏和更新界面都在测量范围外。</li>
+<li>本书的一次无头 Chrome / SwiftShader 软件渲染实测得到逐个 1024 次、0.100 ms，批量 1 次、0.000 ms。后一个值表明该测量未能分辨这段耗时。浏览器计时粒度、命令排队和设备都会影响数值，不宜据此计算加速倍数。这组数据支持的直接结论是调用数减少且图形一致。GPU 执行异步，整帧耗时需另行观察；在每帧强制等待 GPU 会改变被测程序的行为。</li>
+</ol>
+<h2 id="section-5">独立变更与核对</h2>
+<p><strong>题目。</strong> 把逐实例位置表改成每行四个 float，前两个是中心，后两个是独立缩放，并让偶数编号只缩短高度。绘制仍只提交一次。先写出第 7 个实例（编号 6）的缩放字段的字节偏移，再动手。</p>
+<p><strong>解答。</strong> 每行 16 字节，第 6 行起点 96，缩放从 104 字节开始。将位置槽改为 stride=16、offset=0，新增 vec2 缩放槽，stride=16、offset=8，两者 divisor 均为 1。对偶数行写 (1,0.5)，其余写 (1,1)。顶点计算为 offset + pos × cell × scale（逐分量乘法）。逐个模式也要给第二个新槽设置相应常量，否则对照不再成立。若偶数实例消失，先核对缩放槽是否开启，以及初始化数组长度是否为 4N；若形状随顶点撕裂，先查新槽的 divisor。</p>
+<h2 id="section-6">给一行实例数据增加可见的变化</h2>
+<p>标记不仅会移动，也会随速度改变朝向。现在为每个实例增加角度（弧度），把中心和角度打包为三个 float，再让第 2 个标记转 90°。回到固定四格、每项只有中心的工作副本，前一道独立缩放题不必并入这一版。别急着写 shader，先写下单行地址：从字节 0 读 x，4 读 y，8 读 angle；下一行起于 12。四个标记需要 48 字节。旧表宽度为 8，若保留旧 stride，新程序会把前一个标记的角度当成下一个标记的 x，一幅图就足以看出“每隔一项错位”。</p>
+<pre><code class="language-js">const n = centers.length/2, poses = new Float32Array(n*3);
+for (let i=0; i&lt;n; i++) {
+  poses.set([centers[2*i], centers[2*i+1], i===1 ? Math.PI/2 : 0], i*3);
+}
+gl.bindVertexArray(manyVAO);
+gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
+gl.bufferData(gl.ARRAY_BUFFER, poses, gl.DYNAMIC_DRAW);
+gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 12, 0);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 12, 8);
+gl.vertexAttribDivisor(2, 1);
+</code></pre>
+<p>先移除原先立即执行的 drawOneByOne()、drawMany() 两个启动调用，函数定义与模式监听保留。将上段属性配置紧接在 manyVAO、centersGPU 已创建之后，并在 poses 完成初始化后才首次调用 drawMany()；这样逐个模式后来取 poses 时不会遇到尚未初始化的变量。</p>
+<p>在顶点声明中新增 layout(location=2) in float angle，把顶点着色器内设置 gl_Position 的一行改为以下三行；修改源码要重新编译链接。如果使用工作页，直接改那段模板字符串再刷新即可。</p>
+<pre><code class="language-glsl">float c = cos(angle), s = sin(angle);
+vec2 turned = vec2(c*pos.x - s*pos.y, s*pos.x + c*pos.y);
+gl_Position = vec4(offset + turned*cell, 0, 1);
+</code></pre>
+<p>原来的顶点 (0,0.8) 经 π/2 旋转变成 (−0.8,0)。在 2×2 网格中 cell=0.5，右下中心 (0.5,−0.5)，箭尖应到达 (0.1,−0.5)，朝左。若渲染为朝右，核对弧度符号与二维旋转式；朝向正确但宽窄变形则是前述非正方形画布造成的像素比例。逐个模式没有启用槽 2，所以要在它的每次 draw 前也执行 gl.vertexAttrib1f(2,poses[3*i+2]) 才能保持外观一致。修改一个槽后再验两个入口，可以防止实验对照逐渐分叉。</p>
+<p>让同一实例从朝左改回朝上，无需重发整个表。编号 1 那一行的角度距离缓冲起点 1×12+8=20 字节。用 gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU)，再调用 gl.bufferSubData(gl.ARRAY_BUFFER,20,new Float32Array([0])) 并重画。为了让 JS 的逐个分支也看到变化，还要更新 poses[5]=0。它们是两份数据：上传时 GPU 复制了 TypedArray 的内容，后来改动 JS 数组不会自动刷新 GPU 的副本。对这份固定格式的表，容量能容下所有有效行就可局部写入；总数增长超过预留行数时才需扩容。若改变每行格式，要重新计算整张表所需字节，即便实例数没有变。DYNAMIC_DRAW 提示更新意图，本身不会自动同步。</p>
+<h2 id="section-7">检查取数规则，而不是只检查 draw 次数</h2>
+<p>把角度扩展撤回，回到 4 实例、每行两个 float。故意将槽 1 的 divisor 改成 2。编号 0、1 都从第 0 行取中心，编号 2、3 都从第 1 行取中心。画面只剩下方两个标记；绘制命令的第四项仍是 4，每个实例请求三个顶点，共十二条逻辑顶点输入。手写副本没有原面板的计数逻辑，可在 drawMany 内把这两个数写入 status.textContent 再核对。再将位置表第 1 行移到画面中央，右下的重影会一起移过去。这个反例说明“画面有几个可分辨的物体”“顶点数据中有几份位置”“到底执行多少次实例绘制”是三个问题。</p>
+<p>另一个故障更隐蔽：设 stride=0 并用 vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0) 读取新增了 angle 的三分量行。紧密排放按<strong>该属性自己的宽度</strong>计算，当当前属性是 vec2 时自动步长为 8 字节，无法知道第 3 个数属于另一个字段。编号 1 会把 angle0 与 x1 读成自己的 (x,y)。不会必然产生 GL 错误，因为错读的字节依然落在已经分配的缓冲区中。比较实际读到的第 2 行地址与表格推演，比盲目增减 draw 参数有效。</p>
+<p>若实验中出现“只要切换一次模式就错”，写下每次 draw 前的三项：useProgram 的程序、bindVertexArray 的对象、对于关闭的属性数组所设置的常量。程序保存 uniform 值，VAO 保存指针/启用/divisor，当前常量属性值在上下文里。重绑 ARRAY_BUFFER 可以改变<strong>以后上传写向哪里</strong>，却不会重新配置已捕获的指针。给两个模式分别一套 VAO，是为了让对比时的取数规则由一个明确的绑定决定。</p>
+<h2 id="section-8">用两个极端数据集判断是否值得合批</h2>
+<p>恢复配套实验，先选 256 再选 4096 个实例，分别比较两种模式。记录表上至少留出“实例数、draw 次数、CPU 提交中位数、是否确实渲染同一画面”四栏。逐个模式中调用数应随 N 线性增大；一次实例化时应维持 1。两种模式使用同样的 3N 个顶点、相同面积的三角形和片元着色器。如果不同机器的中位数排序偶有反常，保留原观测，先确认运行的 tab 位于前台、没有每帧打印控制台、计时范围相同，再解释结果。把一个三角形改成昂贵的全屏效果时，片元开销可能主导整帧，draw 减少也未必直接改善显示间隔。</p>
+<p><strong>设计练习。</strong> 业务列表有 600 架同形飞机和 20 座塔，飞机使用一种局部 mesh、塔使用另一种。要求同一地图上都出现且不用复制几何。可以有几次实例绘制？若飞机之间有透明叠层约束，与塔必须交错时会发生什么？</p>
+<p><strong>核对。</strong> 各建一组网格与实例表，先绘飞机一次、塔一次，在没有额外顺序要求时共两次。两个 draw 可以共用 shader，依次更换 VAO 与相应的实例数。若正确的透明排序是飞机、塔、飞机，则这种两组连续提交改变了相交像素的顺序。先按所需前后顺序排好，再仅合并其中相邻且兼容的片段，可能多于两次。减少 draw 必须以保持合成结果为前提，这正好衔接上一章的三个读点实验。</p>
+<h2 id="section-9">第二课时：把一组实时变化的车辆接进地图</h2>
+<p>前面的网格有个方便但不真实的条件：编号总是连续且永不改变，一次上传后可以一直画。现在换成物流地图。服务器端给每辆车一个稳定编号，消息只告诉你“二十七号车移到南门”“十四号车下线”，并不告诉显卡用第几行。地图可以同时显示几十到上万辆车，辆数每秒都在变。要求是：一辆车改变位置时不重发所有路线点，下线的车不能留在屏上，用户选中的车在列表重新排列后仍能跟对。要从前面的取数规则走到这个要求，缺的是维护“业务编号 → 密集数组行号”的桥梁。</p>
+<p>从前面“四个标记＋角度槽”的工作页继续：应已有 startGrid、manyVAO、centersGPU、cellLoc，顶点程序能读取槽 2 的 angle。若刚才为故障实验撤回了角度版，请先恢复它，并确认右下标记可以独立转动。先把绘制用的位置表与业务数据分开。业务车的身份用字符串，如“A站-27”；GPU 的输入仍按每行三个 float 存 (x,y,angle)。车号无需交给着色器，除非颜色或拾取真的用到它。每次创建一个标记时，为它在数组分配一行，并把车号到行号存进 Map。删除时可以保留空洞并额外传可见标志，也可以拿最后一项覆盖被删的位置，让前 count 行一直紧密有效。第一种便于稳定行号，缺点是空项仍占存储，若仍绘制全部槽也会有顶点工作；第二种只需画有效前缀，但调换会改变一辆车的行号。地图把业务身份放在 Map 中，适合后一种。</p>
+<h3>一次四条消息，从业务身份走到物理地址</h3>
+<p>画一张三列表，左边是事件，中间是行号到车号，右边是车号到行号。从空表接受 A、B、C 上线后，三行分别是 A、B、C。B 下线时，将最后的 C 覆盖至原来 B 的槽 1，总数减到 2。此时 C 的行号从 2 变 1；用户若选中“C”，查映射应得到 1；若把“第 2 行”写进选择状态，则可能选到旧数据。再让 D 上线，它占行 2，表为 A、C、D。用户仍选中 C，屏幕高亮应仍落在 C 身上。这个业务问题只有在表会重新排列时才暴露，单靠 32×32 静态网格永远测不出。</p>
+<p>先把下面的示范代码加在工作副本同一 module 脚本的末尾，只验 CPU 表的变化，不急着画。capacity=4 方便跑边界，超过要明确报错或扩容，不能默认让业务数据无限增长。若要复用地图副本的 gl，需将代码放入同一 type=module 脚本内，控制台的全局变量默认拿不到模块内的 const gl。</p>
+<pre><code class="language-js">const capacity = 4, fields = 3;
+const rows = new Float32Array(capacity*fields);
+const ids = [];
+const slotOf = new Map();
+function put(id, x, y, angle) {
+  let slot = slotOf.get(id);
+  if (slot === undefined) {
+    if (ids.length === capacity) throw Error(&#39;实例容量已满&#39;);
+    slot = ids.length;
+    ids.push(id);
+    slotOf.set(id,slot);
+  }
+  rows.set([x,y,angle],slot*fields);
+  return slot;
+}
+function drop(id) {
+  const slot = slotOf.get(id);
+  if (slot === undefined) return null;
+  const last = ids.length-1;
+  if (slot !== last) {
+    const movedId = ids[last];
+    rows.copyWithin(slot*fields, last*fields, (last+1)*fields);
+    ids[slot] = movedId;
+    slotOf.set(movedId,slot);
+  }
+  ids.pop();
+  slotOf.delete(id);
+  return slot &lt; ids.length ? slot : null;
+}
+</code></pre>
+<p>返回值也值得仔细读。put 返回哪一行已改变，drop 在需要搬最后一行时返回被覆盖的槽；删除原本最后一项则返回 null。为什么不把旧的最后一行清零？绘制只读取 ids.length 行，失效尾部不会被访问。反而把它清成全零又上传，浪费带宽，若错误地仍按 capacity 绘制，还会在中心冒出多余几何。下次有新车时，put 会覆盖整行，因此不用依赖旧值。实际生产里如果槽储存个人数据，还应根据数据保留约束清理内存，本练习仅处理演示坐标。</p>
+<p>运行 put(&#39;A&#39;,−0.6,0,0)、put(&#39;B&#39;,0,0,0)、put(&#39;C&#39;,0.6,0,0)，负数在 JS 中请用普通半角减号。执行 drop(&#39;B&#39;) 后打印 ids 与 Array.from(rows.subarray(0,ids.length*3))，预期为 A、C 两项及对应两行中心。然后 put(&#39;C&#39;,0.6,0.3,0)，返回 1，总数仍为二。此时再将 D 加到中心偏下，得到三个不同位置。试试删除一个不存在的 X，表应保持不变。先完成这套无图形测试，进浏览器后就能把“车画错行”与“取数格式错误”拆成两条可分开的假设。</p>
+<h3>只上传被改动的一行，观察对照是否仍然一致</h3>
+<p>业务表初次建立时，按 capacity×fields×4 为 GPU 预留容量。此处直接沿用前面 manyVAO 中用于中心与角度的 centersGPU，槽 1 与槽 2 应已配置为同一个缓冲的两处字段。保留原来的局部三角形网格和角度版着色器。把 cell 固定成 0.12，地图上车辆尺寸与网格行数不再有关。逐条消息修改数据后再提交：</p>
+<pre><code class="language-js">gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
+gl.bufferData(gl.ARRAY_BUFFER, rows.byteLength, gl.DYNAMIC_DRAW);
+function flushSlot(slot) {
+  if (slot === null) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
+  const element = slot*fields;
+  gl.bufferSubData(gl.ARRAY_BUFFER, element*4, rows, element, fields);
+}
+function drawFleet() {
+  startGrid();
+  gl.uniform1f(cellLoc,0.12);
+  gl.bindVertexArray(manyVAO);
+  gl.drawArraysInstanced(gl.TRIANGLES,0,3,ids.length);
+}
+</code></pre>
+<p>先让 put、drop 的 CPU 练习结束，再初始化容量。因为 bufferData 会重新指定存储，要把已有有效前缀上传一次。下面用同一帧核验 C 的新行，后续每收到新事件只上传对应的行：</p>
+<pre><code class="language-js">gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
+if (ids.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows.subarray(0, ids.length * fields));
+flushSlot(put(&#39;C&#39;, 0.6, 0.3, 0));
+drawFleet();
+status.textContent = &#39;C 的行号 &#39;+slotOf.get(&#39;C&#39;)+&#39;，有效车辆 &#39;+ids.length;
+</code></pre>
+<p>车辆支线只给 drawFleet 接线；旧四格的模式选择监听仍然读取旧 centers/poses，点击它会重新画静态网格。可在车辆副本禁用 mode 控件，或给两种路径都改用同一份 rows 后再恢复比较。如果要用“只更新 C 一行”证明画面发生变化，先让 C 的旧值为 (0.6,0,0) 并完成一次 drawFleet，再调用示例里的 put 将 y 改成 0.3；若两次写的是同一个 y，自然没有可观察位移。源 TypedArray 是 rows，三参数以后的源偏移、长度用元素计，目标偏移用字节。用 C 新行 1 举例，目标偏移 12 字节，源起点第 3 个下标、长度三个元素。每次把更新的 slot 记入日志，显示“C 的业务编号、行号 1、目标偏移 12、绘制三辆”，再到画布看它是否只向上移动。错把业务编号末尾的数字当成数组下标，最先出错的通常是远大于 capacity 的真实编号。</p>
+<p>若大多数车辆每帧都在动，一条消息触发一次 upload 和一次 draw 很快又会回到原来的开销。可以把同一显示周期内的改动先写 CPU 表，收集脏行，等下一个动画回调才统一上传与绘制。连续的脏行例如 4、5、6，合成一段，从第 4 行的字节偏移开始上传 3 行；孤立的 1 与 20 要不要合并则要权衡多发一条命令与多传中间十九行的成本。极端情况下所有行都变，一次上传有效前缀最简单。数据不会因为叫“动态”就自动节省带宽；你的更新频率、表的跨度和上传命令数量共同决定实际成本。</p>
+<h3>把关系错一处，用三组故障定位它</h3>
+<p>第一种故障，删除 B 后别更新 slotOf 中的 C。屏幕一开始可能还对，因为 C 的旧值确实搬到了 B 原来的位置。但下一条 C 的位置更新会写去已经失效的行 2，按 ids.length 只画前两行，因此 C 不再动。若随后新增 D 占了行 2，C 更新还可能把 D 推走。复现步骤一定要包含“删除后再更新被搬的那辆”，仅检验删除当帧不足以证明实现正确。修复后同时断言 slotOf.get(ids[i])===i，所有有效行都有双向一致的映射。</p>
+<p>第二种故障，业务表搬动正确，却没把新行 flush 到 GPU。打印 ids 与 rows 看上去都正确，屏幕仍显示下线的旧 B。为分辨是不是绘制拿错 VAO，可临时在下一次 draw 前重传整个有效前缀；若立即修好，说明着色器与绑定至少能消费新表，局部更新漏了或偏移算错。然后撤回这个大锤式修复，只补删时那一行。若逐个模式每帧读取 JS 表而合批读取 GPU 表，两个模式切换还能构成天然对照：逐个正确、合批错误，优先查上传；两者同错，先查业务表与坐标变换。</p>
+<p>第三种故障，每帧绘制数量直接传 capacity。这种错误最初上线四辆、槽全满时不会显现。删到两辆后不再上传失效尾部，GPU 仍会按四行取旧值。画面有时多一辆，有时会因为旧位置与有效标记重叠而看不出来。精心安排测试位置：让将下线的最后一辆单独待在左上角，把另一辆移到右下角，再删最后一辆。读左上角的像素并核对背景；同时断言 draw 的最后一项确实为当前有效数。这种试验比“随机加删一百次目测没有问题”更容易指出哪一条不变量错了。</p>
+<h3>一万条记录并不意味着一万个都要画</h3>
+<p>地图放大后，CPU 表可能含一万辆车，屏幕只看见其中二百辆。现有一次完整实例绘制能减少命令，但仍需为一万条输入执行顶点工作。是否该先剔除屏外物体？先算两笔账：已排序且可按地图格子快速取候选时，构造二百行的可见表代价较低；若每帧都遍历一万条、计算复杂轮廓并重新打包，CPU 也可能成为开销。根据具体性能数据选择。开始只做保守的包围盒排除，宁可把边缘可能露出的车留下，不要单凭中心点超出视口就删掉整辆。</p>
+<p>沿本章的裁剪空间练习，某车局部三角形的点都在一个半径约为 1.1 单位的圆内（左下角长度约 1.026，半径 1.1 足够）。着色器将其缩放为 cell=0.12，旋转不改圆半径，屏幕包围圆半径最多 0.132。中心 x=1.05 虽在右边界以外，但车身可能伸进 x&lt;1 的区域；若仅测试中心，会在右边缘提前闪没。可靠的排除条件之一是 centerX−radius&gt;1，代表整个包围圆在右界外；其余三侧对称处理。举例：中心 1.20、半径 0.132 时最左为 1.068，确实可剔；中心 1.05 时最左为 0.918，应保留。若以后使用世界坐标再经摄像机缩放，就先把视野与半径换到同一空间，不能混合屏幕像素和世界单位。</p>
+<p>在练习代码里先只给业务行加一个计算，数出可见车辆，不改变原有 draw；用颜色把“将被剔除”的车画成红，拖动边界车辆，确认可见时永远不会被标红。再把可见行紧密复制到另一张数组，用它的有效长度绘制，保持原业务表仍按车号管理。这样可见性排序和服务器身份相互独立。若选中状态要高亮，按业务编号生成 tint，而不是将可见数组中的槽号当永久身份。考虑用户滚动地图时可见表几乎整张更换，这时缓存的是稳定业务表还是每帧可见表，要在实现前明确。</p>
+<h3>多字段中哪些能压缩，哪些不该压缩</h3>
+<p>前面为教学将所有值都写 float。真实地图颜色每通道八位足够时，可以只用四个无符号字节保存 RGBA。一个直观布局为中心两个 float 八字节、角度一个 float 四字节、颜色四字节，总跨步十六字节。若颜色也用四 float，总跨步就是二十八字节。一万辆车仅每帧全量上传一次，分别是十六万和二十八万字节。为省这部分带宽，需要让同一 ArrayBuffer 同时被 Float32Array 或 DataView 和 Uint8Array 按不同字段写入。着色器颜色槽用 UNSIGNED_BYTE、normalized=true，RGB 的 255 会转成 1，128 约为 0.502；若忘记归一化，读取到的颜色值远大于 1，输出时大多会被截到白色。</p>
+<p>判断是否值得如此布局，要看数据是否真是颜色。如果这个字段是车辆分类编号“零、一、二”，用归一化映射就改变了它的语义。浮点颜色适合归一化属性；传向着色器整型输入的离散编号则应采用整数属性读法，按编号查材质或颜色表。把业务身份塞进一个只保留八位的颜色通道更不可靠：超过二百五十五个编号就可能冲突。压缩前先写下每个字段的数值范围、允许误差、变化频率与消费方的类型；一张全是 float 的表虽然字节略多，却减少配错格式的机会。只有在开发者能说明“这些节省的字节来自哪一列、误差会不会改变选择结果”时，再把压缩引入正式版本。</p>
+<h3>从车辆迁移到乐谱，再从乐谱回想透明层</h3>
+<p><strong>隔章检索题。</strong> 一张滚动乐谱显示五千个音符。圆形符头重复，颜色由音高决定；每次编辑只改变少数音符。选中音符要在最上层显示半透明的选择圈。编辑中允许删音符、重排小节、放大缩小。先不写任何调用名，请画出哪些数据可以共同存一次，哪些按音符提供，哪一部分受编辑、哪一部分只受视图改变。再写一个可在画面之外验证的测试。</p>
+<p><strong>解题。</strong> 圆形符头的局部顶点可以共享；中心、大小、音高颜色、是否选中按音符描述。谱面位置属于世界，摄像机滚动和缩放可统一给所有符头，无须每滚动一像素就重算五千个音符的世界位置。业务音符有稳定身份，删除和重排不能让选中状态跟错；可以像车队那样为显示表保留身份到槽的映射。选择圈几何不同，另外一组在符头之后画，保持上一章关于透明顺序的约定。若圈要在某些标注下方，先规定层级再按层级内相同几何合并。测试可构造三项，将中间项删掉、移动末尾被搬项、选中它并重排，断言音高、世界位置和高亮身份仍属于同一音符；再用固定截图上的两个像素检查可见性。回到地图时，不靠记住某条例程就能重建方案：不同变化速度的数据走不同路径，一次绘制读取规则和有效数量都由这张表决定。</p>
+<p><strong>延迟自查。</strong> 一周后只看“前四个音符正确，第五个开始消失”这句故障报告，写下两条能够相互区分的解释。第一条，缓存容量只预留四行，新增项从未上传；第二条，数据已成功扩容，但绘制计数仍是四。先记录有效数组的长度、缓冲分配字节和调用时实例数，再把第五个音符的位置暂时换进第一行。如果它在第一行能显示，几何、颜色和那一项数据本身大致可信，下一步应查容量、上传区间或计数。若换到第一行也不显示，回到它自己的位置、大小与可见条件。这套排查能用于任何重复图元，无需预先知道乐谱或车辆的内部业务名称。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">同一几何上两列数据，何时换到下一行？</a></li><li><a href="#api-topic-2">一次绘制、一次扩容和一次只改车辆位置，分别花多少记录？</a></li><li><a href="#api-topic-3">如何验证“提交开销减少”，还能保留前后可比性？</a></li><li><a href="#api-topic-4">如何排除两条路径其实用了不同的程序或画布尺寸？</a></li></ul></details>
+<h3 id="api-topic-1">同一几何上两列数据，何时换到下一行？</h3>
+<p><code>gl.createVertexArray() → WebGLVertexArrayObject|null</code>、<code>gl.bindVertexArray(vao) → void</code> 创建并选择输入布局，<code>null</code> 选择默认 VAO。<code>gl.createBuffer() → WebGLBuffer|null</code>、<code>gl.bindBuffer(target,buffer) → void</code> 创建缓冲句柄并把它绑到某个操作目标；本章两类数据都用 <code>ARRAY_BUFFER</code>。创建失败或上下文丢失时句柄可能为空。区分“在给哪个缓冲上传数据”和“这个属性已经记住哪个缓冲”可以用成品的对照：<code>single</code> 和 <code>batch</code> 的槽 0 都记录 <code>mesh</code>，只有 <code>batch</code> 的槽 1 需要 <code>instances</code>。</p>
+<p><code>gl.vertexAttribPointer(index,size,type,normalized,stride,offset) → void</code> 将格式和<strong>此时</strong>绑定的 <code>ARRAY_BUFFER</code> 记录到当前 VAO 的指定槽。<code>index</code> 为整数位置，<code>size</code> 是 1…4 个分量，<code>type</code> 为单个分量的存储类型，<code>normalized</code> 决定整数存储读作浮点属性时是否归一化；<code>stride</code> 与 <code>offset</code> 均以字节计，紧密排列可传跨度 0。<code>gl.enableVertexAttribArray(index) → void</code> 让槽从数组读。成品位置和实例偏移都用 <code>(各自槽,2,gl.FLOAT,false,0,0)</code>：同样是 8 字节一行，推进速度不同。</p>
+<p><code>gl.vertexAttribDivisor(index,divisor) → void</code> 给当前 VAO 的整数槽号设置非负整数除数。0 表示按顶点读取；正值 <code>d</code> 时，实例 <code>i</code> 读取行 <code>floor(i/d)</code>。例如 <code>gl.vertexAttribDivisor(1,1)</code> 使一个三角形的三个顶点共用一个偏移，下一实例换下一个偏移。若 4 个输入中心配合除数 2 画 4 实例，取行序列为 <code>0,0,1,1</code>，同形同色会两两重合；“只见两处”在这里是可预测的结果。将来的图标若每两个共享一种图章，而位置仍各自独立，应为颜色单设槽和除数，别改位置槽。</p>
+<p><code>gl.vertexAttrib2f(index,x,y)</code>、<code>gl.vertexAttrib1f(index,x)</code> 均返回 <code>void</code>，设置该索引的当前浮点<strong>常量</strong>，对应数组槽关闭时才被几何使用。常量属于上下文，切 VAO 不会让它自动变回某个旧值。逐物体版本选 <code>single</code>，令其槽 1 保持关闭，然后 <code>gl.vertexAttrib2f(1,-.5,.5)</code>；改为开启槽却没有预期数组，就无法靠下一次设常量修好。正文的单分量角度也可用相同方式对照。</p>
+<h3 id="api-topic-2">一次绘制、一次扩容和一次只改车辆位置，分别花多少记录？</h3>
+<table>
+<thead>
+<tr>
+<th>签名（写入与绘制均 <code>→ void</code>）</th>
+<th>哪个参数决定工作量</th>
+<th>使用及证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gl.drawArrays(mode,first,count)</code>，<code>gl.drawArraysInstanced(mode,first,count,instanceCount)</code></td>
+<td><code>mode</code> 是图元类型，后面是起始顶点索引、每个实例的顶点数，以及实例数量。三角形参数 <code>gl.TRIANGLES,0,3,256</code> 表示一条提交命令请求 256 份几何，共 768 个顶点输入。</td>
+<td>与 256 次 <code>drawArrays(gl.TRIANGLES,0,3)</code> 对照。改实例数为 0 没有输出；改 <code>count</code> 为 0 同样没有图，但查“每实例几何”和“可见实体列表”是两处不同故障。GLSL 内建 <code>gl_InstanceID</code> 是当前实例的零起整数，不是车辆业务 ID。</td>
+</tr>
+<tr>
+<td><code>gl.bufferData(target,byteSizeOrData,usage)</code></td>
+<td>给 <code>target</code> 所绑缓冲建立或替换存储。第二项是非负字节数或带类型数组，第三项为用途提示。成品的 <code>Float32Array(n*2)</code> 上传 <code>8*n</code> 字节，用 <code>STATIC_DRAW</code>；持续定位可用 <code>DYNAMIC_DRAW</code>。</td>
+<td><code>bufferData(gl.ARRAY_BUFFER,capacity*12,gl.DYNAMIC_DRAW)</code> 预留三浮点一行的容量，原缓冲内容随此重新定义。扩容后要上传仍在使用的 CPU 数据；画完三车再扩容，观察三处原位置可验证。</td>
+</tr>
+<tr>
+<td><code>gl.bufferSubData(target,dstByteOffset,srcData)</code></td>
+<td>写已有缓冲的一段，目标偏移按<strong>字节</strong>，<code>srcData</code> 是数组视图。三浮点一行，槽 2 起点 <code>2*12=24</code>。<code>rows.subarray(6,9)</code> 的起止则按浮点<strong>元素</strong>，右端不含，源长 12 字节。</td>
+<td><code>gl.bufferSubData(gl.ARRAY_BUFFER,24,rows.subarray(6,9))</code> 只移动第三台车。删中间车后若拿末行补洞，必须再把那行写到洞的位置，并减少 draw 的 <code>instanceCount</code>。越过现有存储会记错误，不会扩容。</td>
+</tr>
+<tr>
+<td><code>gl.getUniformLocation(p,&#39;cell&#39;)</code>，<code>gl.uniform1f(cell,value)</code></td>
+<td>先在已链接的程序取 <code>float cell</code> 的位置（返回句柄或 <code>null</code>），选中该程序后再写入浮点值。<code>value</code> 是无量纲比例，实验用 <code>1/ceil(sqrt(n))</code> 把基础三角形缩进格子。</td>
+<td>只改变比例，每个标记应一起缩放，中心分布保持不动。改一台车单独朝向时，角度应跟着实例行变化。GLSL <code>mix(a,b,t)</code> 返回 <code>a*(1-t)+b*t</code>，成品以偏移的 x 算颜色；左、右颜色应随位置变化。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-3">如何验证“提交开销减少”，还能保留前后可比性？</h3>
+<p><code>performance.now() → number</code> 无参数，返回相对同一时间原点的单调时间，单位毫秒，精度会受浏览器限制。成品在绑定 VAO 前取 <code>start</code>，发完 draw 后取 <code>performance.now()-start</code>。它量的是这段 JS 与驱动提交工作；要研究 GPU 执行时间需要另一种量法。<code>requestAnimationFrame(callback) → number</code> 排一次绘制前的回调，把毫秒时间戳交给它，返回可取消的请求号；<code>cancelAnimationFrame(id) → void</code> 取消尚未执行的那次。重新点测量时先取消旧请求，再丢弃 10 帧预热、记录 60 次。排序后实际取项 29、30 的平均数作中位数。若把回读像素加进计时区，等待 GPU 的成本将改变测量口径；先在区外验证两种模式的图，再比较同数量、同窗口、同设备下的结果。实例参数与时间来源见 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2.0 规范</a>、<a href="https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames">HTML 动画帧</a> 与 <a href="https://www.w3.org/TR/hr-time-3/">High Resolution Time</a>。</p>
+<h3 id="api-topic-4">如何排除两条路径其实用了不同的程序或画布尺寸？</h3>
+<p>成品用 <code>gl.createShader(type)</code> 为顶点与片元创建句柄（或得 <code>null</code>），<code>gl.shaderSource(s,text)</code> 设置完整源码，<code>gl.compileShader(s)</code> 编译；<code>gl.getShaderParameter(s,gl.COMPILE_STATUS)</code> 与 <code>gl.getShaderInfoLog(s)</code> 给出布尔状态和日志字符串或 <code>null</code>。<code>gl.createProgram()</code> 得程序或 <code>null</code>，<code>gl.attachShader(p,s)</code> 接入每个阶段后可 <code>gl.deleteShader(s)</code> 标记释放，附着仍然有效。<code>gl.linkProgram(p)</code> 组合两阶段，<code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 与 <code>gl.getProgramInfoLog(p)</code> 给出链接状态与日志。<code>gl.useProgram(p)</code> 对两种模式只选择这一个程序。上面的写入、编译、连接、选择、标记动作都返回 <code>void</code>。若换成两个不同的着色程序，耗时差会混入每顶点计算量的改变；保持着色器一致，切 <code>batch/single</code> 检查相同位置的颜色更能隔离提交方式。</p>
+<p><code>gl.viewport(0,0,canvas.width,canvas.height) → void</code> 在本帧缓冲的物理像素范围设置视口。<code>gl.clearColor(.04,.1,.14,1)</code> 和 <code>gl.clear(gl.COLOR_BUFFER_BIT)</code> 分别设置背景并清掉上一帧，同样没有返回值；成品把两项放在取 <code>performance.now()</code> 起点之前。把 256 改为更小的数量时，旧位置应回到背景。若只在一种模式的采样区内清屏或读回，测到的就包含了另一种操作的开销。</p>
+</article><div class="pager"><a href="13.html">← 13　半透明卡片为什么要排队</a><a href="15.html">15　先画进纹理，再处理整幅画 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

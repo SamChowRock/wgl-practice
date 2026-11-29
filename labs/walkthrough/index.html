@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分步实验 · 从前端到 WebGL 2</title><link rel="stylesheet" href="../../book.css">
+<style>main{max-width:920px;margin:auto;padding:24px}h1{line-height:1.35}#controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:14px 0}button,select,input{font:inherit}button{padding:5px 11px;color:#14473d;background:#edf4ed;border:1px solid #9bb7a7;border-radius:5px;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #d46b34}#surface{display:block;max-width:100%;height:auto;background:#102631}#report{white-space:pre-wrap;min-height:3em}#surface[hidden]{display:none}#extra table{width:auto}</style>
+<main><a id="back" href="../../index.html">← 回到本章</a><h1 id="title"></h1><p id="intro"></p><div id="controls"></div><canvas id="surface" width="600" height="300" hidden></canvas><div id="extra"></div><pre id="report" aria-live="polite"></pre><a id="source">查看本实验代码</a></main>
+<script src="../../game/vendor/rxjs.umd.min.js"></script>
+<script type="module">
+const id=new URLSearchParams(location.search).get('chapter')||'17';
+const valid=['17','18','19','20','23','24','25'];
+if(!valid.includes(id))throw Error('没有这一课的分步实验');
+const el=name=>document.getElementById(name);
+el('back').href='../../chapters/'+id+'.html';el('source').href='./'+id+'.js';
+const page={
+  heading(title,intro){el('title').textContent=title;document.title=title;el('intro').textContent=intro;},
+  button(label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;el('controls').append(b);return b;},
+  report(text){el('report').textContent=text;},
+  surface(){const canvas=el('surface');canvas.hidden=false;return canvas;},
+  table(headers,rows){const t=document.createElement('table'),h=t.createTHead().insertRow();
+    for(const label of headers){const cell=document.createElement('th');cell.textContent=label;h.append(cell);}
+    const body=t.createTBody();for(const row of rows){const r=body.insertRow();for(const value of row)r.insertCell().textContent=value;}
+    el('extra').replaceChildren(t);}
+};
+try{const m=await import('./'+id+'.js');m.start(page);}catch(e){page.report(e.stack||e.message);}
+</script></html>

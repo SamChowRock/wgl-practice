@@ -1,0 +1,203 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>22　从能玩到能恢复：生命周期、回归与一帧的证据</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details open><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a aria-current="page" href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../game/index.html?chapter=22">打开本章游戏</a><a href="#api-appendix">本章 API 附录</a><a href="22.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>22　从能玩到能恢复：生命周期、回归与一帧的证据</h1>
+<p><a href="../game/index.html?chapter=22">运行恢复实验</a> · <a href="../game/main.js">生命周期控制器</a> · <a href="../tools/check-world.mjs">逻辑测试</a></p>
+<p>页面能运行五分钟，与它能被安全挂载、隐藏、恢复、卸载是两项能力。做完整交付前先选三个容易观察的值：船的世界坐标、计分、绘制次数。先移动一点，再按“模拟上下文丢失并恢复”。应先看到丢失提示，约四分之三秒后恢复。船应仍停在故障前附近；故障期间没有补算大段时间。</p>
+<p><img src="../figures/22-run.png" alt="正常运行的统计与船位">
+<img src="../figures/22-lost.png" alt="模拟上下文丢失期间页面仍可显示 DOM 提示；画布内容在此时不可依赖"></p>
+<details class="inside-toc"><summary>本章小节（13）</summary><ol><li><a href="#section-1">所有权决定能从哪里恢复</a></li><li><a href="#section-2">怎样解释测量数字</a></li><li><a href="#section-3">交付前运行四条回归路径</a></li><li><a href="#section-4">先写一份能够判断“真的恢复了”的验收记录</a></li><li><a href="#section-5">加一个不会阻止故障发生的记录器</a></li><li><a href="#section-6">亲手制造恢复后只有背景的故障</a></li><li><a href="#section-7">时间恢复：找出那一秒去了哪里</a></li><li><a href="#section-8">两次恢复后，排除偷偷增加的订阅</a></li><li><a href="#section-9">在不用浏览器的情况下抓住规则的回归</a></li><li><a href="#section-10">把“卡”拆成三条可独立调整的量</a></li><li><a href="#section-11">资源已经失效，页面还承担什么职责</a></li><li><a href="#section-12">退出、返回与交付给单页应用</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">所有权决定能从哪里恢复</h2>
+<p>将资源分成三类。有了这张清单才知道该重建什么：</p>
+<table>
+<thead>
+<tr>
+<th>谁持有</th>
+<th>实际内容</th>
+<th>恢复时怎样做</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>游戏控制器</td>
+<td>世界状态、累计时间、输入订阅、DOM</td>
+<td>保留当前世界，重置时间基准；恢复操作不额外订阅输入或时钟</td>
+</tr>
+<tr>
+<td>可重放的 JS 描述</td>
+<td>形状坐标、着色器源、颜色和停靠区数据</td>
+<td>作为重新创建 GPU 资源的原料</td>
+</tr>
+<tr>
+<td>当前 WebGL 上下文</td>
+<td>program、纹理、buffer、VAO、FBO</td>
+<td>原有对象失效，建立新资源、重新写入数据和状态</td>
+</tr>
+</tbody></table>
+<p>在 canvas 上监听 <code>webglcontextlost</code>，调用 <code>event.preventDefault()</code> 允许后续恢复，设置 lost 标志。每帧入口先看它，停止提交绘图。监听 <code>webglcontextrestored</code> 后重新创建渲染器，并把宽高缓存清零，这一步会让下一次 resize 给颜色附件重新分配尺寸。如果忘了清零，JS 仍以为窗口大小没变，刚创建的纹理却没有合适的存储。该故障和“恢复后世界状态丢了”属于不同层。</p>
+<p>按钮使用 <code>getExtension(&#39;WEBGL_lose_context&#39;)</code>。返回的扩展对象可调用 <code>loseContext()</code> 和 <code>restoreContext()</code>；环境没有提供扩展时页面会给出反馈。真实设备上的恢复时机由浏览器控制，程序不能承诺固定时间恢复。处理 Three.js 时本书等待其恢复事件监听完成，再替换应用持有的场景资源。</p>
+<h2 id="section-2">怎样解释测量数字</h2>
+<p>画面底部提供三项线索：渲染器提交了多少 draw call，原生分支提交了多少实例字节，JS 发出绘制调用用了多长时间。显示帧间隔来自相邻动画回调，包含排队与等待刷新时间。要比较两个实现，先固定画布像素数、星数、后处理、暂停状态和视图；让程序运行一段时间，避开首次编译，再采一段曲线。一个 16.7 ms 的显示间隔并不说明 GPU 恰好忙了 16.7 ms。</p>
+<p>做一次有方向的测量：先固定 1000 星，关闭合批，记录 draw call；只打开合批，再记录。然后保留合批，把画布像素数大幅降低。第一组主要改变命令数量，第二组主要改变栅格化工作量。两个实验都应记录实际帧间隔和提交时间，避免只凭“感觉流畅一点”推断瓶颈。</p>
+<h2 id="section-3">交付前运行四条回归路径</h2>
+<ol>
+<li><strong>重复进入与重开。</strong> 连续按 R 三次，P 一次后状态只改变一次。用 <code>Subscription.add</code> 统一持有 RxJS 订阅，离开页面时 <code>unsubscribe()</code>。原生 DOM 监听由 <code>AbortController</code> 管理。</li>
+<li><strong>隐藏页面。</strong> 移动中切走，松键，再回来。输入清空，世界不应瞬间越过半张地图。浏览器往返缓存保留页面时，项目保留监听，并重置时钟。</li>
+<li><strong>加载失败。</strong> 在开发者工具 Network 中暂时阻止本地的 <code>three.module.min.js</code>，打开 Three.js 入口。区分模块请求失败和 shader 编译失败：前者连渲染器都还没创建。恢复请求拦截并刷新即可重试。</li>
+<li><strong>资源失效。</strong> 先用本章按钮，再在后续 Three.js 版重复。确认画面、控制、下一局和 HUD 都恢复。只看到背景色意味着清屏链路正常，还需检查对象资源与相机。</li>
+</ol>
+<p><strong>变更题</strong>　如果这款游戏嵌进 SPA，卸载组件时应做什么？调用与页面离开时等效的 teardown：断开帧流和输入订阅，移除监听，释放渲染器资源，取消未完成的异步工作。再次挂载时创建新的控制器。若要保留上一局，把纯世界状态交给父层保存，无需序列化 WebGL 对象。特别检查本项目按钮的 750 毫秒恢复定时器：原始实现运行在独立页面；若改造成可卸载组件，应保存定时器句柄并在卸载时取消，避免已退场的组件再对旧上下文发起恢复请求。</p>
+<h2 id="section-4">先写一份能够判断“真的恢复了”的验收记录</h2>
+<p>这次我们维护的是一个长期停在浏览器标签页里的应用。和上一章调整 draw 不同，操作者可能在船移动中切走页面，切回来时已经换过 GPU 资源；也可能从别的页面后退回来，浏览器把整个旧文档一起复用。只把 canvas 恢复成蓝黑色远远不够。先用原生第 22 章入口，保持后处理开启。在自己的项目副本中做下面的故障注入，练习结束恢复改动。所有 UI 监听和动画流仍沿用 main.js 中的那一份，不额外开第二个 tick。</p>
+<p>沿直线移动一小段并在撞到碎片前暂停。记录 HUD 中三个数：位置、剩余秒数、能源数。再记下星数与合批控件，最后才按恢复按钮。暂停状态给出了最强的对照：世界本来就不应变化，不受按钮点击与读数之间几十毫秒间隔的影响。恢复后等待至少十五个显示帧以便统计刷新，检查同一组世界读数、是否仍暂停、能否按 P 继续、重新移动是否只按预期速度前进。若把“出现一张画面”当作唯一判据，很容易将回到出生点的新世界误当作恢复，也可能没发现多出一条时间流。</p>
+<table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>应记录的状态</th>
+<th>这条证据能说明什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>按按钮前</td>
+<td>世界位置、计分、阶段、星数与画布大小</td>
+<td>标记需要保留的逻辑与呈现配置</td>
+</tr>
+<tr>
+<td>丢失事件后</td>
+<td>DOM 中的丢失提示，帧提交计数停止增长</td>
+<td>应用收到了事件并阻止绘制，DOM 仍可工作</td>
+</tr>
+<tr>
+<td>恢复事件后的首帧</td>
+<td>尺寸正确、网格纹理已重建、世界状态保留</td>
+<td>GPU 资源重新构造且仍读取旧世界</td>
+</tr>
+<tr>
+<td>玩家恢复操作后</td>
+<td>一次按 P 只切一次，方向键位移正常</td>
+<td>输入与时钟没有漏建或重复订阅</td>
+</tr>
+</tbody></table>
+<p>正式界面只显示每帧 draw，并没有持续显示“自启动共提交了多少帧”。为了检查“丢失期间停止增长”，要补一条独立计数。不要用 setInterval 重复读取 gl.getError，也不要在丢失过程中假定 framebuffer 像素可读。下面从只关心 JS 行为的探针开始。</p>
+<h2 id="section-5">加一个不会阻止故障发生的记录器</h2>
+<p>在 main.js 中 let world=... 一行之后，且在注册丢失监听之前，添加以下辅助代码。后面的 mark 只在事件、尺寸变化与初次重建时保留一行，默认帧路径仅增加一个计数。它只记录有限条事件，不持有 WebGL 对象，不会因为把旧 program 放进调试日志而模糊“谁拥有它”的判断。为了能在控制台看，刻意挂在 globalThis 上；完成验证后移除。</p>
+<pre><code class="language-js">const trace = { generation: 0, frames: 0, lost: 0, restored: 0, events: [] };
+globalThis.flightTrace = trace;
+function mark(event) {
+  trace.events.push({
+    event, t: performance.now().toFixed(1), generation: trace.generation,
+    frames: trace.frames, x: world.ship.x.toFixed(2), phase: world.phase,
+    w: width, h: height, energy: world.collected.length
+  });
+  if (trace.events.length &gt; 30) trace.events.shift();
+}
+</code></pre>
+<p>把原 rebuild 的函数体改为下列四行。generation 表示应用重建资源的次数；页面首次初始化也算第一代。故意在清零宽高后记记录，记录中的 w、h 为零意味着新一代尚未按当前布局分配目标。它不是实际画布被改成 0，而是应用自己的缓存哨值。</p>
+<pre><code class="language-js">renderer = factory(canvas);
+width = 0; height = 0;
+resetClock();
+trace.generation++; mark(&#39;rebuilt&#39;);
+</code></pre>
+<p>找到 webglcontextlost 回调，在 e.preventDefault()、lost=true、resetClock() 之后追加 trace.lost++; mark(&#39;lost&#39;);。恢复事件本身进入时先 trace.restored++; mark(&#39;restore-event&#39;);，保留原有 setTimeout(...,0) 重建。为什么要等下一项任务？应用先注册恢复监听，Three.js 在创建 renderer 时再注册自己的监听。对浏览器实际派发的恢复事件，本书在 Chrome 中记录到的顺序为“应用监听 → 其中排入的微任务 → 第二个监听 → 定时任务”。直接采用微任务可能在库收到事件之前就销毁旧对象。让同步监听都运行完，再检查组件没有卸载、上下文没有再次丢失，最后执行一次重建；此前 lost 保持为真。在 tick 里，放在 const stats=renderer.render(...) <strong>之后</strong>添加 trace.frames++;，并在 resize 的大小变化分支完成赋值后 mark(&#39;resized&#39;);。写在 tick 开头会把丢失期间因守卫提前返回的回调也算作成功绘制。计数的位置取决于你要证实的问题；这里要数的是渲染器确实走完，不是浏览器曾经叫你醒来。</p>
+<p>刷新，控制台输入 console.table(flightTrace.events)。初始应见 rebuilt、resized。按一次按钮，待恢复后再读，应依次有 lost、restore-event、rebuilt、resized；后两项的代数比先前多一。lost 与 restore-event 记录的 frames 应相同。若这期间恰有页面隐藏或刷新，记录可能多出其他 resize，不要因为日志行号变了就认为恢复失败；检查“在两个对应事件之间是否提交了绘制”这条不变量即可。还可在控制台以 const before=flightTrace.frames 记下值，数秒后再读，应在正常可见且未丢失时增长。注意“暂停”冻结模拟，界面仍然需要绘制，这个计数会继续增长。</p>
+<h2 id="section-6">亲手制造恢复后只有背景的故障</h2>
+<p>一个典型的缓存 bug 很难单凭代码审出来。先启用后处理以强制经过离屏颜色纹理，重开、暂停，确认正常后，在自己的副本把 rebuild 中的 width=0;height=0 临时去掉，保留 renderer=factory(canvas) 和 resetClock。刷新后的首次启动仍正常，因为顶层初值本来就为 0。按丢失恢复按钮，保持窗口尺寸完全不动，观察画面与轨迹记录。</p>
+<p>为什么这次恢复可能黑？查看 native.js 的 createNative：它建立一个 framebuffer 和一个 texture，把过滤及环绕状态设定好，但没有在这里为颜色存储设置宽高；实际 texImage2D 和 framebufferTexture2D 都在 renderer.resize(w,h) 内。假设旧缓存显示 900×500，恢复后控制器再算布局仍是 900×500，if 条件为假。新的 FBO 没获得那一次分配。程序、网格缓冲可能都重新创建成功，第一遍仍没有完整的写入目标。此时缩小浏览器窗口一像素，若画面立即恢复，便得到非常具体的证据：尺寸变化分支补做了刚才遗漏的资源初始化。供比较的另一种现象是连窗口怎么调都看不到图，这时要回到程序重建或目标选择检查。</p>
+<p>再做一个不用改变窗口的区分：在失败状态直接关闭“离屏后处理”。原生 render 会走 usePost?target:null 的另一端，直接向默认画布绘制；若场景能出现，说明世界、对象程序与部分网格都在工作，问题局限于离屏路径。恢复代码里的缓存清零并刷新，再触发丢失，预期不再需要手工改变窗口。另一种修复是让 rebuild 立刻读取布局并无条件调用一次新 renderer.resize。两种方式都能满足“不依赖发生窗口事件，新一代也有有效的目标存储”；本项目复用 tick 里已有的 resize 判断，清零最省改动。</p>
+<p>这里的“宽高相等则可复用”实际上隐含两个条件：像素尺寸相等，<strong>拥有这份存储的对象也仍然是同一个</strong>。把这一判断推广到第 21 章的静态星缓存，就能理解为什么仅保存已上传星数还不足以跨代复用。相同的 JS 数字可以描述完全不同的一批 GPU 对象；恢复时失效的正是对象的实际关联，而非业务世界的位置表。</p>
+<h2 id="section-7">时间恢复：找出那一秒去了哪里</h2>
+<p>按钮的实现先调用 loseContext，再用 setTimeout 在约 750 毫秒后<strong>请求</strong>恢复。它模拟的是人为故障窗口；真实事件不会保证相同延迟。假设丢失前上一帧 timestamp=1000 ms，恢复首帧 timestamp=1850 ms。若保存旧 last，则差为 0.85 秒；第十九章的 advance 每显示帧最多接受 0.1 秒，六次模拟步仍会在恢复瞬间发生。船以每秒 135 世界单位向右行时，相当于无可见帧便挪了 13.5 单位。这个错误虽然没有走完整整 0.85 秒，仍会使“恢复后停在原地”的承诺落空。当前代码 resetClock 使 last=null 且 bank=0，恢复首帧 dt=0，再从下一次显示间隔重新积累。</p>
+<p>可以在 tick 计算 dt 后、last=timestamp 前放一个一次性记录，避免动画中打印成千条数据：</p>
+<pre><code class="language-js">if (last === null) {
+  console.log(&#39;新时钟基准&#39;, timestamp, &#39;首帧秒数&#39;, dt, &#39;余数&#39;, bank);
+}
+</code></pre>
+<p>分别触发暂停、继续、切到别的标签页再回来，以及模拟丢失。预期会在需要重新建立基准的场景看到秒数为零。要单独测试隐藏，按住右键、切出、在别处松开，返回后不要操作。第十八章的输入流将 blur/隐藏映射为清空集合，恢复之后船不应继续向右。若时钟已归零却重新开始移动，优先查输入状态；若方向已松开但倒计时立刻少一截，优先查时间基准和固定步余额。HUD 用向上取整显示秒数，真正检测几十毫秒应读 world.time 或 trace 中自己加的 remaining，小数很可能不会显示在 HUD 上。</p>
+<p>再问一个产品问题：如果希望真实世界倒计时在后台也继续，恢复时该不该让每个物理步骤都追赶？两种时钟可以拆开。用一个独立截止时间决定活动是否结束，模拟只处理合理的小步长；系统恢复时一次核对截止时间并切换状态。星港规定剩余时间是游戏时间，所以丢失、暂停期间不扣时间。先明确计时对象，再选恢复策略，不能靠“浏览器延迟有多长”来决定玩法。</p>
+<h2 id="section-8">两次恢复后，排除偷偷增加的订阅</h2>
+<p>如果每次 restored 都重新调用 animationFrames().subscribe(tick)，甚至把全部按键监听也装一遍，第一次进入表现完全正常，第三代就可能一次按 P 触发两次切换，表现为按钮失效。render 的调用数在面板中仍可能是六次，因为面板给出的是每一次 render 内的一组 draw，无法发现同一帧来了两次 render。刚加的总帧计数能进一步检查，但不同显示器刷新率不同，直接断言“一秒恰好六十次”同样不可靠。</p>
+<p>在原版控制器暂时为成功的 tick 记录最近若干次浏览器传来的时间戳。在 tick 守卫之后加入以下代码，按测试后立刻移除。这里的重复只指相同时间戳连续出现，并非认定任何设备都以固定精度提供唯一数字；结合一次 P 是否只消费一次来判断。</p>
+<pre><code class="language-js">if (trace.lastTimestamp === timestamp) {
+  mark(&#39;同一显示时间再次进入 tick&#39;);
+}
+trace.lastTimestamp = timestamp;
+</code></pre>
+<p>操作顺序为恢复一次、恢复第二次、按一次 P、按住右键片刻再放开。pause 的事件应只消费一个非 repeat 的 keydown。若输入重复，比对监听在哪里创建：控制器持有一个 Subscription，根作用域只在初始化那次 add 帧订阅；rebuild 只构造渲染器，与输入 DOM 无关。组件化改造时，也应将“装一套世界控制器”和“换一代画图资源”拆开。若故意向 restored 里增加临时监听再复现，结束时撤回修改并刷新页面，单次修改函数定义不会移除先前已注册的匿名监听。</p>
+<p>独立测试一种看起来类似的故障：某人为了“省 CPU”在 lost 回调里 subscription.unsubscribe()，恢复后只重建 renderer。轨迹能记录到 restored 和 rebuilt，但此后完全没有新帧，P 也可能无效。原因是根订阅连同输入边沿和帧流都被取消。可让可见性或 lost 守卫暂停渲染，保留控制器；若产品要求真的取消帧流，就单独持有可重新创建的帧订阅，恢复时只换它，无需同时重新挂所有按键和 UI。取消后的 RxJS Subscription 已关闭，也不能把新工作加到这个旧根上期待它重新活过来。</p>
+<h2 id="section-9">在不用浏览器的情况下抓住规则的回归</h2>
+<p>渲染恢复需要浏览器，世界规则不需要。打开项目根目录，运行下列命令。它使用 Node 自带的断言和本地的世界模块，不启动 WebGL。若你只会在画面上手动看“好像取到了能源”，这一步会教会你把相同判断放在确定的输入上重复执行。</p>
+<pre><code class="language-sh">node tools/check-world.mjs
+</code></pre>
+<p>第一组按四种显示帧率送入恰好一秒的输入，目标船位 −185 来自 −320+135×1。第二组用已知能源位置与停靠区分别验证回收、返港、碰撞、超时，暂停和重开也有断言。最后读入 flight-record.json，每条记录是 [方向x,方向y,持续的固定步数]，从真实出生点只用正常移动走完整局。前一种测试故意直接把船放到关键位置，能快速定位某条规则坏了；后一种检验这些规则连在一起，地图有一条真的可走通的路线。前者通过而后者失败，可能是新碎片位置挡住了原路线；两类证据各有用途。</p>
+<p>给测试新增一个边界：当输入向量同时向右、向上，对角移动一秒的总位移是否仍为 135？在副本测试文件末尾添加：</p>
+<pre><code class="language-js">const origin = newWorld();
+let diagonal = origin;
+for (let i=0;i&lt;60;i++) {
+  diagonal = update(diagonal,{x:1,y:1},1/60,false);
+}
+const distance = Math.hypot(diagonal.ship.x-origin.ship.x,
+                            diagonal.ship.y-origin.ship.y);
+assert.ok(Math.abs(distance-135) &lt; 1e-8,
+          &quot;对角位移应接近 135，实际 &quot;+distance);
+</code></pre>
+<p>从出生点移动这段距离不会触及边界；rules=false 排除途中碰撞与收集干扰。把 world.js 中的 dx、dy 临时直接取 input 的原值，不除长度，测试应失败并给出约 190.92，而纯向右的旧测试仍能通过。恢复归一化后再运行。这里故意测试一个能令旧正确性结论失效的反例。能指出“过去测试只覆盖了水平运动”，比笼统增加几十条几乎相同的输入更有诊断价值。</p>
+<p>再练一次构造边界。对 newWorld 设 remaining=0.001，以 dt=1/60 更新，预期 phase=&#39;lost&#39;、remaining=0。若先检测时间是否等于零再减去 dt，最后一步可能让 remaining 变负但不触发失败；若只看 DOM 取整显示为 0，又可能把尚未真正超时的状态记成失败。直接测试纯数据消除了渲染与取整，不会因为字体、刷新率、面板更新间隔而误报。</p>
+<h2 id="section-10">把“卡”拆成三条可独立调整的量</h2>
+<p>用户留言“飞船一动页面就卡”。第一个冲动可能是降低所有画质，但你已经有了可分辨原因的实验开关。先固定世界：重开后出生点暂停，记录画布物理宽高、星数、后处理、合批开关。三次对照尽量使用同一窗口、前台、同一电源模式。每项改动以后丢弃若干初始读数；如果正在录制性能剖析，说明工具本身会有额外开销。测到的耗时写本机值，同行可以复验变化方向，无需与你得到相同毫秒数。</p>
+<p>第一项固定一千星，只改合批。CPU 提交统计包含 JS 打包、上传与 draw 代码；逐个循环带来更多 API 调用。若提交明显降低而帧间隔仍接近一个刷新周期，可以报告“减少了主线程提交工作，还有刷新节拍限制”，不能声称“GPU 快了多少倍”。第二项保持合批，只切换离屏：原生路径增加一次全屏读取和一次写入，而且主场景目标改变。若小画布差异不明显，调大物理缓冲再观察。第三项在控制器 resize 中临时把 DPR 上限从 2 改为 1，CSS 尺寸固定；高像素比设备上的物理像素数最多变为原来的四分之一。低 DPR 设备上这一改变可能完全没有影响，必须记录真实 canvas.width、height 才知道有没有改变实验变量。</p>
+<p>若每秒只在某一个周期出现长顿，平均十五帧的统计会把峰值摊平。可以另存最近 120 个相邻显示间隔，排序后观察靠后的第 114 个值与最大值；第 114 项是这一组近似的 95% 分位，不代表所有用户、所有场景。记录窗口里是否同时发生了布局调整、纹理重新分配或资源恢复。若顿挫总伴随 resized，而 CSS 宽高本应固定，检查有没有界面文字或缩放改变布局，触发每帧重分配。找到一个与现象同时间出现的事件是线索，还要通过固定尺寸的对照排除巧合。</p>
+<p>练习写一条负责任的结论：“在本机、相同物理尺寸、暂停的一千星画面中，关闭合批使 draw 从六增加到一千零十九，上传字节保持相同；记录到提交区间从 ___ 到 ___。调整 DPR 后画布物理尺寸从 ___ 变为 ___，帧间隔的高分位从 ___ 到 ___。”空格必须由你实际量，不要拿理论顶点数填毫秒值。这份记录比“优化很多，暂无问题”更方便下一位维护者复查。</p>
+<h2 id="section-11">资源已经失效，页面还承担什么职责</h2>
+<p>毛玻璃、图片、声音等异步加载常在游戏后续出现。设用户在第 1 代发起贴图解码，期间上下文丢失，第 2 代已重建，旧请求此时才完成。回调闭包若直接拿第一次 createTexture 返回的对象绑定，将操作失效句柄。若简单丢弃所有旧回调，又可能浪费已经成功解码的 CPU 图像。把工作拆成“获得可复用的输入数据”和“将它提交给某一代目标”两步。完成解码后缓存像素描述；仅在控制器仍挂载、当前代有效、有对应目标时重新提交。用户切换关卡时还需检查业务资产的版本，同一上下文代内也可能换了图。</p>
+<p>这里不用给现有项目凭空加加载器。拿刚才的 trace.generation 做一个演练：在控制台启动一个一秒后的定时回调，捕获启动代，然后在等待期间触发恢复。打印出的 start 和 current 若不同，就模拟出了旧上传：</p>
+<pre><code class="language-js">const started = flightTrace.generation;
+setTimeout(() =&gt; {
+  console.table([{started, current:flightTrace.generation,
+                 targetStillMatches:started===flightTrace.generation}]);
+}, 3000);
+</code></pre>
+<p>立即按一次按钮，在三秒后读数。恢复请求发生在约 750 毫秒后，但浏览器不保证一定在三秒内完成，所以拍下实际事件次序；若回调早于恢复，检查丢失标志同样重要。真正的资源管理既要核对代数，也要核对“当前处于可用状态”。练习没有发出任何额外 GL 命令，因此即使顺序不同，也不会把旧资源写进新场景。</p>
+<h2 id="section-12">退出、返回与交付给单页应用</h2>
+<p>看 main.js 的 pagehide。若 e.persisted 为真，浏览器打算把页面保留在往返缓存，代码只 resetClock 并保留订阅和渲染器；返回时文档可能还是同一个对象。若事件表明不保留，则根订阅 unsubscribe、controls.abort、renderer?.dispose。controls 管理那些经 listen 注册并带 signal 的原生 DOM 事件，根订阅管理 RxJS 创建的事件与动画流；两者都需要清理。dispose 遍历每组的 VAO、顶点/实例缓冲，再释放屏幕 VAO、FBO、纹理和程序。移除 DOM canvas 自身不等于主动释放这些应用持有的 GPU 资源。</p>
+<p>测试往返缓存可在练习页面给 pageshow 和 pagehide 临时记录 event.persisted，跳到同源另一页后使用后退。浏览器是否采用缓存受环境影响；若两次都是 false，观察到的新世界说明整页重新加载，并不能证明保留分支通过。可分别用纯 JS 模拟“保留时重置时钟”和“永久卸载时释放所有权”的控制器行为，记录真正使用往返缓存的浏览器结果时再声明验证过这条路径。若在 SPA 中路由切换不会自然触发 pagehide，应由组件卸载显式调用释放函数，所有权不能交给页面碰巧离开的时机。</p>
+<p><strong>交付练习。</strong> 为仪表盘中的实时医学影像预览组件制定一个卸载与恢复协议。业务要求保留用户选中的检查编号、当前切片和窗宽窗位，切换路由后不再画帧。应用可能同时下载下一张切片。不要先列 API 名称，只写谁持有什么、退场与返场时应该看到什么。</p>
+<p><strong>解题。</strong> 检查编号、切片索引、窗宽窗位属于可序列化业务状态，由外层保存；图像字节或可重复读取的来源属于重建输入。渲染器持有的纹理、缓冲与一次调用的句柄只在其有效期内复用。组件退场先阻止新帧和新订阅，终止或标记过期的下载，解绑 DOM 监听并释放 GPU 对象。返场重新按实际显示尺寸建目标，读取同一切片与窗宽窗位，再开启一条帧或按需绘制路径。若下载返回的切片编号与现选不同，能否加入缓存由业务决定，但不能直接画到当前区域。检验时除了对比前后两张图，还要确认离开期间旧组件的帧计数不动、返回后单次操作只触发一次响应。这里所练的是资源所有权与可观测生命周期，同样适用于地图、视频编辑器和工业监控。</p>
+<p><strong>隔章复现。</strong> 读完第 24 章后回到同一场景，让原生和 Three.js 路径分别经历一次恢复。先不看源码，写下两者必须满足的四个不变量，再做。参考答案为同一世界、正确尺寸、仅一套交互时钟、完整的多遍输出。两遍绘制的项目只见背景并不等于 shader 失败，可能是离屏目标、相机或模型资源缺失；先靠直接画默认目标的对照缩小范围。最终记录应标明浏览器、物理尺寸、使用的实现、操作步骤、实际读数，以及哪些只做了逻辑测试、哪些真的在 GPU 路径跑过。</p>
+<h2 id="api-appendix">本章 API 附录</h2><details class="inside-toc"><summary>按问题跳到本章接口</summary><ul><li><a href="#api-topic-1">GPU 中断时，哪些操作能申请恢复，哪些只是观测？</a></li><li><a href="#api-topic-2">如何同时清理事件、订阅与页面自己的资源？</a></li></ul></details>
+<h3 id="api-topic-1">GPU 中断时，哪些操作能申请恢复，哪些只是观测？</h3>
+<table>
+<thead>
+<tr>
+<th>接口归属与签名</th>
+<th>输入、返回与时间边界</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DOM <code>canvas.addEventListener(type,listener,{signal})</code>、<code>event.preventDefault()</code></td>
+<td>都返回 void。在创建游戏时登记 webglcontextlost 与 webglcontextrestored 两种画布事件。丢失处理内取消该事件的默认行为，使上下文有机会恢复；同时置 lost、清时钟。事件到达不承诺恢复时间。</td>
+</tr>
+<tr>
+<td>WebGL <code>gl.getExtension(&#39;WEBGL_lose_context&#39;)</code></td>
+<td>返回扩展对象或 null。它属于这份上下文；按钮应处理不支持的环境。<code>ext.loseContext():void</code> 请求模拟丢失，<code>ext.restoreContext():void</code> 请求恢复。两者都不返回等待恢复完成的 Promise；观察画布事件。</td>
+</tr>
+<tr>
+<td>浏览器 <code>setTimeout(handler,delayMs) → timerId</code></td>
+<td>delay 数毫秒。游戏按钮约 750 ms 后请求恢复；恢复监听另设 0 ms 任务，让同一事件派发中的其他监听先执行。两个时延服务于不同目的。后台页实际执行可能更晚。</td>
+</tr>
+<tr>
+<td>WebGL <code>canvas.getContext(&#39;webgl2&#39;)</code>、<code>gl.isContextLost() → boolean</code></td>
+<td>前者返回同一上下文对象或 null；本游戏已成功建过上下文。在延后重建的回调中再读失效标志，若此刻又发生丢失则直接返回。在初始化失败的页面应先判空。旧程序、缓冲、纹理及其位置不能跨代沿用。</td>
+</tr>
+<tr>
+<td>项目 <code>rebuild():void</code>、<code>resize():void</code>、<code>resetClock():void</code></td>
+<td>rebuild 选当前 renderer 工厂创建一套新资源，宽高缓存置 0，下次 tick 触发 resize；resetClock 清显示时间基准与余额。游戏世界保存在工厂之外。启用后处理、保持窗口尺寸不动进行恢复，最能暴露“新纹理尚未分配”的错误。</td>
+</tr>
+<tr>
+<td>DOM <code>canvas.getBoundingClientRect() → DOMRect</code>、<code>window.devicePixelRatio:number</code></td>
+<td>矩形宽高用 CSS 像素；本页取 min(DPR,2)，乘宽高后四舍五入，至少取 1，传给 renderer.resize(w,h)。拿同一次恢复前后的物理尺寸对照，别拿样式宽度与纹理宽度比较。</td>
+</tr>
+</tbody></table>
+<h3 id="api-topic-2">如何同时清理事件、订阅与页面自己的资源？</h3>
+<ul>
+<li>DOM 的 <code>new AbortController()</code> 产生带 signal 的所有者；<code>signal.aborted:boolean</code> 可在延后回调执行前读取。<code>controller.abort():void</code> 移除通过此 signal 登记的监听。<code>listen(target,type,handler):void</code> 是 main.js 对 addEventListener 的小包装，自动传共享 signal。已排入的定时任务依然会到达，因而回调还要查 aborted。</li>
+<li>RxJS 7.8.2 的 <code>new Subscription()</code>、<code>owner.add(childOrCleanup)</code> 与 <code>owner.unsubscribe():void</code> 管理输入和动画流的订阅。释放流与释放原生 DOM 监听是两个所有者的职责。若在恢复回调里重新订阅 animationFrames，单个显示间隔可能触发两套 tick；用 frames 与代数对照，隔两次恢复再检查。</li>
+<li>浏览器 window 的 <code>pagehide</code> 事件携带 <code>PageTransitionEvent.persisted:boolean</code>；true 表示进入往返缓存的路径，游戏保留资源并清时间基准；false 时解除订阅、abort、<code>renderer.dispose():void</code>。后一项是项目接口，原生实现逐项 delete，Three 实现释放几何、材质、目标及渲染器。在单页应用的组件卸载路径也调用同一套退出逻辑，不能只等页面导航。</li>
+<li><code>performance.now():number</code> 用毫秒作单调计时，<code>renderer.render(frame,options) → {calls,bytes}</code> 是页面统计的取样边界；Three 版 bytes 为 null。代码记录连续 15 个样本的均值（首个空面板可立即刷新）。定位长帧时逐帧留时间戳，用提交耗时、显示间隔、GPU 绘制次数分别复核。Node 验证中的 <code>assert.ok(condition,message?)</code> 在条件为假时抛 AssertionError，适于检验世界的对角位移和回放终点，不检测实际画布恢复。<a href="../game/main.js">页面生命周期实现</a> · <a href="https://registry.khronos.org/webgl/extensions/WEBGL_lose_context/">丢失上下文扩展</a> · <a href="https://dom.spec.whatwg.org/#interface-abortcontroller">DOM AbortController</a> · <a href="https://github.com/ReactiveX/rxjs/blob/7.8.2/src/internal/Subscription.ts">RxJS 订阅管理</a></li>
+</ul>
+</article><div class="pager"><a href="21.html">← 21　一千颗星、相机跟随和暂停灰度</a><a href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>

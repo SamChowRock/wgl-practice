@@ -1,0 +1,72 @@
+# 从前端到 WebGL 2
+
+[在线阅读教程](https://samchowrock.github.io/wgl-practice/) · [在线运行《星港回收》](https://samchowrock.github.io/wgl-practice/game/?chapter=25)
+
+用 JavaScript、GLSL ES 3.00 和一块画布开始，最后用 RxJS 完成《星港回收》，再用 Three.js 重做同一个场景。课程按有 JavaScript 经验、初次接触图形管线的读者编写。
+
+初次阅读请从[第零章　从你熟悉的网页，到一艘会动的飞船](chapters/00.md)开始。
+
+## 打开教程
+
+双击根目录的 **index.html** 可以离线阅读整本书、看图和浏览章节。要运行全部实验与游戏，请在本目录启动静态服务：
+
+```sh
+python3 -m http.server 8784 --bind 127.0.0.1
+```
+
+浏览器打开 [教程首页](http://127.0.0.1:8784/) 或 [完整游戏](http://127.0.0.1:8784/game/?chapter=25)。若端口被占用且未运行本教程，可换成 8785 并相应修改地址。无需 npm install 或外部 CDN。建议使用支持 WebGL 2 的桌面浏览器、键盘和开发者工具。Chrome 中如上下文创建失败，检查图形加速设置或设备限制。
+
+第 7–12 章先复制章首的动手起始页，再按正文逐步修改，完成版可另开对照。带手动工作台的游戏章先在分步实验里发一次输入或画一帧，再进入该阶段游戏。每次动手前先预测会改变的数值或区域。发生黑屏时保留控制台与页面状态。书中 SVG 是按数值绘制的解释图，PNG 是样例实际运行图，图注说明观察重点。界面表现和驱动日志可能随设备而异。按章节标题旁的实验入口，可以从对应进度进入任务。
+
+## 怎样做跨场景练习
+
+第一次阅读时，把实验结果盖住，先画数据的输入、单位和最终归属。学过一组接口之后，进入[跨场景检索练习](chapters/retrieval.md)，只读任务与验收条件，写下会改变哪些数据、什么能够复用，再展开提示和答案。回查本章调用时，点章首的「本章 API 附录」即可查看参数单位、返回值、状态归属与使用场景。记不起接口名时，可从[按任务查 API](chapters/api-index.md)反查。
+
+## 工程地图
+
+- `chapters/` 保存可编辑的 Markdown 正文及对应的浏览器阅读版 HTML。
+- `labs/01/` 至 `labs/16/` 是各章独立的原生实验。源码就在对应的 index.html 中，可直接修改并刷新。
+- `labs/walkthrough/` 提供逐步发送输入、累计时间、检查规则和实例数据的工作台；从各章页首或正文进入。
+- `labs/selection/` 是签字板迁移题。编辑 practice.js 后刷新，页面会在三种测试条件下分别核对像素和绘制状态。
+- 改完 Markdown 后，可在项目根目录执行 `node tools/build-book.mjs` 重新生成浏览器阅读版，构建工具也随书提供。
+- `game/` 为共用同一世界状态的两个实现。`world.js` 管规则，`scene.js` 生成渲染数据，`main.js` 管 RxJS 和生命周期，`native.js` 与 `three-renderer.js` 负责绘制。游戏页的 chapter 参数选择第 17–25 章阶段。
+- `game/vendor/` 自带 RxJS 7.8.2 和 Three.js r170 的分发文件与许可证。教程锁定这一组合以方便复现。
+- `figures/` 保存正文引用的运行图、对照图与数据图。
+- `tools/check-world.mjs` 是无第三方依赖的规则核验脚本。用 Node.js 24 运行 `node tools/check-world.mjs`。
+
+## 章节
+
+- [00　从你熟悉的网页，到一艘会动的飞船](chapters/00.md)
+
+### 基础篇
+
+- [01　画布、上下文与第一帧](chapters/01.md)
+- [02　一个三角形经过哪些坐标](chapters/02.md)
+- [03　把 GLSL 源码交给编译器](chapters/03.md)
+- [04　链接程序并发出绘制命令](chapters/04.md)
+- [05　把顶点上传到缓冲区](chapters/05.md)
+- [06　让 VAO 记住字节布局](chapters/06.md)
+- [07　插值与 uniform：两艘船共用一个程序](chapters/07.md)
+- [08　用四个顶点拼成一个矩形](chapters/08.md)
+- [09　找到指针下的像素](chapters/09.md)
+- [10　用一个箭尖读懂模型、视图与投影](chapters/10.md)
+- [11　从四个纹素到一张精灵图集](chapters/11.md)
+- [12　让立方体有远近、遮挡和明暗](chapters/12.md)
+- [13　半透明卡片为什么要排队](chapters/13.md)
+- [14　一次提交，画出一千个物体](chapters/14.md)
+- [15　先画进纹理，再处理整幅画](chapters/15.md)
+- [16　黑屏现场：抓住一帧，再重建上下文](chapters/16.md)
+
+### 实战篇
+
+- [17　从三角形实验到星港第一屏](chapters/17.md)
+- [18　按住移动与按下暂停，需要两种输入语义](chapters/18.md)
+- [19　一秒走多远：把模拟时间从显示帧率中分出来](chapters/19.md)
+- [20　一局游戏怎样开始、输掉、通关和重开](chapters/20.md)
+- [21　一千颗星、相机跟随和暂停灰度](chapters/21.md)
+- [22　从能玩到能恢复：生命周期、回归与一帧的证据](chapters/22.md)
+- [23　把一艘船交给 Three.js，保留原来的世界坐标](chapters/23.md)
+- [24　替换整套渲染层：实例、离屏目标和资源释放](chapters/24.md)
+- [25　在同一张画布里增加可旋转的 3D 停靠舱](chapters/25.md)
+
+[选读：WebGL 2 进阶资源与数据流](chapters/advanced.md) · [按任务查 API](chapters/api-index.md)

@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>定位一次黑屏</title>
+<style>*{box-sizing:border-box}body{max-width:920px;margin:36px auto;padding:0 18px;background:#f4f3ec;color:#16252b;font:16px/1.6 system-ui,sans-serif}h1{font-size:clamp(24px,4vw,40px)}.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}select,button{font:inherit;color:inherit;background:white;border:1px solid #809899;padding:5px 10px;border-radius:5px}button:disabled{opacity:.5}canvas{display:block;width:100%;height:auto;aspect-ratio:2 / 1;background:#101e28}pre{white-space:pre-wrap;background:#e4eae6;padding:12px;overflow-wrap:anywhere}</style>
+<main><h1>定位一次黑屏</h1><div class="controls"><label>注入故障 <select id="fault"><option value="ok">正常</option><option value="viewport">空视口</option><option value="clip">顶点被裁剪</option><option value="color">颜色等于背景</option></select></label><button id="capture">抓取本帧</button><button id="lose">模拟丢失</button><button id="restore" disabled>请求恢复</button></div><canvas aria-label="定位一次黑屏"></canvas><pre id="status" aria-live="polite"></pre></main>
+<script type="module">
+const canvas = document.querySelector('canvas');
+const status = document.querySelector('#status');
+const gl = canvas.getContext('webgl2', {antialias:false, alpha:false});
+if (!gl) { status.textContent='未能创建 WebGL 2 上下文。请检查浏览器图形支持。'; throw Error(status.textContent); }
+function program(vertex, fragment) {
+  const p=gl.createProgram();
+  for (const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const s=gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\n'+source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  return p;
+}
+function resizeCanvas() {
+  const ratio=window.devicePixelRatio || 1;
+  const w=Math.max(1,Math.round(canvas.clientWidth*ratio));
+  const h=Math.max(1,Math.round(canvas.clientHeight*ratio));
+  if(canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }
+}
+
+const fault=document.querySelector('#fault'), lose=document.querySelector('#lose'), restore=document.querySelector('#restore');
+const positions=new Float32Array([-.78,-.65,.78,-.65,0,.75]);
+let p,vao,clip,ink,extension, generation=0, frameId=0;
+function initialize(){
+  p=program(`layout(location=0) in vec2 pos; uniform float shift;
+  void main(){gl_Position=vec4(pos+vec2(shift,0),0,1);}`,
+  `precision highp float; uniform vec3 ink;out vec4 color;
+  void main(){color=vec4(ink,1);}`);
+  clip=gl.getUniformLocation(p,'shift');ink=gl.getUniformLocation(p,'ink');
+  vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW);
+  gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(0);
+  extension=gl.getExtension('WEBGL_lose_context');lose.disabled=!extension;
+  restore.disabled=true;generation++;draw();
+}
+function draw(capture=false) {
+  if(gl.isContextLost()) return;
+  resizeCanvas();const w=canvas.width,h=canvas.height;
+  gl.useProgram(p);gl.bindVertexArray(vao);
+  gl.viewport(0,0,fault.value==='viewport'?0:w,h);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(clip,fault.value==='clip'?3:0);
+  gl.uniform3fv(ink,fault.value==='color'?[0,0,0]:[.25,.87,.67]);
+  gl.drawArrays(gl.TRIANGLES,0,3);frameId++;
+  status.textContent='上下文资源第 '+generation+' 代　帧 '+frameId;
+  if(capture===true){
+    const pixel=new Uint8Array(4);
+    gl.readPixels(Math.floor(w/2),Math.floor(h/2),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+    status.textContent+='\n绘制目标 '+(gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)===null?'默认画布':'离屏')+
+    '\n视口 '+Array.from(gl.getParameter(gl.VIEWPORT))+'　绘制 TRIANGLES，3 个顶点'+
+    '\n位置输入字节 '+positions.byteLength+'　x 位移 '+gl.getUniform(p,clip)+
+    '\n片元颜色 '+Array.from(gl.getUniform(p,ink),x=>x.toFixed(2))+'　中心 RGBA8 '+pixel.join(', ')+
+    '\nGL 错误 0x'+gl.getError().toString(16);
+  }
+}
+canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();lose.disabled=true;restore.disabled=false;
+  status.textContent='上下文已丢失；等待恢复事件。';
+});
+canvas.addEventListener('webglcontextrestored',initialize);
+lose.onclick=()=>extension?.loseContext();
+restore.onclick=()=>extension?.restoreContext();
+document.querySelector('#capture').onclick=()=>draw(true);
+fault.onchange=()=>draw();window.addEventListener('resize',()=>draw());initialize();
+
+</script></html>

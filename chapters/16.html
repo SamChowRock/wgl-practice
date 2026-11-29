@@ -1,8 +1,10 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>16　黑屏现场：抓住一帧，再重建上下文</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details open><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a aria-current="page" href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/16/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="16.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>16　黑屏现场：抓住一帧，再重建上下文</h1>
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>16　黑屏现场：抓住一帧，再重建上下文</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">从一个肯定会被覆盖的点开始</a><a href="#section-2">给真实项目定位第一处失效</a><a href="#section-3">自己造一台诊断台：先证明目标画布属于你</a><a href="#section-4">第二个可见基准：不依赖业务网格的亮黄三角形</a><a href="#section-5">留下一份能比较的快照，而非一屏对象引用</a><a href="#section-6">把最后一次正常的 draw 和第一次失败的 draw 并排</a><a href="#section-7">四个合法的黑屏反例：先选一项最便宜的证据</a><a href="#section-8">独立变更与核对</a><a href="#section-9">多遍绘制的黑屏：从结果倒着走</a><a href="#section-10">编译和链接：让错误在第一次出现的位置停下来</a><a href="#section-11">当整个上下文消失</a><a href="#section-12">失去上下文时，哪些东西还在</a><a href="#section-13">故意漏恢复一个依赖，看症状有何不同</a><a href="#section-14">异步图片对着哪一代纹理上传</a><a href="#section-15">两份交接报告：让别人能够复现观察</a><a href="#section-16">隔章检索：不提供调用名的验收题</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details open><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a aria-current="page" href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/16/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="16.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>16　黑屏现场：抓住一帧，再重建上下文</h1>
 <p>打开<a href="../labs/16/index.html">黑屏诊断台</a>，先在正常模式按“抓取本帧”。画布中心应落在绿色三角形内。记下视口、顶点位移、片元颜色、中心像素和 GL 错误。现在选“顶点被裁剪”。背景黑、中心黑、错误为零；“空视口”和“颜色等于背景”也是如此。同一个截图可以对应三个合法的程序状态。我们的任务是寻找能区分这些可能性的观测。</p>
 <figure><a href="../figures/16-normal.png"><img loading="lazy" src="../figures/16-normal.png" alt="正常模式下中心像素位于青绿色三角形内部"></a><figcaption>正常模式下中心像素位于青绿色三角形内部</figcaption></figure>
 <figure><a href="../figures/16-clipped.png"><img loading="lazy" src="../figures/16-clipped.png" alt="位移三个裁剪坐标单位后的同一画面，三角形完全离开窗口"></a><figcaption>位移三个裁剪坐标单位后的同一画面，三角形完全离开窗口</figcaption></figure>
-<details class="inside-toc"><summary>本章小节（17）</summary><ol><li><a href="#section-1">从一个肯定会被覆盖的点开始</a></li><li><a href="#section-2">给真实项目定位第一处失效</a></li><li><a href="#section-3">自己造一台诊断台：先证明目标画布属于你</a></li><li><a href="#section-4">第二个可见基准：不依赖业务网格的亮黄三角形</a></li><li><a href="#section-5">留下一份能比较的快照，而非一屏对象引用</a></li><li><a href="#section-6">把最后一次正常的 draw 和第一次失败的 draw 并排</a></li><li><a href="#section-7">四个合法的黑屏反例：先选一项最便宜的证据</a></li><li><a href="#section-8">独立变更与核对</a></li><li><a href="#section-9">多遍绘制的黑屏：从结果倒着走</a></li><li><a href="#section-10">编译和链接：让错误在第一次出现的位置停下来</a></li><li><a href="#section-11">当整个上下文消失</a></li><li><a href="#section-12">失去上下文时，哪些东西还在</a></li><li><a href="#section-13">故意漏恢复一个依赖，看症状有何不同</a></li><li><a href="#section-14">异步图片对着哪一代纹理上传</a></li><li><a href="#section-15">两份交接报告：让别人能够复现观察</a></li><li><a href="#section-16">隔章检索：不提供调用名的验收题</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">从一个肯定会被覆盖的点开始</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（17）</summary><ol><li><a href="#section-1">从一个肯定会被覆盖的点开始</a></li><li><a href="#section-2">给真实项目定位第一处失效</a></li><li><a href="#section-3">自己造一台诊断台：先证明目标画布属于你</a></li><li><a href="#section-4">第二个可见基准：不依赖业务网格的亮黄三角形</a></li><li><a href="#section-5">留下一份能比较的快照，而非一屏对象引用</a></li><li><a href="#section-6">把最后一次正常的 draw 和第一次失败的 draw 并排</a></li><li><a href="#section-7">四个合法的黑屏反例：先选一项最便宜的证据</a></li><li><a href="#section-8">独立变更与核对</a></li><li><a href="#section-9">多遍绘制的黑屏：从结果倒着走</a></li><li><a href="#section-10">编译和链接：让错误在第一次出现的位置停下来</a></li><li><a href="#section-11">当整个上下文消失</a></li><li><a href="#section-12">失去上下文时，哪些东西还在</a></li><li><a href="#section-13">故意漏恢复一个依赖，看症状有何不同</a></li><li><a href="#section-14">异步图片对着哪一代纹理上传</a></li><li><a href="#section-15">两份交接报告：让别人能够复现观察</a></li><li><a href="#section-16">隔章检索：不提供调用名的验收题</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">从一个肯定会被覆盖的点开始</h2>
 <p>本实验顶点为 (-0.78,-0.65)、(0.78,-0.65)、(0,0.75)，w=1。中心点 (0,0) 夹在三条边之间。以 720×360 画布为例，取样位置 (360,180)，是靠近几何中心的一个像素。readPixels 的原点在左下角，指定 RGBA、UNSIGNED_BYTE，恰好用四个字节收结果。片元写入 (0.25,0.87,0.67,1)，乘上 255 并量化，中心大约是 (64,222,171,255)。若改画线框或者让三角形移开，中心就失去了这个诊断价值；每个探针都要先给出其应被覆盖的几何理由。</p>
 <p>抓取按钮会<strong>重新绘制并在同一个回调内读数</strong>。默认画布通常使用 preserveDrawingBuffer=false，浏览器合成后不能假定此前的像素仍在那里。readPixels 可能等待 GPU 执行完先前命令，适合按需验证，持续放进动画循环会改变时序。实验的抓取记录只覆盖这里实际使用的一个绘制。进入多遍项目时，需要记下每一次 draw 对应的 FBO、程序、VAO、视口和附件缩略图，才知道黑色从哪一遍开始出现。</p>
 <table>
@@ -37,77 +39,77 @@
 <h2 id="section-3">自己造一台诊断台：先证明目标画布属于你</h2>
 <p>本章最重要的工具不是某个插件。打开一个有几百个 draw 的工程时，你得先知道自己要找哪一帧、哪一张图、哪个像素。练习从一张只有三个顶点的工作页开始，逐次给它加上观察能力。复制本章实验的 index.html，保留 canvas、status、gl，以及 program 和 resizeCanvas 两个帮助函数。以 const fault=document.querySelector(...) 为界，从这一行起到结束 script 前全部换成本节代码；HTML 控件可以留着，当前副本还没有给它们接线。这样避免一个按钮背后有两个 draw。下面的小段依次加在这个副本的 module 脚本末尾。遇到黑屏时，只回退最后一个改动，保留已验证的上一段。</p>
 <p>第一步仅设置显示目标并清屏。我们选品红，因为浏览器默认清屏、黑色背景和很多纹理采样失败都会呈黑或深色；显眼且与内容无关的颜色能帮你排除“我其实看见的是 CSS 背景”。改变页面 CSS 背景并不能证明 GPU 画了任何东西，故这里故意由 GL 发出清除。先删掉任何 CSS filter、透明遮罩与叠在上面的 DOM，或在开发者工具中检查目标 canvas 是否真的露出来。</p>
-<pre><code class="language-js">function proveCanvas() {
-  resizeCanvas();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.disable(gl.SCISSOR_TEST);
-  gl.colorMask(true,true,true,true);
-  gl.clearColor(1,0,1,1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  const rgba = new Uint8Array(4);
-  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
-  status.textContent = &quot;缓冲 &quot;+gl.drawingBufferWidth+&quot;×&quot;+gl.drawingBufferHeight+
-                       &quot;，左下角 &quot;+rgba.join(&quot;,&quot;);
-}
-proveCanvas();
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">proveCanvas</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">resizeCanvas</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindFramebuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">FRAMEBUFFER</span><span class="token punctuation">,</span> <span class="token keyword">null</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">SCISSOR_TEST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">colorMask</span><span class="token punctuation">(</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clearColor</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clear</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> rgba <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span>gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span>rgba<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  status<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">"缓冲 "</span><span class="token operator">+</span>gl<span class="token punctuation">.</span>drawingBufferWidth<span class="token operator">+</span><span class="token string">"×"</span><span class="token operator">+</span>gl<span class="token punctuation">.</span>drawingBufferHeight<span class="token operator">+</span>
+                       <span class="token string">"，左下角 "</span><span class="token operator">+</span>rgba<span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token string">","</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token function">proveCanvas</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>如果读数是 255,0,255,255 但眼前仍是黑，你已经知道绘图缓冲内部有颜色，问题可能在展示链：取错 canvas、CSS 把它遮住、后面还有一次清屏，或布局尺寸小到看不见。用 document.querySelectorAll(&#39;canvas&#39;) 确认数量，再对当前 canvas 调 getBoundingClientRect() 看实际位置和 CSS 宽高。如果读数同样是黑，先看绘图缓冲宽高与上下文丢失状态，再让 gl.getError() 紧跟这组调用。若只对视口之外的角落读色，要记住 clear 不受 viewport 限制，却受 scissor 与颜色写掩码影响，这正是这里显式恢复它们的理由。</p>
 <p>这个判断有应用边界：用 gl.readPixels 取的是当前读取帧缓冲，还没有经过系统对浏览器窗口的最终合成。若自建 FBO 仍绑在 READ_FRAMEBUFFER，这个探针回答的是其中颜色。本步把 FRAMEBUFFER 绑定为 null，因此 DRAW 与 READ 均为默认画布。若在真正工程中临时插入这段，独立保存并恢复原来读、写目标或把它放在孤立的调试帧，否则诊断会改坏下一次绘制的状态。为一个实验强制恢复所有 GL 状态的不透明工具，反而可能掩盖原本想观察的污染。</p>
 <h2 id="section-4">第二个可见基准：不依赖业务网格的亮黄三角形</h2>
 <p>已经证明画布可以清成品红。下一问是“这个程序能不能真正绘制覆盖中心的东西？”假设直接同时换回业务模型、投影矩阵和真实材质，你无法知道第一个坏的是索引、顶点布局、矩阵还是纹理。我们需要一个只依赖最少输入的替代绘制。第 4 章教过让每个顶点按编号生成位置，正适合作为探针。把下面的程序加在 proveCanvas 后，使用同一个 gl。为和背景区分，改用黑底与亮黄几何。</p>
-<pre><code class="language-js">const probeProgram = program(
-  `const vec2 pts[3] = vec2[3](
+<pre><code class="language-js"><span class="token keyword">const</span> probeProgram <span class="token operator">=</span> <span class="token function">program</span><span class="token punctuation">(</span>
+  <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">const vec2 pts[3] = vec2[3](
      vec2(-0.75,-0.5), vec2(0.75,-0.5), vec2(0.0,0.75));
-   void main() { gl_Position=vec4(pts[gl_VertexID],0.0,1.0); }`,
-  `precision highp float;
-   out vec4 color; void main() { color=vec4(1.0,1.0,0.0,1.0); }`
-);
-const emptyVAO = gl.createVertexArray();
-function drawProbe() {
-  resizeCanvas();
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  gl.viewport(0,0,canvas.width,canvas.height);
-  gl.disable(gl.DEPTH_TEST);
-  gl.disable(gl.CULL_FACE);
-  gl.disable(gl.BLEND);
-  gl.disable(gl.SCISSOR_TEST);
-  gl.colorMask(true,true,true,true);
-  gl.clearColor(0,0,0,1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.useProgram(probeProgram);
-  gl.bindVertexArray(emptyVAO);
-  gl.drawArrays(gl.TRIANGLES,0,3);
-}
-drawProbe();
+   void main() { gl_Position=vec4(pts[gl_VertexID],0.0,1.0); }</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">,</span>
+  <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">precision highp float;
+   out vec4 color; void main() { color=vec4(1.0,1.0,0.0,1.0); }</span><span class="token template-punctuation string">`</span></span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> emptyVAO <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createVertexArray</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">drawProbe</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">resizeCanvas</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindFramebuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">FRAMEBUFFER</span><span class="token punctuation">,</span><span class="token keyword">null</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">viewport</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span>canvas<span class="token punctuation">.</span>width<span class="token punctuation">,</span>canvas<span class="token punctuation">.</span>height<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">DEPTH_TEST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">CULL_FACE</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">BLEND</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">disable</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">SCISSOR_TEST</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">colorMask</span><span class="token punctuation">(</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">,</span><span class="token boolean">true</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clearColor</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clear</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>probeProgram<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>emptyVAO<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token function">drawProbe</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>program 帮助函数已经在字符串首部加上 #version 300 es；若又自己重复添加版本行，编译就可能失败。为什么切一个全新 VAO？因为业务 VAO 可能携带已经启用、却没有足够数据的属性槽；本探针的着色器完全不读外部属性，一套干净的输入状态更容易重现。为什么特地关闭剔除、深度与混合？它们是跨 draw 保留的上下文状态，一个空深度缓冲或顺序相反的面在真实项目中可能恰好能通过，这里先消除对它们的依赖。若是在使用过 transform feedback 的工程，还要检查 RASTERIZER_DISCARD 是否被留在开启状态；它会让顶点工作正常进行，却跳过光栅化。</p>
 <p>现在让探针刻意失败：只将 gl.viewport(0,0,canvas.width,canvas.height) 改成 gl.viewport(0,0,0,canvas.height)。全屏背景仍变黑，黄三角却没了。这是合法 API 参数：宽为零使几何投影面积为零。把宽设为 −1 则是不合法参数，会产生错误，之前的视口设置不会正常更新。两种都可能让你误判成 shader 坏了，只有把实际 viewport 读出来，并检查该调用是否报错，才能区别。把两种情况分别跑过，最后恢复原数值。</p>
 <p>下一步以“能生成正确顶点”作为假设，引入你的 mesh。只换顶点着色器和 VAO，保持片元纯黄，不上材质。把实验 positions 的三个 vec2 放进缓冲，算清最后一个顶点的两个 float 占 [16,24) 字节。再切回原本的片元程序，让颜色先由一个常量 uniform 控制。然后逐一引入变换、深度、纹理和混合。每一轮只增加一类输入，若失败就对比上一轮的实际状态。随着覆盖范围从简单到复杂放开，黑屏回归的第一步便给你一份小得多的嫌疑清单。</p>
 <h2 id="section-5">留下一份能比较的快照，而非一屏对象引用</h2>
 <p>在浏览器控制台里直接打印 gl 或 program，看起来能展开很多属性，却很难回答“在第 17 个 draw 当时绑定了谁”。某些对象展开时呈现的是后来状态，而且浏览器外层不会懂你的某个 WebGLBuffer 原本应该表示船还是星。更好的做法是给资源起人类可读的名字，抓帧时保存<strong>值的副本</strong>。在工作页创建资源时记录其身份；保存数组时复制内容。</p>
-<pre><code class="language-js">const labels = new WeakMap();
-labels.set(probeProgram,&#39;诊断程序&#39;);
-labels.set(emptyVAO,&#39;无数组输入&#39;);
-function named(object) {
-  if (object === null) return &#39;默认或未绑定&#39;;
-  return labels.get(object) || &#39;未命名资源&#39;;
-}
-function captureState(label) {
-  return {
-    label,
-    target: named(gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)),
-    program: named(gl.getParameter(gl.CURRENT_PROGRAM)),
-    vao: named(gl.getParameter(gl.VERTEX_ARRAY_BINDING)),
-    viewport: Array.from(gl.getParameter(gl.VIEWPORT)),
-    scissor: gl.isEnabled(gl.SCISSOR_TEST),
-    scissorBox: Array.from(gl.getParameter(gl.SCISSOR_BOX)),
-    depth: gl.isEnabled(gl.DEPTH_TEST),
-    depthWrite: gl.getParameter(gl.DEPTH_WRITEMASK),
-    colorWrite: Array.from(gl.getParameter(gl.COLOR_WRITEMASK)),
-    cull: gl.isEnabled(gl.CULL_FACE),
-    blend: gl.isEnabled(gl.BLEND)
-  };
-}
+<pre><code class="language-js"><span class="token keyword">const</span> labels <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">WeakMap</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+labels<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span>probeProgram<span class="token punctuation">,</span><span class="token string">'诊断程序'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+labels<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span>emptyVAO<span class="token punctuation">,</span><span class="token string">'无数组输入'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">named</span><span class="token punctuation">(</span><span class="token parameter">object</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>object <span class="token operator">===</span> <span class="token keyword">null</span><span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token string">'默认或未绑定'</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> labels<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span>object<span class="token punctuation">)</span> <span class="token operator">||</span> <span class="token string">'未命名资源'</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">function</span> <span class="token function">captureState</span><span class="token punctuation">(</span><span class="token parameter">label</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">return</span> <span class="token punctuation">{</span>
+    label<span class="token punctuation">,</span>
+    <span class="token literal-property property">target</span><span class="token operator">:</span> <span class="token function">named</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">DRAW_FRAMEBUFFER_BINDING</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">program</span><span class="token operator">:</span> <span class="token function">named</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">CURRENT_PROGRAM</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">vao</span><span class="token operator">:</span> <span class="token function">named</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">VERTEX_ARRAY_BINDING</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">viewport</span><span class="token operator">:</span> Array<span class="token punctuation">.</span><span class="token function">from</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">VIEWPORT</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">scissor</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">isEnabled</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">SCISSOR_TEST</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">scissorBox</span><span class="token operator">:</span> Array<span class="token punctuation">.</span><span class="token function">from</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">SCISSOR_BOX</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">depth</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">isEnabled</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">DEPTH_TEST</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">depthWrite</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">DEPTH_WRITEMASK</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">colorWrite</span><span class="token operator">:</span> Array<span class="token punctuation">.</span><span class="token function">from</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getParameter</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_WRITEMASK</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">cull</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">isEnabled</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">CULL_FACE</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">blend</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">isEnabled</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">BLEND</span><span class="token punctuation">)</span>
+  <span class="token punctuation">}</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>先把上面的 labels 和 captureState 初始化代码放到首次 drawProbe() 调用之前；仅函数声明会自动提升，const labels 仍须先赋值。然后在 drawProbe 的 drawArrays <strong>之前</strong>调用 captureState(&#39;绘制前&#39;) 并保存到一个变量；调试按钮触发的时候才输出。把 snapshot 和第一次正常的 snapshot 放在两列。viewport=[0,0,720,360] 与 [0,0,0,360] 的差异，比一个全黑截图能提供更早的证据。要核验的是绘制前的状态；draw 之后仍可抓取未变化的状态，但若立即又切一次 program 或使用下一遍的 VAO，事后查询已经无法还原上一遍。更复杂引擎可以在自己的 draw 包装边界内记录状态，再附最终读取的像素。</p>
 <p>gl.getParameter、getUniform 等经常需要跨实现边界查询，在每个对象每帧都调用一套会扭曲性能样本。调试时可采用“下一帧抓一次”的布尔标志：按钮只设 pendingCapture=true，下一次正常帧进入目标 pass 时才收集值，帧末清回 false。这样不会为了抓帧额外更新一次模拟时间、消耗一次输入。配套单三角形实验为了保持稳定，在按下时显式重绘同一个状态，本身没有随时间推进的世界。两种做法都能抓到一帧，选择依据是重绘是否会改变世界。</p>
@@ -169,25 +171,25 @@ function captureState(label) {
 <h2 id="section-10">编译和链接：让错误在第一次出现的位置停下来</h2>
 <p>当你改变一行 shader 后一切都黑，第一件事是点开浏览器控制台。GLSL 在浏览器内部编译，JavaScript 解析模板字符串成功不代表其中 shader 正确。工作台的 program 帮助函数将版本行与用户源码拼起来，编译失败时取 getShaderInfoLog；两个 shader 各自通过后还要检查链接，顶点输出与片元输入的声明不一致会在此暴露。若忽略返回状态而继续 useProgram，最后看到的报错可能只是“此程序不可用”，离最先的拼写错误很远。</p>
 <p>做一份带行号的原始字符串，方便把日志里类似 0:7 的位置映射回真正编译文本。把下面函数加入工作页，修改编译错误处理位置：编译时保存完整的 combined，报错时输出 numbered(combined)，不要给只有源片段但没有版本前缀的文本编号。</p>
-<pre><code class="language-js">function numbered(source) {
-  return source.split(&#39;\n&#39;).map((line,i) =&gt;
-    String(i+1).padStart(3,&#39; &#39;)+&#39;  &#39;+line).join(&#39;\n&#39;);
-}
-// 在 program 内构造完整文本后使用：
-// gl.shaderSource(shader, combined);
-// gl.compileShader(shader);
-// if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-//   throw Error(gl.getShaderInfoLog(shader)+&#39;\n&#39;+numbered(combined));
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">numbered</span><span class="token punctuation">(</span><span class="token parameter">source</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">return</span> source<span class="token punctuation">.</span><span class="token function">split</span><span class="token punctuation">(</span><span class="token string">'\n'</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">map</span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token parameter">line<span class="token punctuation">,</span>i</span><span class="token punctuation">)</span> <span class="token operator">=></span>
+    <span class="token function">String</span><span class="token punctuation">(</span>i<span class="token operator">+</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">padStart</span><span class="token punctuation">(</span><span class="token number">3</span><span class="token punctuation">,</span><span class="token string">' '</span><span class="token punctuation">)</span><span class="token operator">+</span><span class="token string">'  '</span><span class="token operator">+</span>line<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token string">'\n'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token comment">// 在 program 内构造完整文本后使用：</span>
+<span class="token comment">// gl.shaderSource(shader, combined);</span>
+<span class="token comment">// gl.compileShader(shader);</span>
+<span class="token comment">// if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))</span>
+<span class="token comment">//   throw Error(gl.getShaderInfoLog(shader)+'\n'+numbered(combined));</span>
 </code></pre>
 <p>刻意漏掉一个分号，刷新，把第一条编译日志对应的行与上一行一同读。语法错误的发现位置可能在下一项声明开头，不一定就是缺符号的那行。修好编译后，先做一个真正存在的阶段接口：在探针顶点 main 外声明 <code>out vec3 v;</code>，在 main 内给它赋 <code>v=vec3(1.,1.,0.);</code>；片元 main 外声明 <code>in vec3 v;</code>，颜色改为 <code>vec4(v,1.)</code>。刷新先确认仍能画黄三角。现在只改顶点端，把声明和赋值一起换为 <code>out vec2 v;</code> 与 <code>v=vec2(1.);</code>，片元维持 vec3。两个阶段各自语义有效，链接时两端类型才会冲突。如果只改声明不改赋值，得到的是编译错误，尚未走到这道链接实验。通过这两种故障得到可重现的证据后再恢复代码。不要随手以 getError 替代编译日志，它无法告诉你缺哪一个分号。</p>
 <p>有时程序链接成功，uniform location 却为 null。先确认拼写和程序对象，再查这个值是否真的影响输出。编译器可移除未用 uniform；对 null location 的 uniform 写入不会得到你想象中的彩色结果。若某个变量表达诊断必需状态，可以先临时把它映到片元颜色，确保活跃。恢复场景后再次读取 location，重链接后的旧位置不能沿用。类似地，属性槽如果没有用 layout 固定而是按名字查询，必须核对新程序实际给的编号。一次“热替换着色器”看似只改文本，也可能切断老绑定与新接口的关联。</p>
 <h2 id="section-11">当整个上下文消失</h2>
 <p>点击“模拟丢失”。通过 WEBGL_lose_context 扩展，浏览器会派发 webglcontextlost。若扩展不可用，实验禁用按钮；真实丢失事件仍要处理。旧 buffer、texture、program、VAO 和 uniform location 的生命周期在此中断，JS 引用本身仍可能存在。收到事件后调用 preventDefault() 表明应用愿意恢复，暂停动画与上传，界面给出当前状态。上下文恢复的时机由浏览器决定。实验按需绘制，丢失期间每个绘制入口都先检查 isContextLost()。</p>
-<pre><code class="language-js">canvas.addEventListener(&#39;webglcontextlost&#39;, event =&gt; {
-  event.preventDefault();
-  // 动画项目在此取消已排队的下一帧，并阻止资源上传。
-});
-canvas.addEventListener(&#39;webglcontextrestored&#39;, initialize);
+<pre><code class="language-js">canvas<span class="token punctuation">.</span><span class="token function">addEventListener</span><span class="token punctuation">(</span><span class="token string">'webglcontextlost'</span><span class="token punctuation">,</span> <span class="token parameter">event</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  event<span class="token punctuation">.</span><span class="token function">preventDefault</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token comment">// 动画项目在此取消已排队的下一帧，并阻止资源上传。</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+canvas<span class="token punctuation">.</span><span class="token function">addEventListener</span><span class="token punctuation">(</span><span class="token string">'webglcontextrestored'</span><span class="token punctuation">,</span> initialize<span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>选回正常模式，点“请求恢复”。状态中的资源代数应从 1 变成 2。initialize 使用保存在 CPU 的 positions 和着色器文本，重新编译程序，重新查 uniform location，重新建 VAO、创建并上传 buffer、设置属性指针，再获取扩展并重绘。交互设置留在 DOM 中，因此若丢失前选了“顶点被裁剪”，恢复后仍应看到同一种黑屏。资源代数增加和故障开关的值可以分别核对。对有异步素材的项目，再为每个上传任务记录启动时的资源代数：旧代图片解码完成时保留可复用的 CPU 数据，只向当前代仍有效的纹理上传。重新开始动画前确认只有一个 rAF 循环，避免恢复一次就多画一遍。</p>
 <h2 id="section-12">失去上下文时，哪些东西还在</h2>
@@ -237,17 +239,17 @@ canvas.addEventListener(&#39;webglcontextrestored&#39;, initialize);
 <h2 id="section-14">异步图片对着哪一代纹理上传</h2>
 <p>黑屏未必发生在恢复事件那一刻，用户有时会说“恢复后一秒才消失”。假设第 1 代发起资源加载，恢复到第 2 代后模块已画过一次占位色。然后第 1 代的回调返回，绑定旧纹理并尝试上传，或者更糟，把一个过期选择的相册图片覆盖到第 2 代。这里有两种不同的过期：渲染资源过期和业务选择过期。仅比较 URL 不能判定 GPU 句柄有效，仅比较代数也不能判定用户仍想看那张图。</p>
 <p>可以先用延时 Promise 模拟图片解码，不接任何网络。选择一项时记录请求序号；准备上传时比较最新序号，再取<strong>当前</strong>渲染器中该项对应的新纹理。若上下文处于丢失状态，将 CPU 端结果保留给重建阶段。下列伪代码中的 uploadCurrent 与 cpuImages 是应用层要实现的动作，目的是展示归属与检查时机：</p>
-<pre><code class="language-js">let selectedId = null, requestNo = 0;
-const cpuImages = new Map();
-async function selectImage(id, decode) {
-  selectedId = id;
-  const token = ++requestNo;
-  const result = await decode(id);
-  if (token !== requestNo || selectedId !== id) return;
-  cpuImages.set(id, result);
-  if (gl.isContextLost()) return;
-  uploadCurrent(id, result); // 在调用时查当前代纹理，不捕获 await 前的纹理
-}
+<pre><code class="language-js"><span class="token keyword">let</span> selectedId <span class="token operator">=</span> <span class="token keyword">null</span><span class="token punctuation">,</span> requestNo <span class="token operator">=</span> <span class="token number">0</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> cpuImages <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Map</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">async</span> <span class="token keyword">function</span> <span class="token function">selectImage</span><span class="token punctuation">(</span><span class="token parameter">id<span class="token punctuation">,</span> decode</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  selectedId <span class="token operator">=</span> id<span class="token punctuation">;</span>
+  <span class="token keyword">const</span> token <span class="token operator">=</span> <span class="token operator">++</span>requestNo<span class="token punctuation">;</span>
+  <span class="token keyword">const</span> result <span class="token operator">=</span> <span class="token keyword">await</span> <span class="token function">decode</span><span class="token punctuation">(</span>id<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>token <span class="token operator">!==</span> requestNo <span class="token operator">||</span> selectedId <span class="token operator">!==</span> id<span class="token punctuation">)</span> <span class="token keyword">return</span><span class="token punctuation">;</span>
+  cpuImages<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span>id<span class="token punctuation">,</span> result<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">isContextLost</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span><span class="token punctuation">;</span>
+  <span class="token function">uploadCurrent</span><span class="token punctuation">(</span>id<span class="token punctuation">,</span> result<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// 在调用时查当前代纹理，不捕获 await 前的纹理</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>课后实现时故意让 A 解码慢、B 快，按 A 再按 B，预期界面最后总显示 B。再在 B 等待期间模拟丢失，恢复时若 CPU 数据已就绪应上传到新纹理；若还未就绪应保留占位，等它回来再上传。四种事件先后都能说出目标图和可用资源，才算建立了相对完整的恢复逻辑。若业务需要缓存 A 供以后再点，可把写入缓存与“立即显示”的选择检查拆开，但仍不能让旧 A 自动抢回当前画面。</p>
 <h2 id="section-15">两份交接报告：让别人能够复现观察</h2>
@@ -330,4 +332,4 @@ async function selectImage(id, decode) {
 <p>需要查看浏览器允许的恢复时机、扩展调用产生错误的条件，可核对 <a href="https://registry.khronos.org/webgl/extensions/WEBGL_lose_context/">WEBGL_lose_context 扩展</a>；状态查询及着色器接口见 <a href="https://registry.khronos.org/webgl/specs/latest/1.0/">WebGL 基础规范</a> 和 <a href="https://registry.khronos.org/webgl/specs/latest/2.0/">WebGL 2.0 规范</a>。</p>
 <h3 id="api-topic-5">恢复后快照里的 24 字节怎样重新接回槽 0？</h3>
 <p><code>gl.createBuffer() → WebGLBuffer|null</code> 创建本次可用的缓冲标识；<code>gl.bindBuffer(gl.ARRAY_BUFFER,b) → void</code> 选中它，<code>gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW) → void</code> 将 CPU 保留的 6 个浮点数复制到缓冲（24 字节）。在新 VAO 已绑定时 <code>gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0) → void</code> 将这个缓冲关联到槽 0，参数依次表示位置、每顶点两分量、浮点类型、无归一化、紧密排列和从第零字节开始。再 <code>gl.enableVertexAttribArray(0)</code>。只查 CPU 的 <code>positions.byteLength</code> 得 24，尚不能证明新 VAO 已连线。比较 <code>getVertexAttrib(0,VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)</code> 取得的对象是否等于新缓冲，再比较中心像素；这两项分别检验连接和结果。</p>
-<p class="start"><a href="retrieval.html#task-5">试做坐标、纹理与合成题</a>。先写自己的预测，再看提示。</p></article><div class="pager"><a href="15.html">← 15　先画进纹理，再处理整幅画</a><a href="17.html">17　从三角形实验到星港第一屏 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>
+<p class="start"><a href="retrieval.html#task-5">试做坐标、纹理与合成题</a>。先写自己的预测，再看提示。</p></article><div class="pager"><a href="15.html">← 15　先画进纹理，再处理整幅画</a><a href="17.html">17　从三角形实验到星港第一屏 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

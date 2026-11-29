@@ -1,6 +1,8 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>14　一次提交，画出一千个物体</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details open><summary>基础篇 · 组织和诊断一帧</summary><a aria-current="page" href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/14/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="14.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>14　一次提交，画出一千个物体</h1>
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>14　一次提交，画出一千个物体</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">准备两个变化速度不同的输入</a><a href="#section-2">从四个标记开始实现，先保留逐个绘制的版本</a><a href="#section-3">让顶点装配器按实例取数</a><a href="#section-4">做一次能复验的计时</a><a href="#section-5">独立变更与核对</a><a href="#section-6">给一行实例数据增加可见的变化</a><a href="#section-7">检查取数规则，而不是只检查 draw 次数</a><a href="#section-8">用两个极端数据集判断是否值得合批</a><a href="#section-9">第二课时：把一组实时变化的车辆接进地图</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details open><summary>基础篇 · 组织和诊断一帧</summary><a aria-current="page" href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/14/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="14.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>14　一次提交，画出一千个物体</h1>
 <p>做一张有 1024 个标记的地图。每个标记都是三个顶点，轮廓相同，位置不同。上一章的办法仍然能工作：设位置、画三角形，再设位置、再画。但是录下一帧，你会看到 JavaScript 和图形驱动之间发生了 1024 次几乎相同的绘制请求。能否预先把位置放在一张表里，让同一个绘制请求遍历它？这就是实例化。完成本章时，你应该能从一段实例数据自行算出屏幕上第几个三角形会落在哪里，并决定一次计时能支持什么结论。</p>
-<details class="inside-toc"><summary>本章小节（10）</summary><ol><li><a href="#section-1">准备两个变化速度不同的输入</a></li><li><a href="#section-2">从四个标记开始实现，先保留逐个绘制的版本</a></li><li><a href="#section-3">让顶点装配器按实例取数</a></li><li><a href="#section-4">做一次能复验的计时</a></li><li><a href="#section-5">独立变更与核对</a></li><li><a href="#section-6">给一行实例数据增加可见的变化</a></li><li><a href="#section-7">检查取数规则，而不是只检查 draw 次数</a></li><li><a href="#section-8">用两个极端数据集判断是否值得合批</a></li><li><a href="#section-9">第二课时：把一组实时变化的车辆接进地图</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">准备两个变化速度不同的输入</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（10）</summary><ol><li><a href="#section-1">准备两个变化速度不同的输入</a></li><li><a href="#section-2">从四个标记开始实现，先保留逐个绘制的版本</a></li><li><a href="#section-3">让顶点装配器按实例取数</a></li><li><a href="#section-4">做一次能复验的计时</a></li><li><a href="#section-5">独立变更与核对</a></li><li><a href="#section-6">给一行实例数据增加可见的变化</a></li><li><a href="#section-7">检查取数规则，而不是只检查 draw 次数</a></li><li><a href="#section-8">用两个极端数据集判断是否值得合批</a></li><li><a href="#section-9">第二课时：把一组实时变化的车辆接进地图</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">准备两个变化速度不同的输入</h2>
 <p>打开<a href="../labs/14/index.html">实例化实验</a>，先选 256 个实例、逐个提交。横向颜色渐变让我们可以同时检查左右方向与位置输入。下图是实际渲染的 16 行，每行 16 个。此时把绘制方式改成“一次实例化”，找一找两幅画面中同一个角落的三角形。</p>
 <figure><a href="../figures/14-grid256.png"><img loading="lazy" src="../figures/14-grid256.png" alt="16 行 16 列由青绿逐渐变橙的三角形"></a><figcaption>16 行 16 列由青绿逐渐变橙的三角形</figcaption></figure>
 <p>形状表只有三行，局部坐标为 (-0.75,-0.7)、(0.75,-0.7)、(0,0.8)。位置表有 256 行，每行是中心点 (x,y)。每个实例都从形状表第一行开始读；位置表则要到当前实例的三个顶点都用完才前进一行。设列数为 C，每格在标准化设备坐标中占 2/C，半格为 1/C。列号 j 对应中心 x = -1 + (j + 0.5) × 2/C，行号同理。以 C=16 为例，第一个中心是 (-0.9375,-0.9375)。将左下顶点的局部 x 除以 16 再加中心，得到 -0.984375，落在第一格内。这里 gl_Position.w=1，裁剪坐标的 xy 数值就等于除法后的 xy。画布宽高比为 2，左右和上下相同的坐标增量在屏幕上对应不同的像素距离，图中的三角形因而较宽。</p>
@@ -9,84 +11,84 @@
 <h2 id="section-2">从四个标记开始实现，先保留逐个绘制的版本</h2>
 <p>复制<a href="../labs/14/index.html">本章实验</a>，保留 HTML、resizeCanvas、program 与声明顶点及片元着色器的 const p=program(...)。从 const mesh=... 到 script 结束之间，用下面三个小步骤重建。这一阶段直接写固定数量 4，一次只找四个形状比满屏时更容易发现一整行放错了。副本的数量与计时控件暂时不接线；本章先连好两种绘法的切换，测量 256–4096 个实例时再回到成品。着色器已经约定槽 0 是局部顶点 pos，槽 1 是中心 offset，uniform cell 是半格大小。因此两种实现可以使用同一支程序、同一组数学公式。</p>
 <p><strong>第一步，造一张只包含四个中心的表。</strong> 把代码写入现有 type=&quot;module&quot; 脚本，并紧跟一句 console.log(Array.from(centers))。开发者工具能看到八个数，但控制台顶层不能直接按名字访问这个模块的局部 centers。</p>
-<pre><code class="language-js">function makeGrid(n) {
-  const side = Math.ceil(Math.sqrt(n));
-  const centers = new Float32Array(2*n);
-  for (let i=0; i&lt;n; i++) {
-    const col = i % side;
-    const row = Math.floor(i / side);
-    centers[2*i]   = (col+0.5)*2/side - 1;
-    centers[2*i+1] = (row+0.5)*2/side - 1;
-  }
-  return {centers, side};
-}
-const {centers, side} = makeGrid(4);
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">makeGrid</span><span class="token punctuation">(</span><span class="token parameter">n</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> side <span class="token operator">=</span> Math<span class="token punctuation">.</span><span class="token function">ceil</span><span class="token punctuation">(</span>Math<span class="token punctuation">.</span><span class="token function">sqrt</span><span class="token punctuation">(</span>n<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> centers <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Float32Array</span><span class="token punctuation">(</span><span class="token number">2</span><span class="token operator">*</span>n<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">let</span> i<span class="token operator">=</span><span class="token number">0</span><span class="token punctuation">;</span> i<span class="token operator">&lt;</span>n<span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">const</span> col <span class="token operator">=</span> i <span class="token operator">%</span> side<span class="token punctuation">;</span>
+    <span class="token keyword">const</span> row <span class="token operator">=</span> Math<span class="token punctuation">.</span><span class="token function">floor</span><span class="token punctuation">(</span>i <span class="token operator">/</span> side<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    centers<span class="token punctuation">[</span><span class="token number">2</span><span class="token operator">*</span>i<span class="token punctuation">]</span>   <span class="token operator">=</span> <span class="token punctuation">(</span>col<span class="token operator">+</span><span class="token number">0.5</span><span class="token punctuation">)</span><span class="token operator">*</span><span class="token number">2</span><span class="token operator">/</span>side <span class="token operator">-</span> <span class="token number">1</span><span class="token punctuation">;</span>
+    centers<span class="token punctuation">[</span><span class="token number">2</span><span class="token operator">*</span>i<span class="token operator">+</span><span class="token number">1</span><span class="token punctuation">]</span> <span class="token operator">=</span> <span class="token punctuation">(</span>row<span class="token operator">+</span><span class="token number">0.5</span><span class="token punctuation">)</span><span class="token operator">*</span><span class="token number">2</span><span class="token operator">/</span>side <span class="token operator">-</span> <span class="token number">1</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">return</span> <span class="token punctuation">{</span>centers<span class="token punctuation">,</span> side<span class="token punctuation">}</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">const</span> <span class="token punctuation">{</span>centers<span class="token punctuation">,</span> side<span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token function">makeGrid</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>预期顺序是左下 (−0.5,−0.5)、右下 (0.5,−0.5)、左上 (−0.5,0.5)、右上 (0.5,0.5)。若按 DOM 思维让第一行在顶部，请写 y=1−(row+0.5)×2/side；位置表改一处，两种绘制模式都应跟着改变。n=5 时 side=3，第一排 3 项、第二排 2 项，第三排为空。着色器不会替你生成第 6 至 9 条实例记录，draw 的实例数应该是实际 n，不能直接写 side×side。本章菜单使用完全平方数以便做规整画面对照。</p>
 <p><strong>第二步，只装共享形状，位置先由 JS 每次设置。</strong> 一个 VAO 表示执行 draw 时各属性怎样取值。新建的 VAO 里，属性数组最初都关闭；我们只启用槽 0，槽 1 保持关闭，稍后借它传一个常量。程序里的两个属性都是浮点向量。如果改成整型输入，写入与指针的 API 也要改为对应整数接口。</p>
-<pre><code class="language-js">const mesh = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
-gl.bufferData(gl.ARRAY_BUFFER,
-  new Float32Array([-0.75,-0.7, 0.75,-0.7, 0,0.8]), gl.STATIC_DRAW);
+<pre><code class="language-js"><span class="token keyword">const</span> mesh <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createBuffer</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> mesh<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bufferData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span>
+  <span class="token keyword">new</span> <span class="token class-name">Float32Array</span><span class="token punctuation">(</span><span class="token punctuation">[</span><span class="token operator">-</span><span class="token number">0.75</span><span class="token punctuation">,</span><span class="token operator">-</span><span class="token number">0.7</span><span class="token punctuation">,</span> <span class="token number">0.75</span><span class="token punctuation">,</span><span class="token operator">-</span><span class="token number">0.7</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span><span class="token number">0.8</span><span class="token punctuation">]</span><span class="token punctuation">)</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">STATIC_DRAW</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-function makeShapeVAO() {
-  const vao = gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  return vao;
-}
-const oneVAO = makeShapeVAO();
-const cellLoc = gl.getUniformLocation(p, &quot;cell&quot;);
-function startGrid() {
-  resizeCanvas();
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.clearColor(0.04, 0.1, 0.14, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.useProgram(p);
-  gl.uniform1f(cellLoc, 1/side);
-}
-function drawOneByOne() {
-  startGrid();
-  gl.bindVertexArray(oneVAO);
-  for (let i=0; i&lt;centers.length/2; i++) {
-    gl.vertexAttrib2f(1, centers[2*i], centers[2*i+1]);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-}
-drawOneByOne();
+<span class="token keyword">function</span> <span class="token function">makeShapeVAO</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> vao <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createVertexArray</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>vao<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> mesh<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">enableVertexAttribArray</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">vertexAttribPointer</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FLOAT</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> vao<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">const</span> oneVAO <span class="token operator">=</span> <span class="token function">makeShapeVAO</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> cellLoc <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getUniformLocation</span><span class="token punctuation">(</span>p<span class="token punctuation">,</span> <span class="token string">"cell"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">startGrid</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">resizeCanvas</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">viewport</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> canvas<span class="token punctuation">.</span>width<span class="token punctuation">,</span> canvas<span class="token punctuation">.</span>height<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clearColor</span><span class="token punctuation">(</span><span class="token number">0.04</span><span class="token punctuation">,</span> <span class="token number">0.1</span><span class="token punctuation">,</span> <span class="token number">0.14</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clear</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>p<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">uniform1f</span><span class="token punctuation">(</span>cellLoc<span class="token punctuation">,</span> <span class="token number">1</span><span class="token operator">/</span>side<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">function</span> <span class="token function">drawOneByOne</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">startGrid</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>oneVAO<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">let</span> i<span class="token operator">=</span><span class="token number">0</span><span class="token punctuation">;</span> i<span class="token operator">&lt;</span>centers<span class="token punctuation">.</span>length<span class="token operator">/</span><span class="token number">2</span><span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    gl<span class="token punctuation">.</span><span class="token function">vertexAttrib2f</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> centers<span class="token punctuation">[</span><span class="token number">2</span><span class="token operator">*</span>i<span class="token punctuation">]</span><span class="token punctuation">,</span> centers<span class="token punctuation">[</span><span class="token number">2</span><span class="token operator">*</span>i<span class="token operator">+</span><span class="token number">1</span><span class="token punctuation">]</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token function">drawOneByOne</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>预期四个格子各有一个三角形，右侧两个偏橙。值得在循环中设一次断点：i=1 时，中心已经改成右下角，mesh 与程序却从未重新上传或重新链接。顶点属性“常量”的意义是对这一次 draw 的顶点保持不变；下一次调用 vertexAttrib2f 仍可以换值。若只看到中心有一个三角形，检查着色器是否真的把 offset 加到了 pos 上。若能看到四个尖角但颜色位置反了，打印位置表第一列、再检查片元着色器收到的 ink。不要在还没证实逐个模式正确时就用批量模式排错，否则缺少可信的比较对象。</p>
 <p><strong>第三步，让一次绘制中的中心能够自行换行。</strong> 目前常量槽只能由 JS 在两条 draw 之间换值。若把中心直接改成上一章那样的普通数组槽，它又会在同一三角形的三个角之间向前读三行。缺的正是一个可单独配置的字段推进速率：让形状每个顶点换一行，让中心每个实例才换一行。设置这个速率的调用是 vertexAttribDivisor；相应的实例绘制入口还要多给一个实例总数，才知道同一套形状重复几轮。 接在上面代码之后。完整实验有两套 VAO，对应本节 oneVAO 与 manyVAO。两套都引用同一份 mesh，所以改动局部顶点后，两种绘法都会反映出来。后者配置期间把缓冲 centersGPU 绑定到 ARRAY_BUFFER，再建立槽 1 指针。它将来从哪个 buffer 取值，在这行调用完成时已经确定。</p>
-<pre><code class="language-js">const manyVAO = makeShapeVAO();
-const centersGPU = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
-gl.bufferData(gl.ARRAY_BUFFER, centers, gl.STATIC_DRAW);
-gl.enableVertexAttribArray(1);
-gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
-gl.vertexAttribDivisor(1, 1);
+<pre><code class="language-js"><span class="token keyword">const</span> manyVAO <span class="token operator">=</span> <span class="token function">makeShapeVAO</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> centersGPU <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createBuffer</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> centersGPU<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bufferData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> centers<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">STATIC_DRAW</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">enableVertexAttribArray</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribPointer</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FLOAT</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribDivisor</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-function drawMany() {
-  startGrid();
-  gl.bindVertexArray(manyVAO);
-  gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, centers.length/2);
-}
-drawMany();
-document.querySelector(&#39;#mode&#39;).onchange = e =&gt; {
-  if (e.target.value === &#39;batch&#39;) drawMany();
-  else drawOneByOne();
-};
+<span class="token keyword">function</span> <span class="token function">drawMany</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">startGrid</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>manyVAO<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">drawArraysInstanced</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">,</span> centers<span class="token punctuation">.</span>length<span class="token operator">/</span><span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token function">drawMany</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'#mode'</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function-variable function">onchange</span> <span class="token operator">=</span> <span class="token parameter">e</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>e<span class="token punctuation">.</span>target<span class="token punctuation">.</span>value <span class="token operator">===</span> <span class="token string">'batch'</span><span class="token punctuation">)</span> <span class="token function">drawMany</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">else</span> <span class="token function">drawOneByOne</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span><span class="token punctuation">;</span>
 </code></pre>
 <p>切换模式，四个三角形的位置和颜色都应完全一致。要复核，可在 draw 返回前取一个像素。例如左下格的几何中心附近是 (width×0.25,height×0.25)，用 readPixels 取整读取，两种模式的 RGBA 应相同。再读右上格中心，红分量应比左下格大。如果拿渲染几秒后控制台里任意时刻的默认画布去读，可能读不到刚才的内容，应把探针放在 draw 后同一个回调中。这一步核的是几何与颜色，测时前删掉 readPixels，以免同步读取掺入提交开销。</p>
 <h2 id="section-3">让顶点装配器按实例取数</h2>
 <p>下面是实验中实例 VAO 的位置表配置。先创建并绑定 VAO，再绑定装有中心坐标的缓冲。此时执行 vertexAttribPointer，会把当前缓冲与属性槽 1 关联起来。此后更换 ARRAY_BUFFER 绑定不会把已经配置的槽改指别处。程序顶点着色器用 layout(location=1) in vec2 offset 接这个槽。</p>
-<pre><code class="language-js">gl.bindVertexArray(batch);
-gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-gl.enableVertexAttribArray(1);
-gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
-gl.vertexAttribDivisor(1, 1);
-gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1024);
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>batch<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> instances<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">enableVertexAttribArray</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribPointer</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FLOAT</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribDivisor</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArraysInstanced</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">,</span> <span class="token number">1024</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>vertexAttribPointer 的六个实参依次指定槽、每项分量数、存储类型、是否归一化、跨步字节数、起始字节偏移。连续排放的两个 float 用跨步 0 即可，实际每行占 8 字节。槽 0 是形状，保留默认 divisor=0，按顶点推进。槽 1 设置 divisor=1，实例编号 0、1、2 分别读取位置行 0、1、2。若设成 2，行号成为 floor(实例编号/2)，相邻两个三角形完全重叠。它们仍然消耗顶点工作量。两种模式共用同一个着色器；逐个提交的 VAO 关闭槽 1 的数组，通过 vertexAttrib2f 为这次绘制设置常量中心。所以这次比较没有更换着色算法。divisor 和槽开关都保存在 VAO 中，关闭数组时使用的常量属性值则是上下文状态。</p>
 <figure><a href="../figures/14-fetch.svg"><img loading="lazy" src="../figures/14-fetch.svg" alt="按行看实例编号，按列看三个局部顶点；同一实例重复使用同一中心行"></a><figcaption>按行看实例编号，按列看三个局部顶点；同一实例重复使用同一中心行</figcaption></figure>
@@ -102,23 +104,23 @@ gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1024);
 <p><strong>解答。</strong> 每行 16 字节，第 6 行起点 96，缩放从 104 字节开始。将位置槽改为 stride=16、offset=0，新增 vec2 缩放槽，stride=16、offset=8，两者 divisor 均为 1。对偶数行写 (1,0.5)，其余写 (1,1)。顶点计算为 offset + pos × cell × scale（逐分量乘法）。逐个模式也要给第二个新槽设置相应常量，否则对照不再成立。若偶数实例消失，先核对缩放槽是否开启，以及初始化数组长度是否为 4N；若形状随顶点撕裂，先查新槽的 divisor。</p>
 <h2 id="section-6">给一行实例数据增加可见的变化</h2>
 <p>标记不仅会移动，也会随速度改变朝向。现在为每个实例增加角度（弧度），把中心和角度打包为三个 float，再让第 2 个标记转 90°。回到固定四格、每项只有中心的工作副本，前一道独立缩放题不必并入这一版。别急着写 shader，先写下单行地址：从字节 0 读 x，4 读 y，8 读 angle；下一行起于 12。四个标记需要 48 字节。旧表宽度为 8，若保留旧 stride，新程序会把前一个标记的角度当成下一个标记的 x，一幅图就足以看出“每隔一项错位”。</p>
-<pre><code class="language-js">const n = centers.length/2, poses = new Float32Array(n*3);
-for (let i=0; i&lt;n; i++) {
-  poses.set([centers[2*i], centers[2*i+1], i===1 ? Math.PI/2 : 0], i*3);
-}
-gl.bindVertexArray(manyVAO);
-gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
-gl.bufferData(gl.ARRAY_BUFFER, poses, gl.DYNAMIC_DRAW);
-gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 12, 0);
-gl.enableVertexAttribArray(2);
-gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 12, 8);
-gl.vertexAttribDivisor(2, 1);
+<pre><code class="language-js"><span class="token keyword">const</span> n <span class="token operator">=</span> centers<span class="token punctuation">.</span>length<span class="token operator">/</span><span class="token number">2</span><span class="token punctuation">,</span> poses <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Float32Array</span><span class="token punctuation">(</span>n<span class="token operator">*</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">let</span> i<span class="token operator">=</span><span class="token number">0</span><span class="token punctuation">;</span> i<span class="token operator">&lt;</span>n<span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  poses<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span><span class="token punctuation">[</span>centers<span class="token punctuation">[</span><span class="token number">2</span><span class="token operator">*</span>i<span class="token punctuation">]</span><span class="token punctuation">,</span> centers<span class="token punctuation">[</span><span class="token number">2</span><span class="token operator">*</span>i<span class="token operator">+</span><span class="token number">1</span><span class="token punctuation">]</span><span class="token punctuation">,</span> i<span class="token operator">===</span><span class="token number">1</span> <span class="token operator">?</span> Math<span class="token punctuation">.</span><span class="token constant">PI</span><span class="token operator">/</span><span class="token number">2</span> <span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">]</span><span class="token punctuation">,</span> i<span class="token operator">*</span><span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>manyVAO<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> centersGPU<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bufferData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> poses<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">DYNAMIC_DRAW</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribPointer</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FLOAT</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token number">12</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">enableVertexAttribArray</span><span class="token punctuation">(</span><span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribPointer</span><span class="token punctuation">(</span><span class="token number">2</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FLOAT</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token number">12</span><span class="token punctuation">,</span> <span class="token number">8</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">vertexAttribDivisor</span><span class="token punctuation">(</span><span class="token number">2</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>先移除原先立即执行的 drawOneByOne()、drawMany() 两个启动调用，函数定义与模式监听保留。将上段属性配置紧接在 manyVAO、centersGPU 已创建之后，并在 poses 完成初始化后才首次调用 drawMany()；这样逐个模式后来取 poses 时不会遇到尚未初始化的变量。</p>
 <p>在顶点声明中新增 layout(location=2) in float angle，把顶点着色器内设置 gl_Position 的一行改为以下三行；修改源码要重新编译链接。如果使用工作页，直接改那段模板字符串再刷新即可。</p>
-<pre><code class="language-glsl">float c = cos(angle), s = sin(angle);
-vec2 turned = vec2(c*pos.x - s*pos.y, s*pos.x + c*pos.y);
-gl_Position = vec4(offset + turned*cell, 0, 1);
+<pre><code class="language-glsl"><span class="token keyword">float</span> c <span class="token operator">=</span> <span class="token function">cos</span><span class="token punctuation">(</span>angle<span class="token punctuation">)</span><span class="token punctuation">,</span> s <span class="token operator">=</span> <span class="token function">sin</span><span class="token punctuation">(</span>angle<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">vec2</span> turned <span class="token operator">=</span> <span class="token keyword">vec2</span><span class="token punctuation">(</span>c<span class="token operator">*</span>pos<span class="token punctuation">.</span>x <span class="token operator">-</span> s<span class="token operator">*</span>pos<span class="token punctuation">.</span>y<span class="token punctuation">,</span> s<span class="token operator">*</span>pos<span class="token punctuation">.</span>x <span class="token operator">+</span> c<span class="token operator">*</span>pos<span class="token punctuation">.</span>y<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl_Position <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span>offset <span class="token operator">+</span> turned<span class="token operator">*</span>cell<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>原来的顶点 (0,0.8) 经 π/2 旋转变成 (−0.8,0)。在 2×2 网格中 cell=0.5，右下中心 (0.5,−0.5)，箭尖应到达 (0.1,−0.5)，朝左。若渲染为朝右，核对弧度符号与二维旋转式；朝向正确但宽窄变形则是前述非正方形画布造成的像素比例。逐个模式没有启用槽 2，所以要在它的每次 draw 前也执行 gl.vertexAttrib1f(2,poses[3*i+2]) 才能保持外观一致。修改一个槽后再验两个入口，可以防止实验对照逐渐分叉。</p>
 <p>让同一实例从朝左改回朝上，无需重发整个表。编号 1 那一行的角度距离缓冲起点 1×12+8=20 字节。用 gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU)，再调用 gl.bufferSubData(gl.ARRAY_BUFFER,20,new Float32Array([0])) 并重画。为了让 JS 的逐个分支也看到变化，还要更新 poses[5]=0。它们是两份数据：上传时 GPU 复制了 TypedArray 的内容，后来改动 JS 数组不会自动刷新 GPU 的副本。对这份固定格式的表，容量能容下所有有效行就可局部写入；总数增长超过预留行数时才需扩容。若改变每行格式，要重新计算整张表所需字节，即便实例数没有变。DYNAMIC_DRAW 提示更新意图，本身不会自动同步。</p>
@@ -136,61 +138,61 @@ gl_Position = vec4(offset + turned*cell, 0, 1);
 <h3>一次四条消息，从业务身份走到物理地址</h3>
 <p>画一张三列表，左边是事件，中间是行号到车号，右边是车号到行号。从空表接受 A、B、C 上线后，三行分别是 A、B、C。B 下线时，将最后的 C 覆盖至原来 B 的槽 1，总数减到 2。此时 C 的行号从 2 变 1；用户若选中“C”，查映射应得到 1；若把“第 2 行”写进选择状态，则可能选到旧数据。再让 D 上线，它占行 2，表为 A、C、D。用户仍选中 C，屏幕高亮应仍落在 C 身上。这个业务问题只有在表会重新排列时才暴露，单靠 32×32 静态网格永远测不出。</p>
 <p>先把下面的示范代码加在工作副本同一 module 脚本的末尾，只验 CPU 表的变化，不急着画。capacity=4 方便跑边界，超过要明确报错或扩容，不能默认让业务数据无限增长。若要复用地图副本的 gl，需将代码放入同一 type=module 脚本内，控制台的全局变量默认拿不到模块内的 const gl。</p>
-<pre><code class="language-js">const capacity = 4, fields = 3;
-const rows = new Float32Array(capacity*fields);
-const ids = [];
-const slotOf = new Map();
-function put(id, x, y, angle) {
-  let slot = slotOf.get(id);
-  if (slot === undefined) {
-    if (ids.length === capacity) throw Error(&#39;实例容量已满&#39;);
-    slot = ids.length;
-    ids.push(id);
-    slotOf.set(id,slot);
-  }
-  rows.set([x,y,angle],slot*fields);
-  return slot;
-}
-function drop(id) {
-  const slot = slotOf.get(id);
-  if (slot === undefined) return null;
-  const last = ids.length-1;
-  if (slot !== last) {
-    const movedId = ids[last];
-    rows.copyWithin(slot*fields, last*fields, (last+1)*fields);
-    ids[slot] = movedId;
-    slotOf.set(movedId,slot);
-  }
-  ids.pop();
-  slotOf.delete(id);
-  return slot &lt; ids.length ? slot : null;
-}
+<pre><code class="language-js"><span class="token keyword">const</span> capacity <span class="token operator">=</span> <span class="token number">4</span><span class="token punctuation">,</span> fields <span class="token operator">=</span> <span class="token number">3</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> rows <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Float32Array</span><span class="token punctuation">(</span>capacity<span class="token operator">*</span>fields<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> ids <span class="token operator">=</span> <span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> slotOf <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Map</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">put</span><span class="token punctuation">(</span><span class="token parameter">id<span class="token punctuation">,</span> x<span class="token punctuation">,</span> y<span class="token punctuation">,</span> angle</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">let</span> slot <span class="token operator">=</span> slotOf<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span>id<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>slot <span class="token operator">===</span> <span class="token keyword">undefined</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>ids<span class="token punctuation">.</span>length <span class="token operator">===</span> capacity<span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token function">Error</span><span class="token punctuation">(</span><span class="token string">'实例容量已满'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    slot <span class="token operator">=</span> ids<span class="token punctuation">.</span>length<span class="token punctuation">;</span>
+    ids<span class="token punctuation">.</span><span class="token function">push</span><span class="token punctuation">(</span>id<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    slotOf<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span>id<span class="token punctuation">,</span>slot<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  rows<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span><span class="token punctuation">[</span>x<span class="token punctuation">,</span>y<span class="token punctuation">,</span>angle<span class="token punctuation">]</span><span class="token punctuation">,</span>slot<span class="token operator">*</span>fields<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> slot<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">function</span> <span class="token function">drop</span><span class="token punctuation">(</span><span class="token parameter">id</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> slot <span class="token operator">=</span> slotOf<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span>id<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>slot <span class="token operator">===</span> <span class="token keyword">undefined</span><span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token keyword">null</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> last <span class="token operator">=</span> ids<span class="token punctuation">.</span>length<span class="token operator">-</span><span class="token number">1</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>slot <span class="token operator">!==</span> last<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">const</span> movedId <span class="token operator">=</span> ids<span class="token punctuation">[</span>last<span class="token punctuation">]</span><span class="token punctuation">;</span>
+    rows<span class="token punctuation">.</span><span class="token function">copyWithin</span><span class="token punctuation">(</span>slot<span class="token operator">*</span>fields<span class="token punctuation">,</span> last<span class="token operator">*</span>fields<span class="token punctuation">,</span> <span class="token punctuation">(</span>last<span class="token operator">+</span><span class="token number">1</span><span class="token punctuation">)</span><span class="token operator">*</span>fields<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    ids<span class="token punctuation">[</span>slot<span class="token punctuation">]</span> <span class="token operator">=</span> movedId<span class="token punctuation">;</span>
+    slotOf<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span>movedId<span class="token punctuation">,</span>slot<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  ids<span class="token punctuation">.</span><span class="token function">pop</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  slotOf<span class="token punctuation">.</span><span class="token function">delete</span><span class="token punctuation">(</span>id<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> slot <span class="token operator">&lt;</span> ids<span class="token punctuation">.</span>length <span class="token operator">?</span> slot <span class="token operator">:</span> <span class="token keyword">null</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>返回值也值得仔细读。put 返回哪一行已改变，drop 在需要搬最后一行时返回被覆盖的槽；删除原本最后一项则返回 null。为什么不把旧的最后一行清零？绘制只读取 ids.length 行，失效尾部不会被访问。反而把它清成全零又上传，浪费带宽，若错误地仍按 capacity 绘制，还会在中心冒出多余几何。下次有新车时，put 会覆盖整行，因此不用依赖旧值。实际生产里如果槽储存个人数据，还应根据数据保留约束清理内存，本练习仅处理演示坐标。</p>
 <p>运行 put(&#39;A&#39;,−0.6,0,0)、put(&#39;B&#39;,0,0,0)、put(&#39;C&#39;,0.6,0,0)，负数在 JS 中请用普通半角减号。执行 drop(&#39;B&#39;) 后打印 ids 与 Array.from(rows.subarray(0,ids.length*3))，预期为 A、C 两项及对应两行中心。然后 put(&#39;C&#39;,0.6,0.3,0)，返回 1，总数仍为二。此时再将 D 加到中心偏下，得到三个不同位置。试试删除一个不存在的 X，表应保持不变。先完成这套无图形测试，进浏览器后就能把“车画错行”与“取数格式错误”拆成两条可分开的假设。</p>
 <h3>只上传被改动的一行，观察对照是否仍然一致</h3>
 <p>业务表初次建立时，按 capacity×fields×4 为 GPU 预留容量。此处直接沿用前面 manyVAO 中用于中心与角度的 centersGPU，槽 1 与槽 2 应已配置为同一个缓冲的两处字段。保留原来的局部三角形网格和角度版着色器。把 cell 固定成 0.12，地图上车辆尺寸与网格行数不再有关。逐条消息修改数据后再提交：</p>
-<pre><code class="language-js">gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
-gl.bufferData(gl.ARRAY_BUFFER, rows.byteLength, gl.DYNAMIC_DRAW);
-function flushSlot(slot) {
-  if (slot === null) return;
-  gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
-  const element = slot*fields;
-  gl.bufferSubData(gl.ARRAY_BUFFER, element*4, rows, element, fields);
-}
-function drawFleet() {
-  startGrid();
-  gl.uniform1f(cellLoc,0.12);
-  gl.bindVertexArray(manyVAO);
-  gl.drawArraysInstanced(gl.TRIANGLES,0,3,ids.length);
-}
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> centersGPU<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bufferData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> rows<span class="token punctuation">.</span>byteLength<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">DYNAMIC_DRAW</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">flushSlot</span><span class="token punctuation">(</span><span class="token parameter">slot</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>slot <span class="token operator">===</span> <span class="token keyword">null</span><span class="token punctuation">)</span> <span class="token keyword">return</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> centersGPU<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> element <span class="token operator">=</span> slot<span class="token operator">*</span>fields<span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bufferSubData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> element<span class="token operator">*</span><span class="token number">4</span><span class="token punctuation">,</span> rows<span class="token punctuation">,</span> element<span class="token punctuation">,</span> fields<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">function</span> <span class="token function">drawFleet</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">startGrid</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">uniform1f</span><span class="token punctuation">(</span>cellLoc<span class="token punctuation">,</span><span class="token number">0.12</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>manyVAO<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">drawArraysInstanced</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span><span class="token number">0</span><span class="token punctuation">,</span><span class="token number">3</span><span class="token punctuation">,</span>ids<span class="token punctuation">.</span>length<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>先让 put、drop 的 CPU 练习结束，再初始化容量。因为 bufferData 会重新指定存储，要把已有有效前缀上传一次。下面用同一帧核验 C 的新行，后续每收到新事件只上传对应的行：</p>
-<pre><code class="language-js">gl.bindBuffer(gl.ARRAY_BUFFER, centersGPU);
-if (ids.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows.subarray(0, ids.length * fields));
-flushSlot(put(&#39;C&#39;, 0.6, 0.3, 0));
-drawFleet();
-status.textContent = &#39;C 的行号 &#39;+slotOf.get(&#39;C&#39;)+&#39;，有效车辆 &#39;+ids.length;
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> centersGPU<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span>ids<span class="token punctuation">.</span>length<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">bufferSubData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> rows<span class="token punctuation">.</span><span class="token function">subarray</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> ids<span class="token punctuation">.</span>length <span class="token operator">*</span> fields<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token function">flushSlot</span><span class="token punctuation">(</span><span class="token function">put</span><span class="token punctuation">(</span><span class="token string">'C'</span><span class="token punctuation">,</span> <span class="token number">0.6</span><span class="token punctuation">,</span> <span class="token number">0.3</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token function">drawFleet</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+status<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'C 的行号 '</span><span class="token operator">+</span>slotOf<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">'C'</span><span class="token punctuation">)</span><span class="token operator">+</span><span class="token string">'，有效车辆 '</span><span class="token operator">+</span>ids<span class="token punctuation">.</span>length<span class="token punctuation">;</span>
 </code></pre>
 <p>车辆支线只给 drawFleet 接线；旧四格的模式选择监听仍然读取旧 centers/poses，点击它会重新画静态网格。可在车辆副本禁用 mode 控件，或给两种路径都改用同一份 rows 后再恢复比较。如果要用“只更新 C 一行”证明画面发生变化，先让 C 的旧值为 (0.6,0,0) 并完成一次 drawFleet，再调用示例里的 put 将 y 改成 0.3；若两次写的是同一个 y，自然没有可观察位移。源 TypedArray 是 rows，三参数以后的源偏移、长度用元素计，目标偏移用字节。用 C 新行 1 举例，目标偏移 12 字节，源起点第 3 个下标、长度三个元素。每次把更新的 slot 记入日志，显示“C 的业务编号、行号 1、目标偏移 12、绘制三辆”，再到画布看它是否只向上移动。错把业务编号末尾的数字当成数组下标，最先出错的通常是远大于 capacity 的真实编号。</p>
 <p>若大多数车辆每帧都在动，一条消息触发一次 upload 和一次 draw 很快又会回到原来的开销。可以把同一显示周期内的改动先写 CPU 表，收集脏行，等下一个动画回调才统一上传与绘制。连续的脏行例如 4、5、6，合成一段，从第 4 行的字节偏移开始上传 3 行；孤立的 1 与 20 要不要合并则要权衡多发一条命令与多传中间十九行的成本。极端情况下所有行都变，一次上传有效前缀最简单。数据不会因为叫“动态”就自动节省带宽；你的更新频率、表的跨度和上传命令数量共同决定实际成本。</p>
@@ -250,4 +252,4 @@ status.textContent = &#39;C 的行号 &#39;+slotOf.get(&#39;C&#39;)+&#39;，有�
 <h3 id="api-topic-4">如何排除两条路径其实用了不同的程序或画布尺寸？</h3>
 <p>成品用 <code>gl.createShader(type)</code> 为顶点与片元创建句柄（或得 <code>null</code>），<code>gl.shaderSource(s,text)</code> 设置完整源码，<code>gl.compileShader(s)</code> 编译；<code>gl.getShaderParameter(s,gl.COMPILE_STATUS)</code> 与 <code>gl.getShaderInfoLog(s)</code> 给出布尔状态和日志字符串或 <code>null</code>。<code>gl.createProgram()</code> 得程序或 <code>null</code>，<code>gl.attachShader(p,s)</code> 接入每个阶段后可 <code>gl.deleteShader(s)</code> 标记释放，附着仍然有效。<code>gl.linkProgram(p)</code> 组合两阶段，<code>gl.getProgramParameter(p,gl.LINK_STATUS)</code> 与 <code>gl.getProgramInfoLog(p)</code> 给出链接状态与日志。<code>gl.useProgram(p)</code> 对两种模式只选择这一个程序。上面的写入、编译、连接、选择、标记动作都返回 <code>void</code>。若换成两个不同的着色程序，耗时差会混入每顶点计算量的改变；保持着色器一致，切 <code>batch/single</code> 检查相同位置的颜色更能隔离提交方式。</p>
 <p><code>gl.viewport(0,0,canvas.width,canvas.height) → void</code> 在本帧缓冲的物理像素范围设置视口。<code>gl.clearColor(.04,.1,.14,1)</code> 和 <code>gl.clear(gl.COLOR_BUFFER_BIT)</code> 分别设置背景并清掉上一帧，同样没有返回值；成品把两项放在取 <code>performance.now()</code> 起点之前。把 256 改为更小的数量时，旧位置应回到背景。若只在一种模式的采样区内清屏或读回，测到的就包含了另一种操作的开销。</p>
-</article><div class="pager"><a href="13.html">← 13　半透明卡片为什么要排队</a><a href="15.html">15　先画进纹理，再处理整幅画 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>
+</article><div class="pager"><a href="13.html">← 13　半透明卡片为什么要排队</a><a href="15.html">15　先画进纹理，再处理整幅画 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

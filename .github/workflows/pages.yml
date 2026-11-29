@@ -1,0 +1,47 @@
+name: Publish WebGL 2 book
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify game rules and replay
+        run: node tools/check-world.mjs
+      - name: Build reader and collect public files
+        run: |
+          node tools/build-book.mjs
+          mkdir -p _site/tools
+          cp -R index.html book.css theme.js chapters figures labs game _site/
+          cp tools/check-world.mjs tools/flight-record.json _site/tools/
+      - name: Check links, section anchors and illustrations
+        run: python3 tools/check-links.py _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,8 +1,10 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>17　从三角形实验到星港第一屏</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details open><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a aria-current="page" href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=17">打开分步实验</a><a href="../game/index.html?chapter=17">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="17.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>17　从三角形实验到星港第一屏</h1>
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>17　从三角形实验到星港第一屏</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">先搭一张只有一艘船的图，给自己留下四个检查点</a><a href="#section-2">从需求推到该修改哪一种 WebGL 状态</a><a href="#section-3">给自己写一个可替换的渲染入口</a><a href="#section-4">把字节传输和绘制参数逐项配对</a><a href="#section-5">第一步　选世界单位，确定谁保管位置</a><a href="#section-6">第二步　从一个物体追到一个像素</a><a href="#section-7">第三步　沿着生命周期找 API</a><a href="#section-8">从空白页自己接一次</a><a href="#section-9">亲自实现同一入口的最小版本，再看成品收走了哪一层工作</a><a href="#section-10">把单船渲染器用于另一个需求：可缩放的泊位图</a><a href="#section-11">动手修改</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details open><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a aria-current="page" href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/walkthrough/index.html?chapter=17">打开分步实验</a><a href="../game/index.html?chapter=17">查看本阶段游戏</a><a href="#api-appendix">本章 API 附录</a><a href="17.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>17　从三角形实验到星港第一屏</h1>
 <p><a href="../game/index.html?chapter=17">预览本阶段的静态星港</a> · <a href="../game/native.js">查看原生渲染器</a> · <a href="../game/scene.js">查看场景数据</a></p>
 <p>从这一章起，你会一直改同一款游戏。先看下图或打开静态星港，找出青色双环、一艘小船、三枚黄色能源和一片星点。拉宽窗口，停靠环仍然是圆的。此时没有倒计时，船也无需移动。<strong>我们先排除输入和时间这两个变量，只验证把一份世界数据画出来的能力。</strong></p>
 <figure><a href="../figures/17-run.png"><img loading="lazy" src="../figures/17-run.png" alt="原生 WebGL 2 的第一屏，留意双环的圆形和金色能源"></a><figcaption>原生 WebGL 2 的第一屏，留意双环的圆形和金色能源</figcaption></figure>
-<details class="inside-toc"><summary>本章小节（12）</summary><ol><li><a href="#section-1">先搭一张只有一艘船的图，给自己留下四个检查点</a></li><li><a href="#section-2">从需求推到该修改哪一种 WebGL 状态</a></li><li><a href="#section-3">给自己写一个可替换的渲染入口</a></li><li><a href="#section-4">把字节传输和绘制参数逐项配对</a></li><li><a href="#section-5">第一步　选世界单位，确定谁保管位置</a></li><li><a href="#section-6">第二步　从一个物体追到一个像素</a></li><li><a href="#section-7">第三步　沿着生命周期找 API</a></li><li><a href="#section-8">从空白页自己接一次</a></li><li><a href="#section-9">亲自实现同一入口的最小版本，再看成品收走了哪一层工作</a></li><li><a href="#section-10">把单船渲染器用于另一个需求：可缩放的泊位图</a></li><li><a href="#section-11">动手修改</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先搭一张只有一艘船的图，给自己留下四个检查点</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（12）</summary><ol><li><a href="#section-1">先搭一张只有一艘船的图，给自己留下四个检查点</a></li><li><a href="#section-2">从需求推到该修改哪一种 WebGL 状态</a></li><li><a href="#section-3">给自己写一个可替换的渲染入口</a></li><li><a href="#section-4">把字节传输和绘制参数逐项配对</a></li><li><a href="#section-5">第一步　选世界单位，确定谁保管位置</a></li><li><a href="#section-6">第二步　从一个物体追到一个像素</a></li><li><a href="#section-7">第三步　沿着生命周期找 API</a></li><li><a href="#section-8">从空白页自己接一次</a></li><li><a href="#section-9">亲自实现同一入口的最小版本，再看成品收走了哪一层工作</a></li><li><a href="#section-10">把单船渲染器用于另一个需求：可缩放的泊位图</a></li><li><a href="#section-11">动手修改</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先搭一张只有一艘船的图，给自己留下四个检查点</h2>
 <p>游戏首页有许多形状，适合看结果。动手时，请先打开<a href="../labs/walkthrough/index.html?chapter=17">单船装配台</a>。这个小实验只保留一艘船和三个动作：转动船、平移相机、增加同类物体。它让我们能分开回答四个问题：局部顶点对不对？世界摆放对不对？相机换算对不对？提交的实例数对不对？四个问题各有一项可手算的结果。如果一开始就同时导入模型、启动动画和监听输入，看到船不动时，你甚至还不能确定它有没有画在视口里。</p>
 <p><strong>第一关，先约定数据。</strong> 拿一张纸，画一支朝右的箭头，标出船心。现在希望把这个形状印在不同的位置，船体形状其实只需保存一次。设局部船尖为 (1.3,0)，上侧尾点为 (−0.85,0.64)，下侧尾点为 (−0.85,−0.64)，中间有一个凹进去的尾点 (−0.5,0)。把尖、上、凹组成一块三角形，再把尖、凹、下组成第二块。这份数据回答“它长什么样”；船心位于 (0,0) 和船有多大，属于本次摆放。以后设计字形、地图图标或机械零件也可用这一步判断：只改变摆放就能得到的副本，共享那一份形状；轮廓本身变了，才需要不同的顶点数据。</p>
 <p><strong>第二关，让画布上的一格有明确含义。</strong> 装配台使用 600×300 的绘图缓冲区，半视野为 (300,150)，相机在世界原点。于是 x 从 −300 到 +300 正好跨越 600 个绘图像素，y 从 −150 到 +150 正好跨越 300 个绘图像素。初始船心 (0,0) 在绘图位置 (300,150)。这是一个方便心算的标尺。浏览器窗口不够宽时，CSS 会把这张图按比例缩小；实验显示的读数仍然对应原来的 600×300 缓冲区。不要用尺子量 CSS 像素去否定这个读数。</p>
@@ -64,73 +66,73 @@
 <p>假定第一行姿态是 [0,0,35,0]，第二行是 [90,0,35,0]。属性 1 从字节 0 开始读四个浮点，下一个实例从字节 32 开始；属性 2 从字节 16 开始读四个浮点，下一个实例从字节 48 开始。这个“每行到下一行多少字节”就是第 6 章学过的 stride。两个属性都引用同一个实例缓冲，它们只是从不同列起步。每个顶点都要读属性，却只有实例编号改变时才向前跨一行，于是为两个属性都设置 <code>vertexAttribDivisor(location,1)</code>。这里的 1 表示每经过一个实例前进一次，绝非字节数或分量数。</p>
 <h2 id="section-3">给自己写一个可替换的渲染入口</h2>
 <p>不必创建完整的游戏控制器才能测试组装。沿用前面单船的坐标，新建下例的 <code>game/inspect-frame.html</code>。若另放到根目录的练习文件夹，导入地址要相应改为 <code>../game/native.js</code>。下面所有相对导入都以 <code>game/</code> 为基准。把页面通过本地服务打开，确认首轮只产生一次绘制，然后在控制台改变世界状态。这个入口刻意不启动动画循环；只有你决定重画时，新的状态才到屏幕上。</p>
-<pre><code class="language-html">&lt;!doctype html&gt;
-&lt;html lang=&quot;zh-CN&quot;&gt;
-&lt;meta charset=&quot;utf-8&quot;&gt;
-&lt;title&gt;检查一辆移动物体的绘制&lt;/title&gt;
-&lt;canvas id=&quot;screen&quot; width=&quot;600&quot; height=&quot;300&quot;&gt;&lt;/canvas&gt;
-&lt;output id=&quot;status&quot;&gt;&lt;/output&gt;
-&lt;script type=&quot;module&quot;&gt;
-  import { createNative } from &#39;./native.js&#39;;
+<pre><code class="language-html"><span class="token doctype"><span class="token punctuation">&lt;!</span><span class="token doctype-tag">doctype</span> <span class="token name">html</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>html</span> <span class="token attr-name">lang</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>zh-CN<span class="token punctuation">"</span></span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>meta</span> <span class="token attr-name">charset</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>utf-8<span class="token punctuation">"</span></span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>title</span><span class="token punctuation">></span></span>检查一辆移动物体的绘制<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>title</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>canvas</span> <span class="token attr-name">id</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>screen<span class="token punctuation">"</span></span> <span class="token attr-name">width</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>600<span class="token punctuation">"</span></span> <span class="token attr-name">height</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>300<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>canvas</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>output</span> <span class="token attr-name">id</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>status<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>output</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>script</span> <span class="token attr-name">type</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>module<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token script"><span class="token language-javascript">
+  <span class="token keyword">import</span> <span class="token punctuation">{</span> createNative <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'./native.js'</span><span class="token punctuation">;</span>
 
-  const canvas = document.querySelector(&#39;#screen&#39;);
-  const status = document.querySelector(&#39;#status&#39;);
-  const renderer = createNative(canvas);
-  renderer.resize(600, 300);
+  <span class="token keyword">const</span> canvas <span class="token operator">=</span> document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'#screen'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> status <span class="token operator">=</span> document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'#status'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> renderer <span class="token operator">=</span> <span class="token function">createNative</span><span class="token punctuation">(</span>canvas<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  renderer<span class="token punctuation">.</span><span class="token function">resize</span><span class="token punctuation">(</span><span class="token number">600</span><span class="token punctuation">,</span> <span class="token number">300</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-  const ship = {
-    x: 0, y: 0, size: 35, angle: 0,
-    rgb: [0.47, 1, 0.93], alpha: 1
-  };
-  const view = {
-    cameraX: 0, view: [300, 150], gray: 0,
-    groups: [[&#39;ship&#39;, [ship]]]
-  };
+  <span class="token keyword">const</span> ship <span class="token operator">=</span> <span class="token punctuation">{</span>
+    <span class="token literal-property property">x</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token literal-property property">y</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token literal-property property">size</span><span class="token operator">:</span> <span class="token number">35</span><span class="token punctuation">,</span> <span class="token literal-property property">angle</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">rgb</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token number">0.47</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">0.93</span><span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token literal-property property">alpha</span><span class="token operator">:</span> <span class="token number">1</span>
+  <span class="token punctuation">}</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> view <span class="token operator">=</span> <span class="token punctuation">{</span>
+    <span class="token literal-property property">cameraX</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token literal-property property">view</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token number">300</span><span class="token punctuation">,</span> <span class="token number">150</span><span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token literal-property property">gray</span><span class="token operator">:</span> <span class="token number">0</span><span class="token punctuation">,</span>
+    <span class="token literal-property property">groups</span><span class="token operator">:</span> <span class="token punctuation">[</span><span class="token punctuation">[</span><span class="token string">'ship'</span><span class="token punctuation">,</span> <span class="token punctuation">[</span>ship<span class="token punctuation">]</span><span class="token punctuation">]</span><span class="token punctuation">]</span>
+  <span class="token punctuation">}</span><span class="token punctuation">;</span>
 
-  function draw() {
-    const stats = renderer.render(view, { batch: true, post: false });
-    status.textContent = &#39;绘制 &#39; + stats.calls + &#39; 次，实例上传 &#39; + stats.bytes + &#39; 字节&#39;;
-  }
+  <span class="token keyword">function</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">const</span> stats <span class="token operator">=</span> renderer<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span>view<span class="token punctuation">,</span> <span class="token punctuation">{</span> <span class="token literal-property property">batch</span><span class="token operator">:</span> <span class="token boolean">true</span><span class="token punctuation">,</span> <span class="token literal-property property">post</span><span class="token operator">:</span> <span class="token boolean">false</span> <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    status<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'绘制 '</span> <span class="token operator">+</span> stats<span class="token punctuation">.</span>calls <span class="token operator">+</span> <span class="token string">' 次，实例上传 '</span> <span class="token operator">+</span> stats<span class="token punctuation">.</span>bytes <span class="token operator">+</span> <span class="token string">' 字节'</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
 
-  // 只在练习页面暴露入口，便于一次改变一个量。
-  window.lesson = { ship, view, draw };
-  draw();
-&lt;/script&gt;
-&lt;/html&gt;
+  <span class="token comment">// 只在练习页面暴露入口，便于一次改变一个量。</span>
+  window<span class="token punctuation">.</span>lesson <span class="token operator">=</span> <span class="token punctuation">{</span> ship<span class="token punctuation">,</span> view<span class="token punctuation">,</span> draw <span class="token punctuation">}</span><span class="token punctuation">;</span>
+  <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>script</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>html</span><span class="token punctuation">></span></span>
 </code></pre>
 <p>在这个页面执行 <code>lesson.ship.x = 60</code>，先停下来观察。你改的是某个 JS 对象，HTML 的 output 也不会自己更新。再执行 <code>lesson.draw()</code>，中心才向右移动 60 像素。把 <code>lesson.view.groups[0][1].push({...lesson.ship, x:-60})</code> 与 <code>lesson.draw()</code> 分开执行，再判断是哪一步使 GPU 的数据发生变化。这个实验把“声明了数据”“上传了数据”“画出了结果”分开。以后阅读某个响应式框架时，也可以问相同的问题：它究竟是在观察属性写入、批量刷新前收集脏标记，还是每一帧都重建场景列表？</p>
 <p>然后执行 <code>lesson.ship.size = 0</code> 并重画。画布上有一艘船消失，统计依旧有一次调用。零大小把三个局部点映到同一处，三角形没有可见面积；因此“提交成功”不能证明“必有片元”。恢复大小，改成 <code>lesson.ship.alpha = 0</code>。这一次几何仍有面积，透明混合令输出颜色保持背景。两个症状外观一样，诊断顺序不同：先强制片元输出不透明亮色，能显形再查透明度；依旧消失就检查大小、视域和顶点顺序。不要先把主循环删掉重写。</p>
 <h2 id="section-4">把字节传输和绘制参数逐项配对</h2>
 <p><code>native.js</code> 有一段容易“看懂意思却写不出来”的代码：为什么绑定 VAO 后还要再次绑定实例缓冲？你可以先构造一个反例。创建船的 VAO 时，姿态槽位已经捕获了实例缓冲 A。之后为停靠区建 VAO，当前 ARRAY_BUFFER 变成了 B。现在绑定回船的 VAO，顶点取数关系会恢复到 A，但是接下来把新数据写入哪里，由当前 ARRAY_BUFFER 绑定决定。如果你忘了把船的实例缓冲绑定回去，数据更新可能打进另一个对象。于是正确流程需要分别回答“顶点从哪里读”和“这次更新往哪里写”。</p>
-<pre><code class="language-js">// 下面是渲染循环中一组物体的局部流程。items 为同形状对象列表。
-gl.bindVertexArray(mesh.vao);
-gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instances);
-items.forEach((item, i) =&gt; {
-  const row = [item.x, item.y, item.size, item.angle, ...item.rgb, item.alpha];
-  scratch.set(row, i * 8);
-});
-gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch, 0, items.length * 8);
-gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, items.length);
+<pre><code class="language-js"><span class="token comment">// 下面是渲染循环中一组物体的局部流程。items 为同形状对象列表。</span>
+gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>mesh<span class="token punctuation">.</span>vao<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> mesh<span class="token punctuation">.</span>instances<span class="token punctuation">)</span><span class="token punctuation">;</span>
+items<span class="token punctuation">.</span><span class="token function">forEach</span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token parameter">item<span class="token punctuation">,</span> i</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> row <span class="token operator">=</span> <span class="token punctuation">[</span>item<span class="token punctuation">.</span>x<span class="token punctuation">,</span> item<span class="token punctuation">.</span>y<span class="token punctuation">,</span> item<span class="token punctuation">.</span>size<span class="token punctuation">,</span> item<span class="token punctuation">.</span>angle<span class="token punctuation">,</span> <span class="token operator">...</span>item<span class="token punctuation">.</span>rgb<span class="token punctuation">,</span> item<span class="token punctuation">.</span>alpha<span class="token punctuation">]</span><span class="token punctuation">;</span>
+  scratch<span class="token punctuation">.</span><span class="token function">set</span><span class="token punctuation">(</span>row<span class="token punctuation">,</span> i <span class="token operator">*</span> <span class="token number">8</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">bufferSubData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> scratch<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> items<span class="token punctuation">.</span>length <span class="token operator">*</span> <span class="token number">8</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArraysInstanced</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> mesh<span class="token punctuation">.</span>count<span class="token punctuation">,</span> items<span class="token punctuation">.</span>length<span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>逐项检查。目标是目前绑定到 ARRAY_BUFFER 的缓冲，目标起点 0 按字节。源是 Float32Array，源起点 0 与源长度按数组元素计。因此两艘船的源长度写 16，表示 64 字节。绘制使用三角形装配，从第 0 个顶点开始，每实例消耗 mesh.count 个顶点，最后一个参数是实例个数。船数组存了六个局部顶点，每顶点两个数，<code>coordinates.length / 2</code> 才得到这里的 6。把上传长度、顶点数和实例数都写成 <code>items.length</code> 是三种不同的错误。最省时间的排查方法，是在调用前把它们连单位写成一行：本组 2 个实例 × 每实例 6 个顶点，读取 16 个 float 的新实例记录。</p>
 <p>这几步什么时候需要重做？换颜色：改实例记录并提交；换相机：改 uniform 并重画，单从相机变动推不出“要上传顶点”；替换所有船共同的轮廓：更新形状缓冲，如果每顶点的读取方式仍然相同，可以沿用 VAO 的槽位描述；换成位置带 z 的新格式：除了改数据，还必须改属性格式和着色器对该值的解释。把需求翻译成“哪一层的数据或解释改变了”，才能跳出“每次遇到问题就重建所有东西”的习惯。</p>
 <h2 id="section-5">第一步　选世界单位，确定谁保管位置</h2>
 <p>打开 <code>world.js</code>。停靠区取 <code>(-320,-25)</code>，船出生在同一点；世界以右和上为正方向。这里的 1 代表游戏里的一单位。窗口可以任意大，船速和碰撞半径以后都用这套单位。若把浏览器像素直接写入游戏规则，窗口从 900 像素缩到 450 像素时，“离能源还有多远”就会随页面布局改变。</p>
 <p>先在控制台（通过本地 HTTP 打开的游戏页）执行：</p>
-<pre><code class="language-js">const { newWorld } = await import(&#39;./world.js&#39;);
-const { sceneFrame } = await import(&#39;./scene.js&#39;);
-const world = newWorld();
-const frame = sceneFrame(world, 17, 2);
-console.table(frame.groups.map(([shape, items]) =&gt; ({
-  shape, count: items.length, firstX: items[0]?.x
-})));
+<pre><code class="language-js"><span class="token keyword">const</span> <span class="token punctuation">{</span> newWorld <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token keyword">await</span> <span class="token keyword">import</span><span class="token punctuation">(</span><span class="token string">'./world.js'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> <span class="token punctuation">{</span> sceneFrame <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token keyword">await</span> <span class="token keyword">import</span><span class="token punctuation">(</span><span class="token string">'./scene.js'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> world <span class="token operator">=</span> <span class="token function">newWorld</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> frame <span class="token operator">=</span> <span class="token function">sceneFrame</span><span class="token punctuation">(</span>world<span class="token punctuation">,</span> <span class="token number">17</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+console<span class="token punctuation">.</span><span class="token function">table</span><span class="token punctuation">(</span>frame<span class="token punctuation">.</span>groups<span class="token punctuation">.</span><span class="token function">map</span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token parameter"><span class="token punctuation">[</span>shape<span class="token punctuation">,</span> items<span class="token punctuation">]</span></span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token punctuation">(</span><span class="token punctuation">{</span>
+  shape<span class="token punctuation">,</span> <span class="token literal-property property">count</span><span class="token operator">:</span> items<span class="token punctuation">.</span>length<span class="token punctuation">,</span> <span class="token literal-property property">firstX</span><span class="token operator">:</span> items<span class="token punctuation">[</span><span class="token number">0</span><span class="token punctuation">]</span><span class="token operator">?.</span>x
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>第一组有 75 个星点，停靠区一组有两个环，最后一组是一艘船。把它们加起来得到 81 个实例。这里故意区分<strong>物体</strong>和<strong>几何形状</strong>。两个环有不同大小，使用同一份局部顶点；每个实例只需要位置、大小、朝向和颜色。每次绘制一组，本章四组共四次。你可以把这一预测与页面底部的绘制计数核对。</p>
 <h2 id="section-6">第二步　从一个物体追到一个像素</h2>
 <p>跟踪船尖。局部坐标为 <code>(1.3, 0)</code>，大小为 13，朝向为 0，世界位置为 <code>(-320,-25)</code>。缩放后船尖离船心 16.9 单位，沿 x 正向，所以船尖的世界位置是 <code>(-303.1,-25)</code>。在宽高比为 2 的第 17 章场景中，半视野为 <code>(450,225)</code>，相机中心 x 为 0。顶点着色器将船尖送到大约 <code>(-0.674,-0.111)</code> 的归一化位置。若将相机向右移动，公式中会减去相机 x，同一艘船就向屏幕左侧移动。</p>
-<pre><code class="language-glsl">vec2 rotated = mat2(c,s,-s,c) * aLocal * aPose.z;
-vec2 screen = (rotated + aPose.xy - vec2(uCameraX,0.0)) / uHalfView;
-gl_Position = vec4(screen,0.0,1.0);
+<pre><code class="language-glsl"><span class="token keyword">vec2</span> rotated <span class="token operator">=</span> <span class="token keyword">mat2</span><span class="token punctuation">(</span>c<span class="token punctuation">,</span>s<span class="token punctuation">,</span><span class="token operator">-</span>s<span class="token punctuation">,</span>c<span class="token punctuation">)</span> <span class="token operator">*</span> aLocal <span class="token operator">*</span> aPose<span class="token punctuation">.</span>z<span class="token punctuation">;</span>
+<span class="token keyword">vec2</span> screen <span class="token operator">=</span> <span class="token punctuation">(</span>rotated <span class="token operator">+</span> aPose<span class="token punctuation">.</span>xy <span class="token operator">-</span> <span class="token keyword">vec2</span><span class="token punctuation">(</span>uCameraX<span class="token punctuation">,</span><span class="token number">0.0</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token operator">/</span> uHalfView<span class="token punctuation">;</span>
+gl_Position <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span>screen<span class="token punctuation">,</span><span class="token number">0.0</span><span class="token punctuation">,</span><span class="token number">1.0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>这里矩阵构造参数按列给出。将局部点 <code>(1,0)</code> 和九十度代入，结果应是 <code>(0,1)</code>。这样的纸面计算比一边转负号一边刷新可靠。</p>
 <h2 id="section-7">第三步　沿着生命周期找 API</h2>
@@ -138,27 +140,27 @@ gl_Position = vec4(screen,0.0,1.0);
 <p>现在看 <code>resize</code>。画布的绘图缓冲区和以后用到的离屏纹理都随尺寸变化。重复分配会丢掉旧附件内容并消耗时间，所以调用方缓存上次宽高，只在像素尺寸改变时执行。离开页面时 <code>dispose</code> 反向释放当前渲染器拥有的资源。这样游戏可以重新开局而继续使用同一套 GPU 对象。</p>
 <h2 id="section-8">从空白页自己接一次</h2>
 <p>不要急着抄整个 main.js。先在 <code>game/</code> 下新建 <code>my-first-frame.html</code>，填入下面的内容，通过本地服务打开。这个最小入口复用你刚读过的实现，亲自完成从空白画布到第一张星图的连接。拿到静止的一帧后，再去第 18 章接输入。</p>
-<pre><code class="language-html">&lt;!doctype html&gt;
-&lt;html lang=&quot;zh-CN&quot;&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;我的第一帧&lt;/title&gt;
-&lt;canvas id=&quot;sky&quot; width=&quot;600&quot; height=&quot;300&quot; style=&quot;width:600px;height:300px&quot;&gt;&lt;/canvas&gt;
-&lt;script type=&quot;module&quot;&gt;
-  import {newWorld} from &#39;./world.js&#39;;
-  import {sceneFrame} from &#39;./scene.js&#39;;
-  import {createNative} from &#39;./native.js&#39;;
-  const canvas = document.querySelector(&#39;#sky&#39;);
-  const renderer = createNative(canvas);
-  const scale = window.devicePixelRatio || 1;
-  renderer.resize(Math.round(600 * scale), Math.round(300 * scale));
-  const frame = sceneFrame(newWorld(), 17, 2);
-  const stats = renderer.render(frame, {batch:true, post:false});
-  console.log(stats); // {calls: 4, bytes: 2592}
-&lt;/script&gt;&lt;/html&gt;
+<pre><code class="language-html"><span class="token doctype"><span class="token punctuation">&lt;!</span><span class="token doctype-tag">doctype</span> <span class="token name">html</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>html</span> <span class="token attr-name">lang</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>zh-CN<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>meta</span> <span class="token attr-name">charset</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>utf-8<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>title</span><span class="token punctuation">></span></span>我的第一帧<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>title</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>canvas</span> <span class="token attr-name">id</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>sky<span class="token punctuation">"</span></span> <span class="token attr-name">width</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>600<span class="token punctuation">"</span></span> <span class="token attr-name">height</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>300<span class="token punctuation">"</span></span> <span class="token attr-name">style</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>width:600px;height:300px<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>canvas</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>script</span> <span class="token attr-name">type</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>module<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token script"><span class="token language-javascript">
+  <span class="token keyword">import</span> <span class="token punctuation">{</span>newWorld<span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'./world.js'</span><span class="token punctuation">;</span>
+  <span class="token keyword">import</span> <span class="token punctuation">{</span>sceneFrame<span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'./scene.js'</span><span class="token punctuation">;</span>
+  <span class="token keyword">import</span> <span class="token punctuation">{</span>createNative<span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'./native.js'</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> canvas <span class="token operator">=</span> document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'#sky'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> renderer <span class="token operator">=</span> <span class="token function">createNative</span><span class="token punctuation">(</span>canvas<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> scale <span class="token operator">=</span> window<span class="token punctuation">.</span>devicePixelRatio <span class="token operator">||</span> <span class="token number">1</span><span class="token punctuation">;</span>
+  renderer<span class="token punctuation">.</span><span class="token function">resize</span><span class="token punctuation">(</span>Math<span class="token punctuation">.</span><span class="token function">round</span><span class="token punctuation">(</span><span class="token number">600</span> <span class="token operator">*</span> scale<span class="token punctuation">)</span><span class="token punctuation">,</span> Math<span class="token punctuation">.</span><span class="token function">round</span><span class="token punctuation">(</span><span class="token number">300</span> <span class="token operator">*</span> scale<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> frame <span class="token operator">=</span> <span class="token function">sceneFrame</span><span class="token punctuation">(</span><span class="token function">newWorld</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">17</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> stats <span class="token operator">=</span> renderer<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span>frame<span class="token punctuation">,</span> <span class="token punctuation">{</span><span class="token literal-property property">batch</span><span class="token operator">:</span><span class="token boolean">true</span><span class="token punctuation">,</span> <span class="token literal-property property">post</span><span class="token operator">:</span><span class="token boolean">false</span><span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span>stats<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// {calls: 4, bytes: 2592}</span>
+</span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>script</span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>html</span><span class="token punctuation">></span></span>
 </code></pre>
 <p>如果日志显示四次绘制，而页面仍是空的，先把一个顶点固定到中心附近，或临时把片元输出改成固定亮色；若日志都未打印，先检查 Network 中三个模块的请求。上面刻意使用固定显示尺寸，让首次组装只有一个自由变量。随后可把 resize 替换为第 1 章基于实际 CSS 宽高的计算。配套的完整入口已经包含该处理。</p>
 <h2 id="section-9">亲自实现同一入口的最小版本，再看成品收走了哪一层工作</h2>
 <p>前面的练习复用了随书渲染器。现在把它缩小到能独立写完的程度：只负责一艘船，只用默认颜色附件，不处理实例化，也不关心键盘。好处是一个前端开发者可以用熟悉的闭包来保存长期资源，再仔细观察哪些值确实要每次传。实现完成后仍然用同一个眼睛可见的标准验收：600×300 画布中心有青色船，改变世界 x 可以预言其像素位移。</p>
 <p>在刚才的练习页旁新建 <code>one-ship.js</code>。第一步只定义 GLSL 字符串。把空间名字写进变量，迫使自己在写加减法时检查单位。局部坐标乘大小后与世界坐标有可相加的单位；世界坐标减镜头中心后得到相对位置，除以半视野才是可交给裁剪管线的数值。这一版没有旋转，先测试一条更短的通路。</p>
-<pre><code class="language-js">const vertexSource = `#version 300 es
+<pre><code class="language-js"><span class="token keyword">const</span> vertexSource <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 layout(location=0) in vec2 localXY;
 uniform vec2 worldCenter;
 uniform float sizeInWorld;
@@ -168,105 +170,105 @@ void main() {
   vec2 worldXY = worldCenter + localXY * sizeInWorld;
   vec2 cameraXY = worldXY - cameraCenter;
   gl_Position = vec4(cameraXY / halfView, 0.0, 1.0);
-}`;
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
 
-const fragmentSource = `#version 300 es
+<span class="token keyword">const</span> fragmentSource <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 precision highp float;
 uniform vec3 tint;
 out vec4 pixel;
 void main() {
   pixel = vec4(tint, 1.0);
-}`;
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
 </code></pre>
 <p>这个 uniform 方案用起来很直接：所有顶点运行时读相同的世界中心、大小、颜色。你还没有“每份实例不同”的输入，画第二艘需要改 uniform 并再发命令。先把它写出来才知道实例化具体消除了哪一类重复。接着，在同一文件写一个把两段源码变成可选择程序的构造过程。第 3、4 章已经出现过这些调用，这里用失败行为反查理解：故意删掉片元着色器最后一个分号，异常信息应来自编译；把一个可用程序放在一边却没有选择它，编译日志仍然可能完全正常。</p>
-<pre><code class="language-js">function compileStage(gl, kind, source) {
-  const shader = gl.createShader(kind);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-  const reason = gl.getShaderInfoLog(shader);
-  gl.deleteShader(shader);
-  throw new Error(reason);
-}
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">compileStage</span><span class="token punctuation">(</span><span class="token parameter">gl<span class="token punctuation">,</span> kind<span class="token punctuation">,</span> source</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> shader <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createShader</span><span class="token punctuation">(</span>kind<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">shaderSource</span><span class="token punctuation">(</span>shader<span class="token punctuation">,</span> source<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">compileShader</span><span class="token punctuation">(</span>shader<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getShaderParameter</span><span class="token punctuation">(</span>shader<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">COMPILE_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span> shader<span class="token punctuation">;</span>
+  <span class="token keyword">const</span> reason <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getShaderInfoLog</span><span class="token punctuation">(</span>shader<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">deleteShader</span><span class="token punctuation">(</span>shader<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span>reason<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 
-function linkStages(gl) {
-  const p = gl.createProgram();
-  const stages = [];
-  try {
-    stages.push(compileStage(gl, gl.VERTEX_SHADER, vertexSource));
-    stages.push(compileStage(gl, gl.FRAGMENT_SHADER, fragmentSource));
-    for (const s of stages) gl.attachShader(p, s);
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(p));
-    }
-    return p;
-  } catch (error) {
-    gl.deleteProgram(p);
-    throw error;
-  } finally {
-    for (const s of stages) gl.deleteShader(s);
-  }
-}
+<span class="token keyword">function</span> <span class="token function">linkStages</span><span class="token punctuation">(</span><span class="token parameter">gl</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> p <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createProgram</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> stages <span class="token operator">=</span> <span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+  <span class="token keyword">try</span> <span class="token punctuation">{</span>
+    stages<span class="token punctuation">.</span><span class="token function">push</span><span class="token punctuation">(</span><span class="token function">compileStage</span><span class="token punctuation">(</span>gl<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">VERTEX_SHADER</span><span class="token punctuation">,</span> vertexSource<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    stages<span class="token punctuation">.</span><span class="token function">push</span><span class="token punctuation">(</span><span class="token function">compileStage</span><span class="token punctuation">(</span>gl<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FRAGMENT_SHADER</span><span class="token punctuation">,</span> fragmentSource<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> s <span class="token keyword">of</span> stages<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>p<span class="token punctuation">,</span> s<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">linkProgram</span><span class="token punctuation">(</span>p<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>gl<span class="token punctuation">.</span><span class="token function">getProgramParameter</span><span class="token punctuation">(</span>p<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">LINK_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getProgramInfoLog</span><span class="token punctuation">(</span>p<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+    <span class="token keyword">return</span> p<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span> <span class="token keyword">catch</span> <span class="token punctuation">(</span>error<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    gl<span class="token punctuation">.</span><span class="token function">deleteProgram</span><span class="token punctuation">(</span>p<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">throw</span> error<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span> <span class="token keyword">finally</span> <span class="token punctuation">{</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> s <span class="token keyword">of</span> stages<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">deleteShader</span><span class="token punctuation">(</span>s<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>这段代码把源码问题和程序接口问题分开报告。第一阶段失败时，本次未成功的句柄在编译函数内清理；第二阶段失败时，已成功的第一阶段句柄还在 stages 中，外层 finally 负责它。成功链接后删除 shader 对象的标记不会使已链接的 program 停止工作。这个所有权约定使重试有意义：修一次着色器源码再刷新，看到的结果取决于新程序。你今后给模型查看器增加“现场改材质”时，可以继续显示旧的成功程序，等新的 program 编译链接都通过才替换，失败日志给编辑面板。函数划分来自一个实际交互需求。</p>
 <p>最后把局部顶点上传一遍，返回一个能被多次调用的绘图函数。位置槽位的数据是连续的二维 float，所以用 size=2、stride=0、offset=0。在这个调用中 stride=0 表示依照当前属性类型与分量数作紧密排列，相邻顶点起点相隔八字节。新手常把它与“所有顶点都取第一个地址”混淆。看看前面坐标序列的第二个点就能证伪后者。</p>
-<pre><code class="language-js">export function makeOneShip(canvas) {
-  const gl = canvas.getContext(&#39;webgl2&#39;, { alpha: false });
-  if (!gl) throw new Error(&#39;无法创建 WebGL 2 上下文&#39;);
-  const program = linkStages(gl);
-  const geometry = new Float32Array([
-     1.3, 0,  -0.85, 0.64,  -0.5, 0,
-     1.3, 0,  -0.5, 0,     -0.85, -0.64
-  ]);
-  const vao = gl.createVertexArray();
-  const buffer = gl.createBuffer();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, geometry, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+<pre><code class="language-js"><span class="token keyword">export</span> <span class="token keyword">function</span> <span class="token function">makeOneShip</span><span class="token punctuation">(</span><span class="token parameter">canvas</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> gl <span class="token operator">=</span> canvas<span class="token punctuation">.</span><span class="token function">getContext</span><span class="token punctuation">(</span><span class="token string">'webgl2'</span><span class="token punctuation">,</span> <span class="token punctuation">{</span> <span class="token literal-property property">alpha</span><span class="token operator">:</span> <span class="token boolean">false</span> <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>gl<span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span><span class="token string">'无法创建 WebGL 2 上下文'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> program <span class="token operator">=</span> <span class="token function">linkStages</span><span class="token punctuation">(</span>gl<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> geometry <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Float32Array</span><span class="token punctuation">(</span><span class="token punctuation">[</span>
+     <span class="token number">1.3</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span>  <span class="token operator">-</span><span class="token number">0.85</span><span class="token punctuation">,</span> <span class="token number">0.64</span><span class="token punctuation">,</span>  <span class="token operator">-</span><span class="token number">0.5</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span>
+     <span class="token number">1.3</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span>  <span class="token operator">-</span><span class="token number">0.5</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span>     <span class="token operator">-</span><span class="token number">0.85</span><span class="token punctuation">,</span> <span class="token operator">-</span><span class="token number">0.64</span>
+  <span class="token punctuation">]</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> vao <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createVertexArray</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> buffer <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createBuffer</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>vao<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindBuffer</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> buffer<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bufferData</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">ARRAY_BUFFER</span><span class="token punctuation">,</span> geometry<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">STATIC_DRAW</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">enableVertexAttribArray</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">vertexAttribPointer</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">FLOAT</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-  const names = [&#39;worldCenter&#39;, &#39;sizeInWorld&#39;, &#39;cameraCenter&#39;, &#39;halfView&#39;, &#39;tint&#39;];
-  const locations = Object.fromEntries(names.map(name =&gt; {
-    const location = gl.getUniformLocation(program, name);
-    if (location === null) throw new Error(&#39;着色器未使用 &#39; + name);
-    return [name, location];
-  }));
+  <span class="token keyword">const</span> names <span class="token operator">=</span> <span class="token punctuation">[</span><span class="token string">'worldCenter'</span><span class="token punctuation">,</span> <span class="token string">'sizeInWorld'</span><span class="token punctuation">,</span> <span class="token string">'cameraCenter'</span><span class="token punctuation">,</span> <span class="token string">'halfView'</span><span class="token punctuation">,</span> <span class="token string">'tint'</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> locations <span class="token operator">=</span> Object<span class="token punctuation">.</span><span class="token function">fromEntries</span><span class="token punctuation">(</span>names<span class="token punctuation">.</span><span class="token function">map</span><span class="token punctuation">(</span><span class="token parameter">name</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+    <span class="token keyword">const</span> location <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getUniformLocation</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> name<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>location <span class="token operator">===</span> <span class="token keyword">null</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span><span class="token string">'着色器未使用 '</span> <span class="token operator">+</span> name<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> <span class="token punctuation">[</span>name<span class="token punctuation">,</span> location<span class="token punctuation">]</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-  function paint(ships, cameraX = 0) {
-    const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-    gl.viewport(0, 0, width, height);
-    gl.clearColor(0.025, 0.048, 0.086, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(program);
-    gl.bindVertexArray(vao);
-    gl.uniform2f(locations.halfView, width / 2, height / 2);
-    gl.uniform2f(locations.cameraCenter, cameraX, 0);
-    for (const ship of ships) {
-      gl.uniform2f(locations.worldCenter, ship.x, ship.y);
-      gl.uniform1f(locations.sizeInWorld, ship.size);
-      gl.uniform3fv(locations.tint, ship.rgb);
-      gl.drawArrays(gl.TRIANGLES, 0, geometry.length / 2);
-    }
-  }
-  return {paint, dispose() {
-    gl.deleteBuffer(buffer);
-    gl.deleteVertexArray(vao);
-    gl.deleteProgram(program);
-  }};
-}
+  <span class="token keyword">function</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token parameter">ships<span class="token punctuation">,</span> cameraX <span class="token operator">=</span> <span class="token number">0</span></span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">const</span> width <span class="token operator">=</span> gl<span class="token punctuation">.</span>drawingBufferWidth<span class="token punctuation">,</span> height <span class="token operator">=</span> gl<span class="token punctuation">.</span>drawingBufferHeight<span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">viewport</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> width<span class="token punctuation">,</span> height<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">clearColor</span><span class="token punctuation">(</span><span class="token number">0.025</span><span class="token punctuation">,</span> <span class="token number">0.048</span><span class="token punctuation">,</span> <span class="token number">0.086</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">clear</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>vao<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">uniform2f</span><span class="token punctuation">(</span>locations<span class="token punctuation">.</span>halfView<span class="token punctuation">,</span> width <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">,</span> height <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">uniform2f</span><span class="token punctuation">(</span>locations<span class="token punctuation">.</span>cameraCenter<span class="token punctuation">,</span> cameraX<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> ship <span class="token keyword">of</span> ships<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      gl<span class="token punctuation">.</span><span class="token function">uniform2f</span><span class="token punctuation">(</span>locations<span class="token punctuation">.</span>worldCenter<span class="token punctuation">,</span> ship<span class="token punctuation">.</span>x<span class="token punctuation">,</span> ship<span class="token punctuation">.</span>y<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      gl<span class="token punctuation">.</span><span class="token function">uniform1f</span><span class="token punctuation">(</span>locations<span class="token punctuation">.</span>sizeInWorld<span class="token punctuation">,</span> ship<span class="token punctuation">.</span>size<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      gl<span class="token punctuation">.</span><span class="token function">uniform3fv</span><span class="token punctuation">(</span>locations<span class="token punctuation">.</span>tint<span class="token punctuation">,</span> ship<span class="token punctuation">.</span>rgb<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> geometry<span class="token punctuation">.</span>length <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">return</span> <span class="token punctuation">{</span>paint<span class="token punctuation">,</span> <span class="token function">dispose</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    gl<span class="token punctuation">.</span><span class="token function">deleteBuffer</span><span class="token punctuation">(</span>buffer<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">deleteVertexArray</span><span class="token punctuation">(</span>vao<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    gl<span class="token punctuation">.</span><span class="token function">deleteProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span><span class="token punctuation">}</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>保存文件后，用下面几行替换练习 HTML 的 module 脚本，保留现有画布；给元素显式写上 width=&quot;600&quot; 和 height=&quot;300&quot; 属性。这个最小渲染器读取已有缓冲区尺寸，单独设置 CSS 宽高会保留浏览器默认的 300×150 缓冲区。让两艘船显形以后，故意把 clear 放进循环，定位为什么只看得到最后一艘。再将 clear 移回循环外，把最后一行绘制改成循环外只调用一次，观察得到的图。第一个故障丢了前面已经绘出的像素；第二个故障根本没有为前面的船提交过绘制。两种结果肉眼相同，GPU 命令序列完全不同。在每次 clear 和 draw 前记一次计数，比检查几何坐标更快区分它们。</p>
-<pre><code class="language-js">import {makeOneShip} from &#39;./one-ship.js&#39;;
-const view = makeOneShip(document.querySelector(&#39;canvas&#39;));
-const ships = [
-  {x:-60, y:0, size:35, rgb:[0.47,1,0.93]},
-  {x: 60, y:0, size:22, rgb:[1,0.65,0.10]}
-];
-view.paint(ships);
-window.redraw = () =&gt; view.paint(ships);
-window.ships = ships;
+<pre><code class="language-js"><span class="token keyword">import</span> <span class="token punctuation">{</span>makeOneShip<span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'./one-ship.js'</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> view <span class="token operator">=</span> <span class="token function">makeOneShip</span><span class="token punctuation">(</span>document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'canvas'</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> ships <span class="token operator">=</span> <span class="token punctuation">[</span>
+  <span class="token punctuation">{</span><span class="token literal-property property">x</span><span class="token operator">:</span><span class="token operator">-</span><span class="token number">60</span><span class="token punctuation">,</span> <span class="token literal-property property">y</span><span class="token operator">:</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token literal-property property">size</span><span class="token operator">:</span><span class="token number">35</span><span class="token punctuation">,</span> <span class="token literal-property property">rgb</span><span class="token operator">:</span><span class="token punctuation">[</span><span class="token number">0.47</span><span class="token punctuation">,</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">0.93</span><span class="token punctuation">]</span><span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token punctuation">{</span><span class="token literal-property property">x</span><span class="token operator">:</span> <span class="token number">60</span><span class="token punctuation">,</span> <span class="token literal-property property">y</span><span class="token operator">:</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token literal-property property">size</span><span class="token operator">:</span><span class="token number">22</span><span class="token punctuation">,</span> <span class="token literal-property property">rgb</span><span class="token operator">:</span><span class="token punctuation">[</span><span class="token number">1</span><span class="token punctuation">,</span><span class="token number">0.65</span><span class="token punctuation">,</span><span class="token number">0.10</span><span class="token punctuation">]</span><span class="token punctuation">}</span>
+<span class="token punctuation">]</span><span class="token punctuation">;</span>
+view<span class="token punctuation">.</span><span class="token function">paint</span><span class="token punctuation">(</span>ships<span class="token punctuation">)</span><span class="token punctuation">;</span>
+window<span class="token punctuation">.</span><span class="token function-variable function">redraw</span> <span class="token operator">=</span> <span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=></span> view<span class="token punctuation">.</span><span class="token function">paint</span><span class="token punctuation">(</span>ships<span class="token punctuation">)</span><span class="token punctuation">;</span>
+window<span class="token punctuation">.</span>ships <span class="token operator">=</span> ships<span class="token punctuation">;</span>
 </code></pre>
 <h2 id="section-10">把单船渲染器用于另一个需求：可缩放的泊位图</h2>
 <p>假设明天的任务变成“在厂区地图上标出 80 个泊位，每个泊位显示车辆朝向；拖拽地图时所有车辆一起移动，某一辆换班时才改变颜色”。先问三次“变化属于谁”。拖图属于观察者，统一更新 cameraCenter 能复用所有世界坐标。车辆转向属于单个对象，当前简化版着色器缺少角度参数，需要在局部变换中旋转。颜色属于单车，实例缓冲里已有它的槽位。如果 80 台车各自转动，却发现拖图也要写 80 次相机坐标，就应重新检查数据放置的层级。</p>
@@ -281,26 +283,26 @@ window.ships = ships;
 <p><strong>变更题</strong>　在停靠区右侧 50 单位再画一艘船，应新增几份资源？参考做法是向 ship 组增加一个实例，位置取 <code>(-270,-25)</code>。沿用同一个 VAO 和 program，ship 组的绘制次数仍为一次，实例上传量增加 32 字节。新船是否需要独立速度或生命值，则属于下一层游戏状态的决定。</p>
 <h3>怎样把“船画偏了”还原成一条可核对的记录</h3>
 <p>接手别人项目时，第一天经常没有设计稿，只有一句“窗口右侧有时少一艘船”。从完整星图里找最后一艘很难。把绘制输入保存成一个普通对象，就能隔离场景筛选与渲染。打开本章游戏页面，执行下段探针，它只读取游戏规则模块导出的数据，构造独立快照，既不修改运行中的世界也不依赖 GPU 日志。</p>
-<pre><code class="language-js">const sceneTools = await import(&#39;./scene.js&#39;);
-const worldTools = await import(&#39;./world.js&#39;);
-const snapshot = sceneTools.sceneFrame(worldTools.newWorld(), 17, 2);
-function describe(frame, width, height) {
-  const result = [];
-  for (const [shape, instances] of frame.groups) {
-    for (const [id, obj] of instances.entries()) {
-      const nx = (obj.x - frame.cameraX) / frame.view[0];
-      const ny = obj.y / frame.view[1];
-      result.push({
-        shape, id, x: obj.x, y: obj.y,
-        pixelX: (nx + 1) * width / 2,
-        pixelY: (ny + 1) * height / 2,
-        centerInside: Math.abs(nx) &lt;= 1 &amp;&amp; Math.abs(ny) &lt;= 1
-      });
-    }
-  }
-  return result;
-}
-console.table(describe(snapshot, 900, 450).filter(row =&gt; row.shape === &#39;ship&#39;));
+<pre><code class="language-js"><span class="token keyword">const</span> sceneTools <span class="token operator">=</span> <span class="token keyword">await</span> <span class="token keyword">import</span><span class="token punctuation">(</span><span class="token string">'./scene.js'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> worldTools <span class="token operator">=</span> <span class="token keyword">await</span> <span class="token keyword">import</span><span class="token punctuation">(</span><span class="token string">'./world.js'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> snapshot <span class="token operator">=</span> sceneTools<span class="token punctuation">.</span><span class="token function">sceneFrame</span><span class="token punctuation">(</span>worldTools<span class="token punctuation">.</span><span class="token function">newWorld</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">17</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">describe</span><span class="token punctuation">(</span><span class="token parameter">frame<span class="token punctuation">,</span> width<span class="token punctuation">,</span> height</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> result <span class="token operator">=</span> <span class="token punctuation">[</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+  <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> <span class="token punctuation">[</span>shape<span class="token punctuation">,</span> instances<span class="token punctuation">]</span> <span class="token keyword">of</span> frame<span class="token punctuation">.</span>groups<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> <span class="token punctuation">[</span>id<span class="token punctuation">,</span> obj<span class="token punctuation">]</span> <span class="token keyword">of</span> instances<span class="token punctuation">.</span><span class="token function">entries</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">const</span> nx <span class="token operator">=</span> <span class="token punctuation">(</span>obj<span class="token punctuation">.</span>x <span class="token operator">-</span> frame<span class="token punctuation">.</span>cameraX<span class="token punctuation">)</span> <span class="token operator">/</span> frame<span class="token punctuation">.</span>view<span class="token punctuation">[</span><span class="token number">0</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+      <span class="token keyword">const</span> ny <span class="token operator">=</span> obj<span class="token punctuation">.</span>y <span class="token operator">/</span> frame<span class="token punctuation">.</span>view<span class="token punctuation">[</span><span class="token number">1</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+      result<span class="token punctuation">.</span><span class="token function">push</span><span class="token punctuation">(</span><span class="token punctuation">{</span>
+        shape<span class="token punctuation">,</span> id<span class="token punctuation">,</span> <span class="token literal-property property">x</span><span class="token operator">:</span> obj<span class="token punctuation">.</span>x<span class="token punctuation">,</span> <span class="token literal-property property">y</span><span class="token operator">:</span> obj<span class="token punctuation">.</span>y<span class="token punctuation">,</span>
+        <span class="token literal-property property">pixelX</span><span class="token operator">:</span> <span class="token punctuation">(</span>nx <span class="token operator">+</span> <span class="token number">1</span><span class="token punctuation">)</span> <span class="token operator">*</span> width <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">,</span>
+        <span class="token literal-property property">pixelY</span><span class="token operator">:</span> <span class="token punctuation">(</span>ny <span class="token operator">+</span> <span class="token number">1</span><span class="token punctuation">)</span> <span class="token operator">*</span> height <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">,</span>
+        <span class="token literal-property property">centerInside</span><span class="token operator">:</span> Math<span class="token punctuation">.</span><span class="token function">abs</span><span class="token punctuation">(</span>nx<span class="token punctuation">)</span> <span class="token operator">&lt;=</span> <span class="token number">1</span> <span class="token operator">&amp;&amp;</span> Math<span class="token punctuation">.</span><span class="token function">abs</span><span class="token punctuation">(</span>ny<span class="token punctuation">)</span> <span class="token operator">&lt;=</span> <span class="token number">1</span>
+      <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">return</span> result<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+console<span class="token punctuation">.</span><span class="token function">table</span><span class="token punctuation">(</span><span class="token function">describe</span><span class="token punctuation">(</span>snapshot<span class="token punctuation">,</span> <span class="token number">900</span><span class="token punctuation">,</span> <span class="token number">450</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">filter</span><span class="token punctuation">(</span><span class="token parameter">row</span> <span class="token operator">=></span> row<span class="token punctuation">.</span>shape <span class="token operator">===</span> <span class="token string">'ship'</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>初始船心在 (−320,−25)，当前半视野 (450,225)，结果应为像素 (130,200)，位于可见区域。让相机向右移动一百单位，对照纸上答案 (30,200)。现在把筛选条件从 ship 改成 star，仔细看 centerInside 为 false 的条目。场景可以包含视野外的对象，图形管线会裁剪几何；仅仅在列表里找到物体并不能证明它应当出现在截图中。也不能简单把 centerInside 为 false 的物体全丢弃，因为伸入视口的可能是它的边缘。一个大环的中心在边界外二个单位，半径有三十个单位，你仍应看见一弯圆弧。面向点标记的中心判定要迁移到大图标时，需要额外的尺寸信息。</p>
 <p>用这张表排查一次屏幕偏移：若算出的 pixelX 已错误，就沿 worldCenter、相机、半视野三个输入继续查；若数值正确而画面里差一倍，检查当前 viewport 与正在看的画布是不是同一尺寸；若轮廓在正确位置但颜色不对，去读取姿态之后的四个颜色分量。每走一层都要留下一项可以核对的观测。截图保留最终现象，表格记录这帧的输入，二者配对才有机会复现同事在另一台机器上看到的故障。</p>
@@ -474,4 +476,4 @@ console.table(describe(snapshot, 900, 450).filter(row =&gt; row.shape === &#39;s
 </tr>
 </tbody></table>
 </details>
-</article><div class="pager"><a href="16.html">← 16　黑屏现场：抓住一帧，再重建上下文</a><a href="18.html">18　按住移动与按下暂停，需要两种输入语义 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>
+</article><div class="pager"><a href="16.html">← 16　黑屏现场：抓住一帧，再重建上下文</a><a href="18.html">18　按住移动与按下暂停，需要两种输入语义 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

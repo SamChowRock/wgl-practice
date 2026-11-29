@@ -1,50 +1,52 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>03　把 GLSL 源码交给编译器</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details open><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a aria-current="page" href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/03/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="03.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>03　把 GLSL 源码交给编译器</h1>
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>03　把 GLSL 源码交给编译器</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">先制造一个浏览器能执行、GPU 却读不懂的页面</a><a href="#section-2">为什么要先创建对象，再提交源文本</a><a href="#section-3">两种语言和两个阶段</a><a href="#section-4">对照两种容易混淆的失败</a><a href="#section-5">把阶段、行号和实际源文本捆在一起</a><a href="#section-6">第二个阶段怎样接到第一束可见光</a><a href="#section-7">从完成版读出一次输入事件的时间线</a><a href="#section-8">小型编辑器案例：失败之后，页面应该留下什么</a><a href="#section-9">从黑屏找回哪一个符号</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details open><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a aria-current="page" href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/03/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="03.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>03　把 GLSL 源码交给编译器</h1>
 <p><a href="../labs/03/index.html">打开编译实验</a>。调整滑块，源码窗口里红色分量的字面值和画面同时变化。每次拖动，此实验会生成一份新的片元源码，重新编译、链接并绘制。这样做是为了看清编译边界。日常动画里经常改变的数值，稍后会通过 uniform 传递。</p>
-<details class="inside-toc"><summary>本章小节（10）</summary><ol><li><a href="#section-1">先制造一个浏览器能执行、GPU 却读不懂的页面</a></li><li><a href="#section-2">为什么要先创建对象，再提交源文本</a></li><li><a href="#section-3">两种语言和两个阶段</a></li><li><a href="#section-4">对照两种容易混淆的失败</a></li><li><a href="#section-5">把阶段、行号和实际源文本捆在一起</a></li><li><a href="#section-6">第二个阶段怎样接到第一束可见光</a></li><li><a href="#section-7">从完成版读出一次输入事件的时间线</a></li><li><a href="#section-8">小型编辑器案例：失败之后，页面应该留下什么</a></li><li><a href="#section-9">从黑屏找回哪一个符号</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先制造一个浏览器能执行、GPU 却读不懂的页面</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（10）</summary><ol><li><a href="#section-1">先制造一个浏览器能执行、GPU 却读不懂的页面</a></li><li><a href="#section-2">为什么要先创建对象，再提交源文本</a></li><li><a href="#section-3">两种语言和两个阶段</a></li><li><a href="#section-4">对照两种容易混淆的失败</a></li><li><a href="#section-5">把阶段、行号和实际源文本捆在一起</a></li><li><a href="#section-6">第二个阶段怎样接到第一束可见光</a></li><li><a href="#section-7">从完成版读出一次输入事件的时间线</a></li><li><a href="#section-8">小型编辑器案例：失败之后，页面应该留下什么</a></li><li><a href="#section-9">从黑屏找回哪一个符号</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先制造一个浏览器能执行、GPU 却读不懂的页面</h2>
 <p>当你在 JavaScript 里写 <code>const name = &quot;???&quot;;</code>，浏览器会抱怨引号里的三个问号吗？不会，因为字符串的内容本来就能是任意文字。顶点和片元算法也要跨过这条边界：应用在 CPU 上执行 JavaScript，驱动要取得一份指定阶段的源文本，把它转换成该图形实现能执行或继续处理的表示。<strong>运行 JS 文件成功</strong>只能证明外层脚本能被浏览器理解。要验证内层语言，必须明确告诉 WebGL“编译哪一份、用哪个阶段的规则”，然后单独读取结果。</p>
 <p>新建 <code>03-work.html</code>，先只保存下面这页。此时只用已学的上下文把将要提交的文本展示出来；稍后分别向驱动询问“这种阶段的源码能否编译”和“这两个阶段能否一起绘制”，两份回答会出现在不同对象上。使用第一章相同的 WebGL2 上下文。这次让首个可见输出是一行文字；还没有任何图形数据或绘制命令时，打印一次编译回执比盯着透明画布可靠得多。完整示例会在后面增加三角形；此处在页面中逐段增添脚本，每次保存后刷新。</p>
-<pre><code class="language-html">&lt;!doctype html&gt;
-&lt;meta charset=&quot;utf-8&quot;&gt;
-&lt;title&gt;着色器的第一份回执&lt;/title&gt;
-&lt;canvas width=&quot;320&quot; height=&quot;180&quot;&gt;&lt;/canvas&gt;
-&lt;pre id=&quot;log&quot;&gt;&lt;/pre&gt;
-&lt;script&gt;
-const canvas = document.querySelector(&#39;canvas&#39;);
-const log = document.querySelector(&#39;#log&#39;);
-const gl = canvas.getContext(&#39;webgl2&#39;);
-if (!gl) {
-  log.textContent = &#39;当前页面未取得 WebGL2 上下文&#39;;
-  throw new Error(log.textContent);
-}
-const vertexText = `#version 300 es
+<pre><code class="language-html"><span class="token doctype"><span class="token punctuation">&lt;!</span><span class="token doctype-tag">doctype</span> <span class="token name">html</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>meta</span> <span class="token attr-name">charset</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>utf-8<span class="token punctuation">"</span></span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>title</span><span class="token punctuation">></span></span>着色器的第一份回执<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>title</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>canvas</span> <span class="token attr-name">width</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>320<span class="token punctuation">"</span></span> <span class="token attr-name">height</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>180<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>canvas</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>pre</span> <span class="token attr-name">id</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>log<span class="token punctuation">"</span></span><span class="token punctuation">></span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>pre</span><span class="token punctuation">></span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>script</span><span class="token punctuation">></span></span><span class="token script"><span class="token language-javascript">
+<span class="token keyword">const</span> canvas <span class="token operator">=</span> document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'canvas'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> log <span class="token operator">=</span> document<span class="token punctuation">.</span><span class="token function">querySelector</span><span class="token punctuation">(</span><span class="token string">'#log'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> gl <span class="token operator">=</span> canvas<span class="token punctuation">.</span><span class="token function">getContext</span><span class="token punctuation">(</span><span class="token string">'webgl2'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>gl<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'当前页面未取得 WebGL2 上下文'</span><span class="token punctuation">;</span>
+  <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span>log<span class="token punctuation">.</span>textContent<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">const</span> vertexText <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 void main() {
   gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
-}`;
-log.textContent = vertexText;
-&lt;/script&gt;
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
+log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> vertexText<span class="token punctuation">;</span>
+</span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>script</span><span class="token punctuation">></span></span>
 </code></pre>
 <p>刷新，应该看到四行源码，尚没有有色图形。用 JS 模板字符串的好处是能直接保留 GLSL 的换行；不要把开头的反引号和版本号之间隔出空白段。例中的 gl_Position 由顶点阶段写，vec4 的四项是上一章走过的裁剪坐标。此版本所有顶点都输出画面中心，所以稍后即使画三个，无面积的三角形仍不可见。我们把“文本能编译”和“几何有面积”当成两个独立观测量。</p>
 <h2 id="section-2">为什么要先创建对象，再提交源文本</h2>
 <p>有两类源码，同时可能有多个程序在初始化。假设只把整段文本放进一个全局变量，后一次写片元文本就会盖掉前一次顶点文本，驱动也无法知道应该检查 gl_Position 还是颜色输出。因此需要由 gl 分配独立身份，把阶段绑定到身份，同时留下每一份源码和诊断。这个身份就是 WebGLShader。下列代码加在上一个 script 的末尾、结束标签之前。常量 VERTEX_SHADER 来自 gl，表达阶段类别，不是 JavaScript 的文件扩展名。</p>
-<pre><code class="language-js">const vertex = gl.createShader(gl.VERTEX_SHADER);
-if (!vertex) throw new Error(&#39;不能创建顶点着色器对象&#39;);
-gl.shaderSource(vertex, vertexText);
-gl.compileShader(vertex);
-const compiled = gl.getShaderParameter(vertex, gl.COMPILE_STATUS);
-const message = gl.getShaderInfoLog(vertex) || &#39;&#39;;
-log.textContent = &#39;顶点阶段 &#39; + (compiled ? &#39;通过&#39; : &#39;失败&#39;) + &#39;\n&#39; + message;
+<pre><code class="language-js"><span class="token keyword">const</span> vertex <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createShader</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">VERTEX_SHADER</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>vertex<span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span><span class="token string">'不能创建顶点着色器对象'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">shaderSource</span><span class="token punctuation">(</span>vertex<span class="token punctuation">,</span> vertexText<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">compileShader</span><span class="token punctuation">(</span>vertex<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> compiled <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getShaderParameter</span><span class="token punctuation">(</span>vertex<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">COMPILE_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> message <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getShaderInfoLog</span><span class="token punctuation">(</span>vertex<span class="token punctuation">)</span> <span class="token operator">||</span> <span class="token string">''</span><span class="token punctuation">;</span>
+log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'顶点阶段 '</span> <span class="token operator">+</span> <span class="token punctuation">(</span>compiled <span class="token operator">?</span> <span class="token string">'通过'</span> <span class="token operator">:</span> <span class="token string">'失败'</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">'\n'</span> <span class="token operator">+</span> message<span class="token punctuation">;</span>
 </code></pre>
 <p>逐句推理。第一句只得到一个空对象；创建资源时可失败，因此明确检查。第二句把完整源文本交给这个对象，来源可以是反引号、构建工具拼接结果，或者用 fetch 读来的文件内容，接口最终只接收字符串。第三句要求驱动编译<strong>这个对象现有的源文本</strong>。第四句问的是这个对象的“上次编译是否成功”。第五句读同一对象的日志。日志可能带警告，也可能为空，请以 COMPILE_STATUS 而不是日志长度作判断。最后改变页面的是 log.textContent，编译本身不会更新 canvas。</p>
 <p>关掉页面两分钟，再想想：如果产品只是在换一艘船顶点的位置，是否要走这五句？位置作为独立的数据交给既有程序时不需要。若真的要把顶点算法改成另一套公式，驱动才需要一份新的可执行阶段或已预编译好的另一程序。这是选择编译操作的触发条件；颜色滑块反复编译只是本课刻意做的显微镜。回看完成实验，拖动时它把红分量变成了源码里的新字面值，故意选择了较重的路径。</p>
 <h2 id="section-3">两种语言和两个阶段</h2>
 <p>HTML 的 script 标签中运行的是 JavaScript。反引号里的多行 GLSL 对 JavaScript 而言只是字符串，写错分号也不会触发 JavaScript 的语法错误。调用 WebGL 接口后，图形实现才有机会报告它能否编译。每个着色器对象在创建时便指定一个阶段。顶点着色器计算 gl_Position，片元着色器计算输出颜色。两个阶段各有自己的 main 入口。WebGL2 实验统一使用 GLSL ES 3.00。</p>
 <figure><a href="../figures/03-sources.svg"><img loading="lazy" src="../figures/03-sources.svg" alt="源码从字符串进入指定阶段的编译器"></a><figcaption>源码从字符串进入指定阶段的编译器</figcaption></figure>
-<pre><code class="language-glsl">#version 300 es
-precision highp float;
-out vec4 outColor;
-void main() {
-  outColor = vec4(0.20, 0.85, 0.80, 1.0);
-}
+<pre><code class="language-glsl"><span class="token macro property"><span class="token directive-hash">#</span><span class="token directive keyword">version</span> <span class="token expression"><span class="token number">300</span> es</span></span>
+<span class="token keyword">precision</span> <span class="token keyword">highp</span> <span class="token keyword">float</span><span class="token punctuation">;</span>
+<span class="token keyword">out</span> <span class="token keyword">vec4</span> outColor<span class="token punctuation">;</span>
+<span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  outColor <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span><span class="token number">0.20</span><span class="token punctuation">,</span> <span class="token number">0.85</span><span class="token punctuation">,</span> <span class="token number">0.80</span><span class="token punctuation">,</span> <span class="token number">1.0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>把版本指令放在字符串的第一行，避免拼接模板时在前面加上其他指令。precision 为片元阶段的浮点类型指定默认精度；本书使用 highp。out 声明此阶段的输出变量，vec4 的四个槽依次填红、绿、蓝和透明度。输出变量名可自行取，赋值时要与声明一致。若只改第一个分量，轮廓不动，颜色的红色分量改变。编译器只看类型和语法等约束，并不知道你期待一艘青色的船。</p>
 <h2 id="section-4">对照两种容易混淆的失败</h2>
@@ -52,75 +54,75 @@ void main() {
 <p>再做一次可恢复的试验：在编译成功后，调用 <code>gl.shaderSource(vertex, &#39;this is deliberately invalid&#39;);</code>，随后立即查 <code>gl.getShaderSource(vertex)</code>。得到的是刚替换的字符串，说明这个调用负责保存源文本。接着显式调用 compileShader 并重新查 COMPILE_STATUS，才得到对这份新文本的失败诊断。保存工作文件时恢复原有流程，避免把故障实验变成下一步的隐藏前提。</p>
 <h2 id="section-5">把阶段、行号和实际源文本捆在一起</h2>
 <p>当系统只有四行代码，读一次日志就能定位。想象下一关有五种船体材质，驱动只报 <code>0:6</code>，页面却有十段 GLSL。单纯 console.log(message) 无法说明是哪段文本。写一个可复用的编译函数，让失败信息同时说明阶段、实际提交内容以及行号。回到能显示“顶点阶段通过”的 03-work.html，删掉刚才刻意注入错误文本的几行。将原先从 <code>const vertex =</code> 至 log.textContent 的部分整体替换为下面代码。阶段参数依然来自 gl；label 从调用方传入，只供人读。</p>
-<pre><code class="language-js">function buildShader(stage, text, label) {
-  const shader = gl.createShader(stage);
-  if (shader === null) throw new Error(label + &#39;：无法创建对象&#39;);
-  gl.shaderSource(shader, text);
-  gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    return shader;
-  }
-  const diagnostic = gl.getShaderInfoLog(shader) || &#39;没有诊断文本&#39;;
-  const lines = text.split(&#39;\n&#39;).map((line, i) =&gt; (i + 1) + &#39; | &#39; + line);
-  gl.deleteShader(shader);
-  throw new Error([label, diagnostic, ...lines].join(&#39;\n&#39;));
-}
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">buildShader</span><span class="token punctuation">(</span><span class="token parameter">stage<span class="token punctuation">,</span> text<span class="token punctuation">,</span> label</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> shader <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createShader</span><span class="token punctuation">(</span>stage<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>shader <span class="token operator">===</span> <span class="token keyword">null</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span>label <span class="token operator">+</span> <span class="token string">'：无法创建对象'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">shaderSource</span><span class="token punctuation">(</span>shader<span class="token punctuation">,</span> text<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">compileShader</span><span class="token punctuation">(</span>shader<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token function">getShaderParameter</span><span class="token punctuation">(</span>shader<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">COMPILE_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> shader<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">const</span> diagnostic <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getShaderInfoLog</span><span class="token punctuation">(</span>shader<span class="token punctuation">)</span> <span class="token operator">||</span> <span class="token string">'没有诊断文本'</span><span class="token punctuation">;</span>
+  <span class="token keyword">const</span> lines <span class="token operator">=</span> text<span class="token punctuation">.</span><span class="token function">split</span><span class="token punctuation">(</span><span class="token string">'\n'</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">map</span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token parameter">line<span class="token punctuation">,</span> i</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token punctuation">(</span>i <span class="token operator">+</span> <span class="token number">1</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">' | '</span> <span class="token operator">+</span> line<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">deleteShader</span><span class="token punctuation">(</span>shader<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span><span class="token punctuation">[</span>label<span class="token punctuation">,</span> diagnostic<span class="token punctuation">,</span> <span class="token operator">...</span>lines<span class="token punctuation">]</span><span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token string">'\n'</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 
-try {
-  const vs = buildShader(gl.VERTEX_SHADER, vertexText, &#39;船体位置&#39;);
-  log.textContent = &#39;船体位置：已编译&#39;;
-  gl.deleteShader(vs);
-} catch (error) {
-  log.textContent = error.message;
-}
+<span class="token keyword">try</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> vs <span class="token operator">=</span> <span class="token function">buildShader</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">VERTEX_SHADER</span><span class="token punctuation">,</span> vertexText<span class="token punctuation">,</span> <span class="token string">'船体位置'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'船体位置：已编译'</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">deleteShader</span><span class="token punctuation">(</span>vs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span> <span class="token keyword">catch</span> <span class="token punctuation">(</span>error<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> error<span class="token punctuation">.</span>message<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>删除成功的 vs 是因为当前版本只是测编译，没有下一位调用者要使用它；接下来要链接时，就把删除动作移到挂接并链接之后。WebGL 的对象由上下文管理，在 JavaScript 中清掉一个局部变量不等于立刻释放底层资源。失败路径先复制日志、再删除对象、最后抛出 JavaScript 错误，调用方才能把诊断显示到页面同时避免泄漏。成功路径把对象交回去，谁负责最终释放变得明确。先人为漏一个分号，验证带行号的回执能还原实际字符串，再恢复。</p>
 <figure><a href="../figures/03-log.svg"><img loading="lazy" src="../figures/03-log.svg" alt="缺分号与下一行的报错位置"></a><figcaption>缺分号与下一行的报错位置</figcaption></figure>
 <p><strong>不看刚写的函数。</strong> 有人发送一份“正常”，含义是 HTTP 请求拿到 200；画面没出现。你还缺什么证据才能说“顶点源码语法正确”？你需要把请求体作为指定阶段的输入、实际编译、查该对象状态。HTTP 状态只验证传输；用一个有效的 HTML 错误页作 GLSL 输入，网络层同样可能是 200，第一行尖括号却必然过不了着色器编译。这种题应先识别缺哪一层的证据，再选择查询函数。</p>
 <h2 id="section-6">第二个阶段怎样接到第一束可见光</h2>
 <p>片元阶段处理覆盖处的颜色，它没有顶点阶段的 gl_Position 输出义务，而且浮点运算需要适当的精度声明。给 buildShader 同一段 vertexText、却选择 FRAGMENT_SHADER，编译器就会按错误阶段解释内置变量。因此为不同阶段分别写源码，而不复用语义不合的文本。先把最初的 vertexText 整个换成下面这个版本。它对输入序号做三个具体分支，输出三个不同位置，不再把三点挤到中央。</p>
-<pre><code class="language-js">const vertexText = `#version 300 es
+<pre><code class="language-js"><span class="token keyword">const</span> vertexText <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 void main() {
   vec2 p = vec2(-0.65, -0.55);
   if (gl_VertexID == 1) p = vec2(0.65, -0.55);
   if (gl_VertexID == 2) p = vec2(0.0, 0.70);
   gl_Position = vec4(p, 0.0, 1.0);
-}`;
-const fragmentText = `#version 300 es
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> fragmentText <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 precision highp float;
 out vec4 outColor;
 void main() {
   outColor = vec4(0.85, 0.45, 0.15, 1.0);
-}`;
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
 </code></pre>
 <p>顶点阶段两次 if 不会让所有顶点合在同一个位置：每次调用都有独立的 p，编号 0 的默认值保持，1、2 才分别进入对应分支。片元中的 out 声明颜色出口，RGB 大致对应 217、115、38 的八位颜色。透明度选 1，让第一章的 CSS 背景不参与观察。两个源字符串的作用域仍在 JavaScript 中，并没有一个能“直接执行”的 <code>vertexText()</code>。</p>
 <p>初次编译完两个阶段，只知道各自成立。要看到图，还缺三件事：让系统把这<strong>一对</strong>阶段组装成一条流程、把这条流程选为当前、说明需要哪几个顶点。下面作为本章可运行的末段，将上一个 try/catch <strong>整体替换</strong>；下一章会拆开每个选择的意义。这里程序和着色器的生命周期只覆盖一帧，故意在最后都释放，便于反复刷新和改造。设 canvas 的默认缓冲尺寸为 HTML 指定的 320 × 180，不需借用实验内的全局 program。</p>
-<pre><code class="language-js">let vs, fs, program;
-try {
-  vs = buildShader(gl.VERTEX_SHADER, vertexText, &#39;船体位置&#39;);
-  fs = buildShader(gl.FRAGMENT_SHADER, fragmentText, &#39;船体颜色&#39;);
-  program = gl.createProgram();
-  if (!program) throw new Error(&#39;无法创建程序对象&#39;);
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(&#39;链接失败\n&#39; + gl.getProgramInfoLog(program));
-  }
-  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-  gl.clearColor(0.04, 0.09, 0.15, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.useProgram(program);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  log.textContent = &#39;顶点通过；片元通过；链接通过；已发出 3 顶点绘制&#39;;
-} catch (error) {
-  log.textContent = error.message;
-} finally {
-  gl.useProgram(null);
-  if (program) gl.deleteProgram(program);
-  if (vs) gl.deleteShader(vs);
-  if (fs) gl.deleteShader(fs);
-}
+<pre><code class="language-js"><span class="token keyword">let</span> vs<span class="token punctuation">,</span> fs<span class="token punctuation">,</span> program<span class="token punctuation">;</span>
+<span class="token keyword">try</span> <span class="token punctuation">{</span>
+  vs <span class="token operator">=</span> <span class="token function">buildShader</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">VERTEX_SHADER</span><span class="token punctuation">,</span> vertexText<span class="token punctuation">,</span> <span class="token string">'船体位置'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  fs <span class="token operator">=</span> <span class="token function">buildShader</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">FRAGMENT_SHADER</span><span class="token punctuation">,</span> fragmentText<span class="token punctuation">,</span> <span class="token string">'船体颜色'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  program <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createProgram</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>program<span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span><span class="token string">'无法创建程序对象'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> vs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> fs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">linkProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>gl<span class="token punctuation">.</span><span class="token function">getProgramParameter</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">LINK_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span><span class="token string">'链接失败\n'</span> <span class="token operator">+</span> gl<span class="token punctuation">.</span><span class="token function">getProgramInfoLog</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  gl<span class="token punctuation">.</span><span class="token function">viewport</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span>drawingBufferWidth<span class="token punctuation">,</span> gl<span class="token punctuation">.</span>drawingBufferHeight<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clearColor</span><span class="token punctuation">(</span><span class="token number">0.04</span><span class="token punctuation">,</span> <span class="token number">0.09</span><span class="token punctuation">,</span> <span class="token number">0.15</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">clear</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">COLOR_BUFFER_BIT</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'顶点通过；片元通过；链接通过；已发出 3 顶点绘制'</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span> <span class="token keyword">catch</span> <span class="token punctuation">(</span>error<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> error<span class="token punctuation">.</span>message<span class="token punctuation">;</span>
+<span class="token punctuation">}</span> <span class="token keyword">finally</span> <span class="token punctuation">{</span>
+  gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span><span class="token keyword">null</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>program<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">deleteProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>vs<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">deleteShader</span><span class="token punctuation">(</span>vs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>fs<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">deleteShader</span><span class="token punctuation">(</span>fs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>最后的解绑和删除发生在发出 draw 之后，不会撤销已经提交的那次绘制。现在应看到橙色三角形，这才是本练习的首个几何输出。只有文字、没有图时，将清背景代码暂时移到 try 之前：若背景能变且回执明确写着“船体颜色”失败，就不用改 viewport。若两阶段通过而链接失败，诊断对象已从 shader 换成 program，应该检查它们之间的组合，下章会故意制造这个情形。</p>
 <h2 id="section-7">从完成版读出一次输入事件的时间线</h2>
@@ -206,4 +208,4 @@ try {
 </tr>
 </tbody></table>
 </details>
-</article><div class="pager"><a href="02.html">← 02　一个三角形经过哪些坐标</a><a href="04.html">04　链接程序并发出绘制命令 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>
+</article><div class="pager"><a href="02.html">← 02　一个三角形经过哪些坐标</a><a href="04.html">04　链接程序并发出绘制命令 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

@@ -3,3 +3,52 @@
 .inside-toc{margin:24px 0;border:1px solid var(--line);border-radius:5px;padding:8px 14px;background:#f2f5ed}.inside-toc summary,article details>summary{color:var(--teal);font-weight:650;cursor:pointer}.inside-toc ol{margin:9px 0;padding-left:24px}.inside-toc a{text-decoration:none}.inside-toc a:hover{text-decoration:underline}article h2[id]{scroll-margin-top:15px}article details{margin:12px 0;padding:9px 14px;border-left:3px solid var(--line)}article code{overflow-wrap:anywhere}
 /* Prose can include a full WebGL call even outside a code span. */
 article p, article li { overflow-wrap: anywhere; }
+
+/* The reader follows the OS until a reader chooses a theme. Lab colors are data. */
+.reader {
+  color-scheme: light dark;
+  --paper: light-dark(#fcfbf6, #14201e);
+  --ink: light-dark(#202d2c, #e0ebe6);
+  --muted: light-dark(#516963, #adc2b8);
+  --teal: light-dark(#005d55, #88ddd0);
+  --line: light-dark(#c9d7cf, #41534c);
+  --leaf: light-dark(#e5eee7, #24352e);
+  --panel: light-dark(#f2f5ed, #1b2d27);
+}
+.reader[data-theme="light"] { color-scheme: light; }
+.reader[data-theme="dark"] { color-scheme: dark; }
+.reader .bar, .reader th, .reader code { background: var(--leaf); }
+.reader pre code { background: transparent; }
+.reader strong, .reader aside a { color: var(--ink); }
+.reader .num { color: var(--muted); }
+.reader .inside-toc, .reader aside a[aria-current] { background: var(--panel); }
+.reader .button { color: var(--paper); }
+.reader .button:hover { background: var(--ink); color: var(--paper); }
+.reader a:hover { color: light-dark(#924013, #ffc190); }
+.reader .bar .refs { align-items: center; flex-wrap: wrap; }
+.reader select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.reader .book-sections { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
+.reader .outline a { border-left: 2px solid transparent; }
+.reader .outline a:hover, .reader .outline a:focus-visible { border-color: var(--teal); }
+.reader .mobile-outline { display: none; }
+@media (max-width: 820px) {
+  .reader .mobile-outline { display: block; }
+  .reader .bar > div { flex-wrap: wrap; gap: 3px 16px; }
+  .reader .bar .refs { gap: 5px 13px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .reader { scroll-behavior: auto; } }
+@media print { html.reader { color-scheme: light; } }
+/* Code panels keep a dark background in both reading themes. */
+.reader pre .comment, .reader pre .prolog, .reader pre .doctype { color: #a8c0b5; }
+.reader pre .keyword, .reader pre .tag, .reader pre .atrule { color: #e7b4ff; }
+.reader pre .string, .reader pre .attr-value, .reader pre .char { color: #b5dea1; }
+.reader pre .number, .reader pre .boolean, .reader pre .constant { color: #ffc795; }
+.reader pre .function, .reader pre .class-name, .reader pre .builtin { color: #94d9ff; }
+.reader pre .operator, .reader pre .attr-name, .reader pre .macro { color: #f0da93; }

@@ -1,43 +1,45 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>07　插值与 uniform：两艘船共用一个程序</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details open><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a aria-current="page" href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/07/start.html">打开动手起始页</a><a href="../labs/07/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="07.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>07　插值与 uniform：两艘船共用一个程序</h1>
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>07　插值与 uniform：两艘船共用一个程序</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">工作台：把一个固定三角形变成可着色的两艘船</a><a href="#section-2">项目迁移：一组地图三角标的选中态与热度图</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details open><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a aria-current="page" href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/07/start.html">打开动手起始页</a><a href="../labs/07/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="07.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>07　插值与 uniform：两艘船共用一个程序</h1>
 <p><a href="../labs/07/index.html">观察双船完成版</a>，拖动滑块，暖色船左右移动，冷色船留在原地。两艘船共用相同的三个局部顶点、同一个 VAO 和同一个程序。要读懂画面，需要分清两种变化：同一艘船内部各像素颜色不同，两艘船的整体位置和色调也不同。前者从顶点插值而来，后者由每次绘制提供的 uniform 决定。</p>
-<details class="inside-toc"><summary>本章小节（3）</summary><ol><li><a href="#section-1">工作台：把一个固定三角形变成可着色的两艘船</a></li><li><a href="#section-2">项目迁移：一组地图三角标的选中态与热度图</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：把一个固定三角形变成可着色的两艘船</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（3）</summary><ol><li><a href="#section-1">工作台：把一个固定三角形变成可着色的两艘船</a></li><li><a href="#section-2">项目迁移：一组地图三角标的选中态与热度图</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：把一个固定三角形变成可着色的两艘船</h2>
 <p>从<a href="../labs/07/start.html">只有一个橙色三角形的起始页</a>开始。把 start.html 复制为同目录的 practice.html，通过与原书相同的本地 HTTP 服务访问。正文中标为“替换”的片段放在 practice.html；每完成一小步就保存刷新。页面上有三个已写好的函数：makeProgram 接受两个完整 GLSL 字符串；attribute 把一个紧密排列的数组接到一个属性槽；begin 设置整画布 viewport 并清除上帧。后面几步只改“本章动手区”。编译失败时浏览器控制台会直接报出驱动提供的行号与错误。</p>
 <h3>第一步：把“颜色属于谁”变成一个可测的问题</h3>
 <p>先把起始页片元着色器的 <code>vec4(1.,.55,.15,1.)</code> 改成 <code>vec4(0.,1.,0.,1.)</code>。刷新后整个三角形变绿。为什么某一个角不能保持橙色？现在每次执行片元程序，无论正在处理哪个位置，都执行同一个常量表达式。CPU 即使知道三个角的颜色，只要没有把数据送入管线，它就不可能出现在图中。你也可以为每个顶点算出颜色，却忘了把它作为跨阶段的输出传下去，效果仍然一样。</p>
 <p>用三张小纸条代表三个顶点，分别写上 A=(1,0,0)、B=(0,1,0)、C=(0,0,1)。每张纸条随自己的顶点进入一次计算，正适合属性。再写一张单独的纸条“整艘船向右移 0.2”，它与三个顶点都有关，但一次绘制只需要一份，这适合 uniform。还剩第三种数：“当前片元到底有多靠近 A？”这是定好三角形和采样位置之后才知道的量，不必让 JS 按像素填表，光栅化阶段会根据位置插值出各顶点的贡献。后面遇到速度、法线或 UV 也可以先问这个归属问题。</p>
 <h3>第二步：给每个角接一份颜色</h3>
 <p>在起始页创建 vao 并绑定、设置位置的下一行增加独立颜色缓冲。保留原来的位置数据和 draw。分别替换完整的 vertex、fragment 两个字符串。要让颜色从每个角进入三角形内部，顶点程序必须输出它，片元程序也必须声明接收同一名称和类型的数据。下面同名 vColor 的两端分别用 out 和 in 标明方向。两个字符串的第一行仍是版本指令。</p>
-<pre><code class="language-js">// 跟在 attribute(0, ..., 2) 后面
-attribute(1, [
-  1, 0, 0,  // A 对应左下
-  0, 1, 0,  // B 对应右下
-  0, 0, 1,  // C 对应上方
-], 3);
+<pre><code class="language-js"><span class="token comment">// 跟在 attribute(0, ..., 2) 后面</span>
+<span class="token function">attribute</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token punctuation">[</span>
+  <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span>  <span class="token comment">// A 对应左下</span>
+  <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span>  <span class="token comment">// B 对应右下</span>
+  <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span>  <span class="token comment">// C 对应上方</span>
+<span class="token punctuation">]</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
-<pre><code class="language-glsl">#version 300 es
-layout(location=0) in vec2 position;
-layout(location=1) in vec3 cornerColor;
-out vec3 vColor;
-void main() {
-  vColor = cornerColor;
-  gl_Position = vec4(position, 0., 1.);
-}
+<pre><code class="language-glsl"><span class="token macro property"><span class="token directive-hash">#</span><span class="token directive keyword">version</span> <span class="token expression"><span class="token number">300</span> es</span></span>
+<span class="token keyword">layout</span><span class="token punctuation">(</span>location<span class="token operator">=</span><span class="token number">0</span><span class="token punctuation">)</span> <span class="token keyword">in</span> <span class="token keyword">vec2</span> position<span class="token punctuation">;</span>
+<span class="token keyword">layout</span><span class="token punctuation">(</span>location<span class="token operator">=</span><span class="token number">1</span><span class="token punctuation">)</span> <span class="token keyword">in</span> <span class="token keyword">vec3</span> cornerColor<span class="token punctuation">;</span>
+<span class="token keyword">out</span> <span class="token keyword">vec3</span> vColor<span class="token punctuation">;</span>
+<span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  vColor <span class="token operator">=</span> cornerColor<span class="token punctuation">;</span>
+  gl_Position <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span>position<span class="token punctuation">,</span> <span class="token number">0.</span><span class="token punctuation">,</span> <span class="token number">1.</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
-<pre><code class="language-glsl">#version 300 es
-precision highp float;
-in vec3 vColor;
-out vec4 color;
-void main() {
-  color = vec4(vColor, 1.);
-}
+<pre><code class="language-glsl"><span class="token macro property"><span class="token directive-hash">#</span><span class="token directive keyword">version</span> <span class="token expression"><span class="token number">300</span> es</span></span>
+<span class="token keyword">precision</span> <span class="token keyword">highp</span> <span class="token keyword">float</span><span class="token punctuation">;</span>
+<span class="token keyword">in</span> <span class="token keyword">vec3</span> vColor<span class="token punctuation">;</span>
+<span class="token keyword">out</span> <span class="token keyword">vec4</span> color<span class="token punctuation">;</span>
+<span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  color <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span>vColor<span class="token punctuation">,</span> <span class="token number">1.</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>刷新后看三个角附近，左下接近红、右下接近绿、顶部接近蓝。互换数组中的前两组三元数，只应交换两下角的颜色，边缘和顶点位置都不动。这个检验能分清“指针从哪个缓冲取数据”和“几何实际在哪里”。attribute 的 slot=1 对应 layout(location=1)，size=3 表示一条 vec3 记录含三个标量，绑定的数据共有九个 float。把 size 错写为 2 并不会直接造成编译错误；属性编号依然有效，但每次只取两项，缺少的 z 分量补零，随后顶点的起始位置也变了。纸上列出 (1,0)、(0,0)、(1,0)，便能预言此故障不会得到蓝角。</p>
 <p>书中的成品将位置和颜色交错放进同一个缓冲，这个分离版本故意使两路数据的数据源更容易检查。二者的顶点着色器都按位置槽和颜色槽取数。实战选择交错还是分离还取决于更新粒度：若每帧只改颜色而几何固定，分离后更新整段颜色就不必跳过每条记录的位置字节。仅仅因为属性之间分成两个 buffer，不会自动产生两次 draw。</p>
 <h3>第三步：用一次实际读数校验插值</h3>
 <p>起始页缓冲固定为 640 × 320。把片元中心对应的几何问题反过来做。三个位置 A=(−0.6,−0.5)、B=(0.6,−0.5)、C=(0,0.65)。选 P=0.25A+0.25B+0.50C，逐分量计算 P.x=0，P.y=0.075。NDC 到窗口是先加 1，再乘一半的宽或高，于是 P 落在窗口 (320,172)。实际读取的是某个格子的中心，索引 (320,172) 的采样位置为 (320.5,172.5)，略微偏右偏上。保留 draw，把它下一行起始页原有的状态文字赋值整行替换成下面的探针。若把探针插在 draw 与旧状态文字之间，取样虽成功，读数也会在同一轮脚本里被旧文字覆盖。</p>
-<pre><code class="language-js">const sample = new Uint8Array(4);
-gl.readPixels(320, 172, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample);
-statusLine.textContent = &#39;内部样本 RGBA = &#39; + [...sample].join(&#39;, &#39;);
+<pre><code class="language-js"><span class="token keyword">const</span> sample <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span><span class="token number">320</span><span class="token punctuation">,</span> <span class="token number">172</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> sample<span class="token punctuation">)</span><span class="token punctuation">;</span>
+statusLine<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'内部样本 RGBA = '</span> <span class="token operator">+</span> <span class="token punctuation">[</span><span class="token operator">...</span>sample<span class="token punctuation">]</span><span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token string">', '</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>预期值约为 (64,64,128,255)，允许一两个单位的差异。三组颜色恰好就是三条 RGB 坐标轴，插出的颜色等于三个权重。移动采样点到 A、B 连线中部附近，蓝分量会变小，两下角贡献接近相等。注意三角形的边是基本图元的边界，若把点恰好放到边上，像素覆盖规则可能使它落进背景。把目标点向三角形内部移动一两格更容易检验预期。要采样当前帧，请保留“画完立刻读”的顺序；把探针写在之后的随意一个异步回调中，默认画布可能已交给页面合成。</p>
 <figure><a href="../figures/07-weights.svg"><img loading="lazy" src="../figures/07-weights.svg" alt="三角形重心的 RGB 插值例子"></a><figcaption>三角形重心的 RGB 插值例子</figcaption></figure>
@@ -46,33 +48,33 @@ statusLine.textContent = &#39;内部样本 RGBA = &#39; + [...sample].join(&#39;
 <h3>第四步：从同一组三个角画出两个位置</h3>
 <p>把两下角横坐标由 ±0.6 缩成 ±0.19，避免两次 draw 的三角形大面积重叠；纵坐标上下端改为 −0.32、0.41。把顶点着色器主函数之外增加 <code>uniform float uX;</code>，gl_Position 改为 <code>vec4(position + vec2(uX,0.),0.,1.)</code>。片元着色器主函数之外增加 <code>uniform vec3 uTint;</code>，输出改为 <code>vec4(vColor * uTint,1.)</code>。在两个程序字符串各自的作用域里声明，JS 不需要也不能读写 GLSL 的局部变量。</p>
 <p>用下面一段替换原有的 begin、draw 和读回探针。第一次调用 draw 时只读取当时的状态。随后改 uX 并不会让已经画出的左船像 DOM 元素那样自动移动；窗口中保留下的是这一帧写入的像素。第二次调用重新驱动相同的三个顶点。最后试着把 begin 放到第二次 draw 前，你就会找到左船消失的另一种原因：中间把第一遍的像素清掉了。</p>
-<pre><code class="language-js">const offsetAt = gl.getUniformLocation(program, &#39;uX&#39;);
-const tintAt = gl.getUniformLocation(program, &#39;uTint&#39;);
-if (offsetAt === null || tintAt === null) throw Error(&#39;检查 uniform 声明和拼写&#39;);
-function drawShip(offset, red, green, blue) {
-  gl.uniform1f(offsetAt, offset);
-  gl.uniform3f(tintAt, red, green, blue);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-function paint(leftX) {
-  begin();
-  gl.useProgram(program);
-  gl.bindVertexArray(vao);
-  drawShip(leftX, 1, .65, .65);
-  drawShip(.42, .65, .85, 1);
-}
-paint(-.40);
+<pre><code class="language-js"><span class="token keyword">const</span> offsetAt <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getUniformLocation</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> <span class="token string">'uX'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> tintAt <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getUniformLocation</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> <span class="token string">'uTint'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span>offsetAt <span class="token operator">===</span> <span class="token keyword">null</span> <span class="token operator">||</span> tintAt <span class="token operator">===</span> <span class="token keyword">null</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token function">Error</span><span class="token punctuation">(</span><span class="token string">'检查 uniform 声明和拼写'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">function</span> <span class="token function">drawShip</span><span class="token punctuation">(</span><span class="token parameter">offset<span class="token punctuation">,</span> red<span class="token punctuation">,</span> green<span class="token punctuation">,</span> blue</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  gl<span class="token punctuation">.</span><span class="token function">uniform1f</span><span class="token punctuation">(</span>offsetAt<span class="token punctuation">,</span> offset<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">uniform3f</span><span class="token punctuation">(</span>tintAt<span class="token punctuation">,</span> red<span class="token punctuation">,</span> green<span class="token punctuation">,</span> blue<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">function</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token parameter">leftX</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token function">begin</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">bindVertexArray</span><span class="token punctuation">(</span>vao<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token function">drawShip</span><span class="token punctuation">(</span>leftX<span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">.65</span><span class="token punctuation">,</span> <span class="token number">.65</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token function">drawShip</span><span class="token punctuation">(</span><span class="token number">.42</span><span class="token punctuation">,</span> <span class="token number">.65</span><span class="token punctuation">,</span> <span class="token number">.85</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token function">paint</span><span class="token punctuation">(</span><span class="token operator">-</span><span class="token number">.40</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <figure><a href="../figures/07-draws.svg"><img loading="lazy" src="../figures/07-draws.svg" alt="两次 draw 之间改变绘制参数"></a><figcaption>两次 draw 之间改变绘制参数</figcaption></figure>
 <p>现在才把前一步的重心结果带入两次绘制：在成品的暖色船中，逐分量乘以 (1,.65,.65)，得到约 (.50,.347,.325)；偏移 −.40 则只作用于顶点位置，因此同一个局部船尖 (0,.41) 到达 (−.40,.41)。练习页用纯红绿蓝顶点，重心是各三分之一，两种页面的数值不要交叉比较。</p>
 <p>用下面的成对探针再核实一次。它们应放在同一帧的两次 drawShip 完成之后、下一次清屏之前；640×320 的练习页中，左船重心落在 x≈192、右船在 x≈454，二者 y 都约为 148。纯色三角的暖船重心约为 [85,55,55]，冷船约为 [55,72,85]。取到的中心与数学重心有半像素左右差异，允许相差两三个整数。若把本练习第二次 drawShip 的偏移也传 leftX，右侧这处会回到背景色，左侧会变为冷船色；这样可验证冷船实际覆盖的地点。</p>
-<pre><code class="language-js">function sampleCenter(x) {
-  const bytes = new Uint8Array(4);
-  gl.readPixels(x, 148, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-  return Array.from(bytes);
-}
-// 写在 paint 内两次绘制之后
-statusLine.textContent = JSON.stringify([sampleCenter(192), sampleCenter(454)]);
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">sampleCenter</span><span class="token punctuation">(</span><span class="token parameter">x</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> bytes <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span>x<span class="token punctuation">,</span> <span class="token number">148</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> bytes<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> Array<span class="token punctuation">.</span><span class="token function">from</span><span class="token punctuation">(</span>bytes<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token comment">// 写在 paint 内两次绘制之后</span>
+statusLine<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token constant">JSON</span><span class="token punctuation">.</span><span class="token function">stringify</span><span class="token punctuation">(</span><span class="token punctuation">[</span><span class="token function">sampleCenter</span><span class="token punctuation">(</span><span class="token number">192</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token function">sampleCenter</span><span class="token punctuation">(</span><span class="token number">454</span><span class="token punctuation">)</span><span class="token punctuation">]</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>让这份代码具备交互只差一个输入事件。在 canvas 后加一个 range 输入框，min 为 −0.7、max 为 0.5、step 为 0.01、value 为 −0.4、id 为 leftX。安装 <code>document.querySelector(&#39;#leftX&#39;).oninput = e =&gt; paint(Number(e.target.value))</code>。每次事件重新画整帧，三角形的本地位置属性保持原来的数据。不同于把整个可变数组重新上传，uniform 的这个更新只写一个浮点数。偏移可以进入着色器但不会更改 buffer 中的原始坐标，因此下次设回零，飞船能准确返回原位。</p>
 <h3>用一次 draw 的时间边界阅读 API</h3>
@@ -130,10 +132,10 @@ statusLine.textContent = JSON.stringify([sampleCenter(192), sampleCenter(454)]);
 <p>再试点 Q=(3,1)。公式给 λB=0.75、λC=0.5、λA=−0.25。负权重意味着这点在三角形外，光栅化不会为它产生三角形内部的颜色。射线命中算法和二维编辑器点选也可复用这份几何推理，但要选好边界规则和坐标空间。只要来到不同距离下的透视三角形，屏幕重心权重还需要结合各顶点的 w 才能得到属性的透视校正结果；能解释简单二维的推导，便知道哪一步在三维发生了变化。</p>
 <h3>属性值何时应该保持离散</h3>
 <p>假设每个三角形属于一个行政区，编号为 17 或 18。两个编号的平均值不表示“介于两个区之间的区”。这种值应对整个图元保持一致；为所有角存同一个标签是一种表达方式，在着色器接口上也可以显式要求不做平滑插值。GLSL ES 3.00 对传给片元阶段的整数输入要求 flat。下面的声明展示一对配套接口，顶点着色器从整数属性或明确的运算取得 regionId，片元着色器据此选择调色板。切勿把整数类型换成浮点、让它平滑插值，再依赖四舍五入搏概率。</p>
-<pre><code class="language-glsl">// 顶点着色器中
-flat out int regionId;
-// 片元着色器中与上面的声明对应
-// flat in int regionId;
+<pre><code class="language-glsl"><span class="token comment">// 顶点着色器中</span>
+<span class="token keyword">flat</span> <span class="token keyword">out</span> <span class="token keyword">int</span> regionId<span class="token punctuation">;</span>
+<span class="token comment">// 片元着色器中与上面的声明对应</span>
+<span class="token comment">// flat in int regionId;</span>
 </code></pre>
 <p>flat 意味着用图元指定顶点提供的值覆盖整个图元；若各角给了不同的离散标签，实际保留哪一项依赖所用图元的规定。制作资产时让同一图元所有角携带相同标签，数据就更容易验证。若沿共享顶点的两面属于不同标签，又希望每面稳定归类，要考虑复制顶点、拆分绘制或者另行设计每图元数据源。下一章会具体说明“共享一个位置为何不一定能共享它的全部属性”。这类离散值与温度的区别在于数据意义：一个连续强度适合插值，一个身份标识通常不适合。</p>
 <h3>独立排障：同一个程序切回来时错色</h3>
@@ -313,4 +315,4 @@ flat out int regionId;
 </tr>
 </tbody></table>
 </details>
-</article><div class="pager"><a href="06.html">← 06　让 VAO 记住字节布局</a><a href="08.html">08　用四个顶点拼成一个矩形 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>
+</article><div class="pager"><a href="06.html">← 06　让 VAO 记住字节布局</a><a href="08.html">08　用四个顶点拼成一个矩形 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

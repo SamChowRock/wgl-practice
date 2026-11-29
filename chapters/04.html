@@ -1,21 +1,23 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>04　链接程序并发出绘制命令</title><link rel="stylesheet" href="../book.css"><header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><div class="refs"><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a></div></div></header><div class="layout"><aside aria-label="章节"><h2>全书目录</h2><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details open><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a aria-current="page" href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/04/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="04.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>04　链接程序并发出绘制命令</h1>
+<!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>04　链接程序并发出绘制命令</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css"></head><body>
+<header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
+<div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">两个通过测试的零件怎样装成一台可用机器</a><a href="#section-2">编译后的两个对象如何成为一个程序</a><a href="#section-3">带做一：让单个阶段都通过，故意让组合失败</a><a href="#section-4">一份编译结果能给两个组合使用吗？</a><a href="#section-5">带做二：保留两套程序，证明“链接成功”没有选中谁</a><a href="#section-6">此刻 GPU 从哪里取出三个顶点</a><a href="#section-7">带做三：从编号推导绘制范围</a><a href="#section-8">用一组可证伪的记录调试绘制</a><a href="#section-9">把一张绘制记录交给同事复核</a><a href="#section-10">对比一种真正的 API 错误</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details open><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a aria-current="page" href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details ><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a  href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/04/index.html">打开本章实验</a><a href="#api-appendix">本章 API 附录</a><a href="04.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>04　链接程序并发出绘制命令</h1>
 <p>两个阶段各自编译成功之后，图形系统还需要知道它们要一起工作。<a href="../labs/04/index.html">打开绘制命令实验</a>，把 count 从 3 拖到 2。背景正常、错误码仍为零，但三角形消失了。要区分这是程序损坏还是输入不足，需要能读出一次绘制调用的完整含义。</p>
-<details class="inside-toc"><summary>本章小节（11）</summary><ol><li><a href="#section-1">两个通过测试的零件怎样装成一台可用机器</a></li><li><a href="#section-2">编译后的两个对象如何成为一个程序</a></li><li><a href="#section-3">带做一：让单个阶段都通过，故意让组合失败</a></li><li><a href="#section-4">一份编译结果能给两个组合使用吗？</a></li><li><a href="#section-5">带做二：保留两套程序，证明“链接成功”没有选中谁</a></li><li><a href="#section-6">此刻 GPU 从哪里取出三个顶点</a></li><li><a href="#section-7">带做三：从编号推导绘制范围</a></li><li><a href="#section-8">用一组可证伪的记录调试绘制</a></li><li><a href="#section-9">把一张绘制记录交给同事复核</a></li><li><a href="#section-10">对比一种真正的 API 错误</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">两个通过测试的零件怎样装成一台可用机器</h2>
+<details class="inside-toc mobile-outline"><summary>本页目录（11）</summary><ol><li><a href="#section-1">两个通过测试的零件怎样装成一台可用机器</a></li><li><a href="#section-2">编译后的两个对象如何成为一个程序</a></li><li><a href="#section-3">带做一：让单个阶段都通过，故意让组合失败</a></li><li><a href="#section-4">一份编译结果能给两个组合使用吗？</a></li><li><a href="#section-5">带做二：保留两套程序，证明“链接成功”没有选中谁</a></li><li><a href="#section-6">此刻 GPU 从哪里取出三个顶点</a></li><li><a href="#section-7">带做三：从编号推导绘制范围</a></li><li><a href="#section-8">用一组可证伪的记录调试绘制</a></li><li><a href="#section-9">把一张绘制记录交给同事复核</a></li><li><a href="#section-10">对比一种真正的 API 错误</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">两个通过测试的零件怎样装成一台可用机器</h2>
 <p>上章解决的是“一份代码在某种阶段的语言规则下能否成立”。现在设想船体的顶点程序能输出一种颜色，海水的片元程序却想读取一对纹理坐标。这两个着色器各自都有合理用途，各自也都可能编译成功。把它们选成一对以后，链接才会检查这份搭配。设备必须知道这一次选哪两个、传递的数据两端是否一致，才能确定一条可执行路径。这个检查需要一个不同于单个着色器的对象保存结果。由于许多船体共用同一套算法，一旦检查成功，应用还需要能反复选择这个组合，而无需每绘制一条船就重新编译两个文件。带着这两个约束去做本节的三个检查点：<strong>形成组合、选择组合、给它一次有效的顶点范围</strong>。</p>
 <p>新建一个 <code>04-work.html</code>，复制 <a href="../labs/04/index.html">第四章实验</a> 的全部内容进去。先保留默认值打开页面。三角形的三个角分别为 (−.7,−.55)、(.65,−.55)、(0,.7)，清屏色深蓝，片元程序输出青色。滑块的最右位置是 3，页面应显示 first = 0、完整三角形 1 个、错误 0x0。记录这三个值。若启动就只有一块空白且没有文字，先看是否有上章提到的故障，即 JS 代码在筛选程序状态前已经抛错。不要在未知初态下同时改 shader、count 和 viewport。</p>
 <h2 id="section-2">编译后的两个对象如何成为一个程序</h2>
-<pre><code class="language-js">const program = gl.createProgram();
-gl.attachShader(program, vs);
-gl.attachShader(program, fs);
-gl.linkProgram(program);
-const linked = gl.getProgramParameter(program, gl.LINK_STATUS);
+<pre><code class="language-js"><span class="token keyword">const</span> program <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createProgram</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> vs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> fs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">linkProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> linked <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getProgramParameter</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">LINK_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>这里的 vs 和 fs 是同一上下文中已经编译成功的顶点和片元着色器。createProgram 创建空程序，attachShader 把每个阶段挂到这个程序上。linkProgram 才要求实现把它们组合成可用程序，例如检查片元阶段实际读取的输入是否能接上顶点阶段的输出。即使两个着色器没有语法错误，阶段间类型不匹配仍可能导致链接失败。链接诊断读 <code>gl.getProgramInfoLog(program)</code>，而编译诊断需要针对具体着色器查询。</p>
 <figure><a href="../figures/04-link.svg"><img loading="lazy" src="../figures/04-link.svg" alt="挂接、链接、选择程序的先后关系"></a><figcaption>挂接、链接、选择程序的先后关系</figcaption></figure>
 <p>链接成功以后，调用 <code>gl.useProgram(program)</code> 把这个程序设为当前上下文的绘制程序。它不会立即画东西。WebGL 大量 API 会读取已有状态；drawArrays 的参数表里没有 program，因为它使用上下文当前选中的程序。程序一经链接可用于多次绘制，无需为每个三角形重新编译。一个图形消失时，先看链接状态、当前程序和绘制参数各自是否成立，可以大幅缩小查错范围。</p>
 <h2 id="section-3">带做一：让单个阶段都通过，故意让组合失败</h2>
 <p>实验原始片元阶段只用常量颜色，无需从顶点阶段接收颜色。为了制造一项真正的接口约束，在副本中用以下两个字符串替换原有 vertexSource 和 fragmentSource。这次保留着色器编译函数，自己观察 makeProgram 内两次 compile 是否都返回。顶点用三个点形成有面积的三角形，同时给三个顶点各附上一种颜色。第七章再研究颜色如何在三角形内部变化；这里关注的是接口类型。</p>
-<pre><code class="language-js">const vertexSource = `#version 300 es
+<pre><code class="language-js"><span class="token keyword">const</span> vertexSource <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 out vec3 vInk;
 const vec2 corners[3] = vec2[3](
   vec2(-0.70,-0.55), vec2(0.65,-0.55), vec2(0.0,0.70)
@@ -25,66 +27,66 @@ void main() {
   vInk = vec3(float(gl_VertexID == 0),
               float(gl_VertexID == 1),
               float(gl_VertexID == 2));
-}`;
-const fragmentSource = `#version 300 es
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> fragmentSource <span class="token operator">=</span> <span class="token template-string"><span class="token template-punctuation string">`</span><span class="token string">#version 300 es
 precision highp float;
 in vec3 vInk;
 out vec4 outColor;
 void main() {
   outColor = vec4(vInk, 1.0);
-}`;
+}</span><span class="token template-punctuation string">`</span></span><span class="token punctuation">;</span>
 </code></pre>
 <p>刷新，初次输出是一块三个角各有颜色的三角形。vec3 接口的身份是名称 vInk 加类型，顶点声明 out 指出数据离开这个阶段，片元声明 in 指出它要读取上一阶段交来的数据。现在仅在片元里把 <code>in vec3 vInk</code> 换成 <code>in vec2 vInk</code>，同时把输出表达式改为 <code>vec4(vInk,0.0,1.0)</code>。两处必须一起改：如果不改构造函数，vec2 加一个标量只够三个分量，会在片元<strong>编译</strong>时就失败，而我们要观察的是更晚的链接阶段。</p>
 <p>保存并刷新。顶点按自己的 vec3 规则能编译，片元按自己的 vec2 规则也能编译，但是顶点交三项而片元要两项，且两端都实际使用这个量，驱动无法把它们连接为这一个程序。在 makeProgram 的 linkProgram 后面、检查状态之前，临时插入以下诊断。控制台可以显示三种不同的结果，link 的日志文字因驱动而异，诊断的价值在于能定位<strong>哪一步</strong>失败。</p>
-<pre><code class="language-js">console.table({
-  vertexCompiled: gl.getShaderParameter(vs, gl.COMPILE_STATUS),
-  fragmentCompiled: gl.getShaderParameter(fs, gl.COMPILE_STATUS),
-  programLinked: gl.getProgramParameter(program, gl.LINK_STATUS)
-});
-console.log(&#39;组合诊断&#39;, gl.getProgramInfoLog(program));
+<pre><code class="language-js">console<span class="token punctuation">.</span><span class="token function">table</span><span class="token punctuation">(</span><span class="token punctuation">{</span>
+  <span class="token literal-property property">vertexCompiled</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">getShaderParameter</span><span class="token punctuation">(</span>vs<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">COMPILE_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  <span class="token literal-property property">fragmentCompiled</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">getShaderParameter</span><span class="token punctuation">(</span>fs<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">COMPILE_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  <span class="token literal-property property">programLinked</span><span class="token operator">:</span> gl<span class="token punctuation">.</span><span class="token function">getProgramParameter</span><span class="token punctuation">(</span>program<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">LINK_STATUS</span><span class="token punctuation">)</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span><span class="token string">'组合诊断'</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token function">getProgramInfoLog</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>预期表格为 true、true、false。恢复双方 vec3，预期为 true、true、true，渐变三角形回来。若只用两个不同变量名但片元压根没有使用那个输入，编译器可能移除它，这样的实验无法稳定产生不匹配。故障设计里让 vInk 真正影响 outColor，避免用未生效的声明作证据。至此可以归纳选择查询目标的线索：单个对象的语法和阶段规则，有一个 shader 可查；两个阶段能否合作，只有 program 知道。</p>
 <h2 id="section-4">一份编译结果能给两个组合使用吗？</h2>
 <p>下面读 makeProgram 的已有实现，不向文件新增另一个 program。先标出每个对象的身份，再检验一个阶段能否复用于两份组合。createProgram 返回一个新身份，只有这个身份才有可查询的链接状态。此时即使两个 shader 都已经存在，程序仍不知道要用哪两个。attachShader 接受 program 和 shader，作用是把引用记录到所选 program 上，第二个参数不是源文本，也不是一个有关成功失败的布尔值。一个合法组合在 WebGL2 的这个例子里需要编译成功的一个顶点阶段和一个片元阶段。同一个成功编译的着色器可以参与不同 program 的组合；这一点允许以后让同一种几何搭配不同着色方式。</p>
 <p>当两个引用都挂好后，系统仍未检查双方接口。linkProgram 使用这个 program 此刻挂接的阶段进行链接，把结果写回 program。成功后才能让应用查询这个程序的有效输入位置并使用它绘图。失败时记录 program 日志并停止进入 draw；如果业务代码对失败仍然发起 useProgram，控制台产生的后续错误反而把原始原因淹没。编译与链接一般放在初始化或程序变体切换处。一次命中检测、一次移动、一帧重新绘制并不会自行改变这两个阶段的类型，通常都不触发重新链接。</p>
-<pre><code class="language-js">const combination = gl.createProgram();  // 独立结果容器
-gl.attachShader(combination, vs);         // 记录第一份引用
-gl.attachShader(combination, fs);         // 记录第二份引用
-gl.linkProgram(combination);             // 验证这份组合
-if (!gl.getProgramParameter(combination, gl.LINK_STATUS)) {
-  const text = gl.getProgramInfoLog(combination);
-  gl.deleteProgram(combination);
-  throw new Error(text || &#39;链接失败&#39;);
-}
+<pre><code class="language-js"><span class="token keyword">const</span> combination <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">createProgram</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>  <span class="token comment">// 独立结果容器</span>
+gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>combination<span class="token punctuation">,</span> vs<span class="token punctuation">)</span><span class="token punctuation">;</span>         <span class="token comment">// 记录第一份引用</span>
+gl<span class="token punctuation">.</span><span class="token function">attachShader</span><span class="token punctuation">(</span>combination<span class="token punctuation">,</span> fs<span class="token punctuation">)</span><span class="token punctuation">;</span>         <span class="token comment">// 记录第二份引用</span>
+gl<span class="token punctuation">.</span><span class="token function">linkProgram</span><span class="token punctuation">(</span>combination<span class="token punctuation">)</span><span class="token punctuation">;</span>             <span class="token comment">// 验证这份组合</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>gl<span class="token punctuation">.</span><span class="token function">getProgramParameter</span><span class="token punctuation">(</span>combination<span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">LINK_STATUS</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> text <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getProgramInfoLog</span><span class="token punctuation">(</span>combination<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  gl<span class="token punctuation">.</span><span class="token function">deleteProgram</span><span class="token punctuation">(</span>combination<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">Error</span><span class="token punctuation">(</span>text <span class="token operator">||</span> <span class="token string">'链接失败'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
 </code></pre>
 <p>这段只解释 makeProgram 的核心，不要把它在 return 后又粘贴执行。实际实验的 try/finally 负责不论成功失败都释放临时 shader 句柄，成功时则保留 program 给 render 使用。已链接程序可以继续执行，已挂接的 shader 调用 deleteShader 后会按引用关系延后释放。若真想在运行时热换一套代码，较容易维护的是另外构建新 program，确认成功后切换，再释放旧 program。这样半途写错一行 GLSL 时，旧画面仍有明确的可用版本，不必猜旧对象的重链接状态。</p>
 <p><strong>离开键盘复述。</strong> 现在桌上有五个都编译通过的 shader，你能说哪一个组合可以被画吗？还不能。选取一对兼容阶段形成程序并检查组合，才能回答。若一个做“移动船体”的按钮每次点击都重新链接相同的两个程序，这个动作也没有解决移动问题；你应寻求能改变位置输入或每次绘图参数的手段。把原因说出来，比背下四个方法的字母更能帮你在新场景里检索。</p>
 <h2 id="section-5">带做二：保留两套程序，证明“链接成功”没有选中谁</h2>
 <p>先恢复副本原始着色器，确认回到青色。紧接原本 <code>const program = makeProgram(...)</code> 之后添加以下两行。本例的 makeProgram 为每套组合分别编译相同的顶点文本，你将观察“两个组合怎样选择”；若想复用同一个已编译 shader 对象，则需要让程序构造函数接收已有对象再挂接。</p>
-<pre><code class="language-js">const warmSource = fragmentSource.replace(
-  &#39;0.20, 0.85, 0.80&#39;, &#39;1.0, 0.45, 0.12&#39;
-);
-const warmProgram = makeProgram(vertexSource, warmSource);
+<pre><code class="language-js"><span class="token keyword">const</span> warmSource <span class="token operator">=</span> fragmentSource<span class="token punctuation">.</span><span class="token function">replace</span><span class="token punctuation">(</span>
+  <span class="token string">'0.20, 0.85, 0.80'</span><span class="token punctuation">,</span> <span class="token string">'1.0, 0.45, 0.12'</span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> warmProgram <span class="token operator">=</span> <span class="token function">makeProgram</span><span class="token punctuation">(</span>vertexSource<span class="token punctuation">,</span> warmSource<span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>现在同时拥有青色和橙色两套成功链接的组合。若代码不改 render，刷新，仍然是青色。这说明“最近成功链接的程序”没有自动成为当前绘制目标。render 里的 useProgram 正在明确选择 program。临时将它改为 <code>gl.useProgram(broken ? null : warmProgram)</code>，刷新，现在同一批顶点变橙色。顶点数组、viewport 和 draw 的参数完全一致，这是把差异限制在片元算法的可靠实验。若画面不变，在控制台比较 warmSource 与 fragmentSource 是否不同，特别是 replace 的空格和原字符串是否完全一致。</p>
 <p>为什么 drawArrays 不直接接受 program 参数？WebGL 来自状态式绘制接口，一条命令通常需要许多共同状态：程序、顶点输入、视口、写入目标等。把状态放在上下文上，可以在绘制相似对象时重复使用。代价是从一行 draw 看不出它依赖了谁，在大型前端项目里很容易由先调用的渲染器改变后一个预期的状态。诊断时在 draw 前临时写 <code>console.log(gl.getParameter(gl.CURRENT_PROGRAM) === warmProgram)</code>，得到 true 只证明当前选择正确，仍然没有保证 count 足够或输出坐标可见。getParameter 这样的观测不必留在每帧热路径。</p>
 <p>接着用两套程序做分屏。在副本中把 render 从 <code>gl.useProgram(...)</code> 到报告错误的最后一行替换为下面片段。viewport 由第一章解释，左半和右半各用一份。clearFrame 在进入这段前只清一次，不能每画完左边再清整个缓冲区。broken 勾选时仅第二次漏选程序，留意得到的是两边同色还是右边消失。</p>
-<pre><code class="language-js">const w = gl.drawingBufferWidth;
-const h = gl.drawingBufferHeight;
-const half = Math.floor(w / 2);
-gl.viewport(0, 0, half, h);
-gl.useProgram(program);
-gl.drawArrays(gl.TRIANGLES, 0, value);
+<pre><code class="language-js"><span class="token keyword">const</span> w <span class="token operator">=</span> gl<span class="token punctuation">.</span>drawingBufferWidth<span class="token punctuation">;</span>
+<span class="token keyword">const</span> h <span class="token operator">=</span> gl<span class="token punctuation">.</span>drawingBufferHeight<span class="token punctuation">;</span>
+<span class="token keyword">const</span> half <span class="token operator">=</span> Math<span class="token punctuation">.</span><span class="token function">floor</span><span class="token punctuation">(</span>w <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">viewport</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> half<span class="token punctuation">,</span> h<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> value<span class="token punctuation">)</span><span class="token punctuation">;</span>
 
-gl.viewport(half, 0, w - half, h);
-if (!broken) gl.useProgram(warmProgram);
-gl.drawArrays(gl.TRIANGLES, 0, value);
-report.textContent = broken ? &#39;右侧沿用了左侧程序&#39; : &#39;左青，右橙&#39;;
+gl<span class="token punctuation">.</span><span class="token function">viewport</span><span class="token punctuation">(</span>half<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> w <span class="token operator">-</span> half<span class="token punctuation">,</span> h<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>broken<span class="token punctuation">)</span> gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>warmProgram<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> value<span class="token punctuation">)</span><span class="token punctuation">;</span>
+report<span class="token punctuation">.</span>textContent <span class="token operator">=</span> broken <span class="token operator">?</span> <span class="token string">'右侧沿用了左侧程序'</span> <span class="token operator">:</span> <span class="token string">'左青，右橙'</span><span class="token punctuation">;</span>
 </code></pre>
 <p>正常时两边形状相同、颜色不同。勾选后两边都青色，因为上下文仍然记着第一次绘制设置的 program。<strong>漏选</strong>和<strong>清空选择</strong>意义不同。原始实验特意用 useProgram(null) 清空选择，因此触发 INVALID_OPERATION；这段分屏代码只是没有改选择，之前的程序有效，所以不会有这条错误。两者都常被描述成“忘了设程序”，实际排查时一个要查错误，另一个要查<strong>画得像谁</strong>。如果第二次绘制覆盖同一个 viewport，看起来还会像只有一个三角形；分开视口把绘制顺序变成了肉眼可核对的证据。</p>
 <h2 id="section-6">此刻 GPU 从哪里取出三个顶点</h2>
-<pre><code class="language-js">gl.useProgram(program);
-gl.drawArrays(gl.TRIANGLES, 0, 3);
+<pre><code class="language-js">gl<span class="token punctuation">.</span><span class="token function">useProgram</span><span class="token punctuation">(</span>program<span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">drawArrays</span><span class="token punctuation">(</span>gl<span class="token punctuation">.</span><span class="token constant">TRIANGLES</span><span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <p>第一个参数说明图元组装模式。TRIANGLES 表示每三个连续顶点组成一个独立三角形。第二个参数 first 是从哪个顶点开始，第三个 count 是处理几个顶点，两者都以顶点为单位。这次 gl_VertexID 对应 0、1、2。顶点着色器的常量数组保存三对位置，按 ID 取第几个角，再给 gl_Position 赋值。这里没有启用任何顶点属性，所以无需提前创建包含位置的缓冲区。WebGL2 上下文提供默认的顶点数组状态，足以支持这个例子。</p>
 <figure><a href="../figures/04-count.svg"><img loading="lazy" src="../figures/04-count.svg" alt="连续顶点的分组规律"></a><figcaption>连续顶点的分组规律</figcaption></figure>
@@ -92,10 +94,10 @@ gl.drawArrays(gl.TRIANGLES, 0, 3);
 <h2 id="section-7">带做三：从编号推导绘制范围</h2>
 <p>回到一份未经分屏改造的 04 副本。屏幕已有三个顶点坐标，为何还要提供 first 和 count？GPU 无法从着色器文字自动推断数组的用途，顶点程序甚至可能完全用编号的奇偶计算坐标，根本没有数组。应用知道“这次我要处理哪一段输入，以及几个顶点构成一个图元”，因此应在绘制时交代起点、长度和模式。drawArrays 名字里的 Arrays 指依顺序取顶点，不要求你在这个特例中提前上传 JS 数组。这里输入编号来自命令本身。</p>
 <p>具体做一次六顶点实验。把 vertexSource 里 corners 数组替换为这个六项数组，main 保持取 corners[gl_VertexID]。若已改成颜色接口示例，先恢复原始版本以减少干扰。把 range 的 max 临时改成 6。render 里始终选有效 program，依次试下表五组 first/count，每次清屏后只画这一组。记录编号序列，再看像素，以免上一组留下的几何干扰判断。只在数组范围内试验，读取常量数组越界不是生成更多三角形的合法方法。</p>
-<pre><code class="language-glsl">const vec2 corners[6] = vec2[6](
-  vec2(-0.90,-0.45), vec2(-0.10,-0.45), vec2(-0.50,0.45),
-  vec2( 0.10,-0.45), vec2( 0.90,-0.45), vec2( 0.50,0.45)
-);
+<pre><code class="language-glsl"><span class="token keyword">const</span> <span class="token keyword">vec2</span> corners<span class="token punctuation">[</span><span class="token number">6</span><span class="token punctuation">]</span> <span class="token operator">=</span> <span class="token keyword">vec2</span><span class="token punctuation">[</span><span class="token number">6</span><span class="token punctuation">]</span><span class="token punctuation">(</span>
+  <span class="token keyword">vec2</span><span class="token punctuation">(</span><span class="token operator">-</span><span class="token number">0.90</span><span class="token punctuation">,</span><span class="token operator">-</span><span class="token number">0.45</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token keyword">vec2</span><span class="token punctuation">(</span><span class="token operator">-</span><span class="token number">0.10</span><span class="token punctuation">,</span><span class="token operator">-</span><span class="token number">0.45</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token keyword">vec2</span><span class="token punctuation">(</span><span class="token operator">-</span><span class="token number">0.50</span><span class="token punctuation">,</span><span class="token number">0.45</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  <span class="token keyword">vec2</span><span class="token punctuation">(</span> <span class="token number">0.10</span><span class="token punctuation">,</span><span class="token operator">-</span><span class="token number">0.45</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token keyword">vec2</span><span class="token punctuation">(</span> <span class="token number">0.90</span><span class="token punctuation">,</span><span class="token operator">-</span><span class="token number">0.45</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token keyword">vec2</span><span class="token punctuation">(</span> <span class="token number">0.50</span><span class="token punctuation">,</span><span class="token number">0.45</span><span class="token punctuation">)</span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
 <table>
 <thead>
@@ -224,4 +226,4 @@ gl.drawArrays(gl.TRIANGLES, 0, 3);
 </tr>
 </tbody></table>
 </details>
-</article><div class="pager"><a href="03.html">← 03　把 GLSL 源码交给编译器</a><a href="05.html">05　把顶点上传到缓冲区 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></html>
+</article><div class="pager"><a href="03.html">← 03　把 GLSL 源码交给编译器</a><a href="05.html">05　把顶点上传到缓冲区 →</a></div></main></div><script>if(location.protocol==="file:"){document.querySelectorAll(".localnote").forEach(e=>e.hidden=false)}</script></body></html>

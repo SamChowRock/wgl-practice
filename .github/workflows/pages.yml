@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: 24
       - name: Verify game rules and replay
-        run: node tools/check-world.mjs
+        run: |
+          node tools/check-world.mjs
+          node tools/check-direction-pad.mjs
       - name: Build reader and collect public files
         run: |
           node tools/build-book.mjs

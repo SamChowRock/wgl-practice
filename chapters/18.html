@@ -4,6 +4,7 @@
 <p><a href="../game/index.html?chapter=18">在阶段游戏中试真实键盘</a> · <a href="../game/main.js">查看控制器的 edges、input 和 tick</a></p>
 <p>在阶段游戏里按住右方向键半秒后松开。再同时按住右方向键和 D，先松方向键、后松 D。直到最后一个键松开，飞船都应继续向右。第三次按住右键时切到别的窗口，从那里松开，再切回来。船应停住。三次实验都在检查同一个问题：什么才是“玩家当前要求向右”？</p>
 <figure><a href="../figures/18-run.png"><img loading="lazy" src="../figures/18-run.png" alt="按住右键一小段时间后，船离开青色停靠区；位置读数可复验"></a><figcaption>按住右键一小段时间后，船离开青色停靠区；位置读数可复验</figcaption></figure>
+<p>阶段游戏也支持鼠标和触屏。按住屏幕方向键会发出带指针编号的按下事件，松开、取消或失焦时释放。键盘 D 和屏幕 → 可以同时按住；释放一个，另一个仍可让船向右移动。下面先用键盘的 Set 推导输入模型，再对照<a href="../game/direction-pad.js">屏幕方向键源码</a>和<a href="../game/main.js">游戏订阅</a>里的 Map：每个实际输入各占一项，多个输入可以映射到同一个方向。</p>
 <details class="inside-toc mobile-outline"><summary>本页目录（9）</summary><ol><li><a href="#section-1">先用一张事件表，分清“接到了事件”和“世界走了一步”</a></li><li><a href="#section-2">从一个普通事件归约函数，引出需要的流操作</a></li><li><a href="#section-3">把真实 DOM 接到刚写好的归约函数</a></li><li><a href="#section-4">现在改变输入设备，检查状态模型是否仍成立</a></li><li><a href="#section-5">帧读取持续状态，离散命令保留边沿</a></li><li><a href="#section-6">把“按下一帧”替换成浏览器给出的帧</a></li><li><a href="#section-7">迁移作业：从游戏按键迁移到网页标注工具</a></li><li><a href="#section-8">实际接入飞船</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">先用一张事件表，分清“接到了事件”和“世界走了一步”</h2>
 <p><a href="../labs/walkthrough/index.html?chapter=18">打开手动输入实验</a>。实验用按钮产生事件，让你能在两个显示帧之间停下来思考。这里暂时把速度固定为每秒 135 单位，每个显示步长固定为 1/60 秒，因此向右走一步应当位移 2.25。浏览器页面常常一边收事件一边刷新；人为拆开这两个来源，是为了看见本来被时间遮住的因果关系。</p>
 <p>按下面的顺序操作，到每一行先遮住最后一列，自己填写。右方向键和 D 都表示“向右”，这正好检验你的数据结构是否把<strong>物理按键</strong>与<strong>动作</strong>混成了一个布尔值。</p>

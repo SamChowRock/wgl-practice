@@ -1,6 +1,6 @@
 # 从前端到 WebGL 2
 
-[在线阅读教程](https://samchowrock.github.io/wgl-practice/) · [在线运行《星港回收》](https://samchowrock.github.io/wgl-practice/game/?chapter=25)
+[在线阅读教程](https://samchowrock.github.io/wgl-practice/) · [在线运行《星港回收》](https://samchowrock.github.io/wgl-practice/game/?chapter=25) · [试玩《雾港引航》](https://samchowrock.github.io/wgl-practice/game/harbor/)
 
 用 JavaScript、GLSL ES 3.00 和一块画布开始，最后用 RxJS 完成《星港回收》，再用 Three.js 重做同一个场景。课程按有 JavaScript 经验、初次接触图形管线的读者编写。
 
@@ -41,6 +41,7 @@ python3 -m http.server 8784 --bind 127.0.0.1
 - `labs/selection/` 是签字板迁移题。编辑 practice.js 后刷新，页面会在三种测试条件下分别核对像素和绘制状态。
 - 改完 Markdown 后，可在项目根目录执行 `node tools/build-book.mjs` 重新生成浏览器阅读版，构建工具也随书提供。
 - `game/` 为共用同一世界状态的两个实现。`world.js` 管规则，`scene.js` 生成渲染数据，`main.js` 管 RxJS 和生命周期，`native.js` 与 `three-renderer.js` 负责绘制。游戏页的 chapter 参数选择第 17–25 章阶段。
+- `game/harbor/` 是从相邻 RxJS 教程移植的《雾港引航》。`game.js` 处理换舷、救援和点灯，`chart.js` 将航程状态转换为海图几何，`mesh.js` 和 `gpu.js` 负责三角化和 WebGL 2 批量绘制。可用 `node --test tools/harbor/*.test.mjs` 重跑航线与存档测试。
 - `game/vendor/` 自带 RxJS 7.8.2 和 Three.js r170 的分发文件与许可证。教程锁定这一组合以方便复现。
 - `figures/` 保存正文引用的运行图、对照图与数据图。
 - `tools/check-world.mjs` 是无第三方依赖的规则核验脚本。用 Node.js 24 运行 `node tools/check-world.mjs`。

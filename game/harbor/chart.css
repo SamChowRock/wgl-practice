@@ -1,0 +1,15 @@
+.harbor-chart-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.harbor-chart-labels span {
+  position: absolute;
+  transform: translateY(-84%);
+  font-family: ui-monospace, "PingFang SC", monospace;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}

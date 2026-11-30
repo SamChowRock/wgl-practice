@@ -23,6 +23,7 @@ jobs:
         run: |
           node tools/check-world.mjs
           node tools/check-direction-pad.mjs
+          node --test tools/harbor/*.test.mjs
       - name: Build reader and collect public files
         run: |
           node tools/build-book.mjs

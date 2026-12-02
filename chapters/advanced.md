@@ -362,7 +362,7 @@ GLSL 的 `texture(sampler2DArray s, vec3 coord) → vec4` 在本章读取 RGBA8 
 |---|---|---|
 | `gl.getUniformLocation(program, name)` → WebGLUniformLocation 或 null | program 须成功链接，name 为活动 uniform 的名称字符串；结果只对该程序的这次链接有效。 | `gl.getUniformLocation(p,'uCameraX')` 获取相机横坐标的写入位置。若拼写错误或变量未参与最终计算，就要检查 null。 |
 | `gl.uniform1f(location, value)` → void | 把 JS 数值按 float 写入当前程序对应的标量 uniform。location 为 null 时忽略；有效句柄须属于当前程序。 | `gl.uniform1f(loc,0.5)` 可令已约定为强度的参数取一半。只有下一次使用该程序绘制时才看得到效果。 |
-| `gl.clearColor(r, g, b, a)` → void | 四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。 | `gl.clearColor(0.1,0.2,0.3,1)` 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。 |
+| `gl.clearColor(r, g, b, a)` → void | 四项清屏分量保存在上下文。本例画布用 0 至 1 表示红、绿、蓝和不透明度。 | `gl.clearColor(0.1,0.2,0.3,1)` 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。 |
 | `gl.clear(mask)` → void | mask 是位掩码，颜色、深度等位可按位或合并。清除受裁剪测试及相应写掩码约束。 | `gl.clear(gl.COLOR_BUFFER_BIT)` 只清颜色；有深度且需要新开一帧时，还应决定是否同时清深度。 |
 | `gl.viewport(x, y, width, height)` → void | 四项均以绘制目标的像素计，x/y 为左下起点，宽高非负。改变的是裁剪后几何映入窗口的矩形。 | `gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)` 用于回到主画布后恢复映射；单独 clear 不受这个矩形限制。 |
 | `gl.enable(cap)` → void | cap 是一个可开关的能力枚举，如 BLEND、DEPTH_TEST 或 RASTERIZER_DISCARD。开启上下文中对应状态。 | `gl.enable(gl.BLEND)` 适合透明绘制，还要配置混合因子；`gl.enable(gl.RASTERIZER_DISCARD)` 适合只捕获顶点结果的阶段。 |

@@ -36,7 +36,7 @@ gl<span class="token punctuation">.</span><span class="token function">compileSh
 <span class="token keyword">const</span> message <span class="token operator">=</span> gl<span class="token punctuation">.</span><span class="token function">getShaderInfoLog</span><span class="token punctuation">(</span>vertex<span class="token punctuation">)</span> <span class="token operator">||</span> <span class="token string">''</span><span class="token punctuation">;</span>
 log<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'顶点阶段 '</span> <span class="token operator">+</span> <span class="token punctuation">(</span>compiled <span class="token operator">?</span> <span class="token string">'通过'</span> <span class="token operator">:</span> <span class="token string">'失败'</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">'\n'</span> <span class="token operator">+</span> message<span class="token punctuation">;</span>
 </code></pre>
-<p>逐句推理。第一句只得到一个空对象；创建资源时可失败，因此明确检查。第二句把完整源文本交给这个对象，来源可以是反引号、构建工具拼接结果，或者用 fetch 读来的文件内容，接口最终只接收字符串。第三句要求驱动编译<strong>这个对象现有的源文本</strong>。第四句问的是这个对象的“上次编译是否成功”。第五句读同一对象的日志。日志可能带警告，也可能为空，请以 COMPILE_STATUS 而不是日志长度作判断。最后改变页面的是 log.textContent，编译本身不会更新 canvas。</p>
+<p>逐句推理。第一句得到指定阶段的着色器对象，此时它尚无源码。创建对象时可能失败，因此下一行检查返回值。<code>shaderSource</code> 把完整源文本交给这个对象，来源可以是反引号、构建工具拼接结果，或者用 fetch 读来的文件内容，接口最终只接收字符串。<code>compileShader</code> 要求驱动编译<strong>这个对象现有的源文本</strong>。接下来查询这个对象的“上次编译是否成功”，再读同一对象的日志。日志可能带警告，也可能为空，编译结果以 COMPILE_STATUS 为准。最后改变页面的是 log.textContent，编译本身不会更新 canvas。</p>
 <p>关掉页面两分钟，再想想：如果产品只是在换一艘船顶点的位置，是否要走这五句？位置作为独立的数据交给既有程序时不需要。若真的要把顶点算法改成另一套公式，驱动才需要一份新的可执行阶段或已预编译好的另一程序。这是选择编译操作的触发条件；颜色滑块反复编译只是本课刻意做的显微镜。回看完成实验，拖动时它把红分量变成了源码里的新字面值，故意选择了较重的路径。</p>
 <h2 id="section-3">两种语言和两个阶段</h2>
 <p>HTML 的 script 标签中运行的是 JavaScript。反引号里的多行 GLSL 对 JavaScript 而言只是字符串，写错分号也不会触发 JavaScript 的语法错误。调用 WebGL 接口后，图形实现才有机会报告它能否编译。每个着色器对象在创建时便指定一个阶段。顶点着色器计算 gl_Position，片元着色器计算输出颜色。两个阶段各有自己的 main 入口。WebGL2 实验统一使用 GLSL ES 3.00。</p>
@@ -49,6 +49,16 @@ log<span class="token punctuation">.</span>textContent <span class="token operat
 <span class="token punctuation">}</span>
 </code></pre>
 <p>把版本指令放在字符串的第一行，避免拼接模板时在前面加上其他指令。precision 为片元阶段的浮点类型指定默认精度；本书使用 highp。out 声明此阶段的输出变量，vec4 的四个槽依次填红、绿、蓝和透明度。输出变量名可自行取，赋值时要与声明一致。若只改第一个分量，轮廓不动，颜色的红色分量改变。编译器只看类型和语法等约束，并不知道你期待一艘青色的船。</p>
+<h3>在 GLSL 里把三个颜色通道都减半</h3>
+<p>上一章的 <code>gl_VertexID == 2</code> 里，编号和字面值 <code>2</code> 的类型都是整数 <code>int</code>，比较的结果是布尔值 <code>bool</code>，正好能交给 if。上面颜色里的 <code>0.20</code> 和 <code>1.0</code> 则是浮点数 <code>float</code>。像 0.20 这样单独一个量叫<strong>标量</strong>。GLSL 还能把固定数量的分量合成<strong>向量</strong>，让一条表达式同时计算几个量。<code>vec3</code> 里有三个 float，<code>vec4</code> 里有四个。同一个 <code>vec4</code> 类型，写入 <code>gl_Position</code> 时由管线解释成坐标，写入本例的 <code>outColor</code> 时则解释为颜色。</p>
+<p>另存一份章首的编译实验，在副本的 <code>fragmentSource</code> 中把 main 里原来给 outColor 赋值的一行换成下面三行。实验会把滑块的读数填进源码里第一个 0.20 的位置。先按红色为 0.20 在纸上写出最后四个分量。接下来每次改完代码并刷新，都确认故障开关已关闭、滑块在 0.20，再对照页面显示的源码和画面。</p>
+<pre><code class="language-glsl"><span class="token keyword">vec3</span> ink <span class="token operator">=</span> <span class="token keyword">vec3</span><span class="token punctuation">(</span><span class="token number">0.20</span><span class="token punctuation">,</span> <span class="token number">0.85</span><span class="token punctuation">,</span> <span class="token number">0.80</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">float</span> gain <span class="token operator">=</span> <span class="token number">1.0</span> <span class="token operator">/</span> <span class="token number">2.0</span><span class="token punctuation">;</span>
+outColor <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span>ink <span class="token operator">*</span> gain<span class="token punctuation">,</span> <span class="token number">1.0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>先算 gain 得 0.5。向量乘一个浮点标量，会把每个分量都乘这个数，所以 <code>ink * gain</code> 得到 (0.10, 0.425, 0.40)。末行的构造式把这三项依次放到 R、G、B，再用 1.0 填 A。三角形的通道值降低，仍完全不透明。若只想让绿色减半，把乘法改成 <code>ink * vec3(1.0, 0.5, 1.0)</code>。两个等长向量相乘时对应分量两两相乘，结果应为 (0.20, 0.425, 0.80)。同样的写法也能只缩短位置向量的一个方向。<a href="https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf#page=69">GLSL ES 3.00 规范 §5.4、§5.9</a></p>
+<p>只取一项时，<code>ink.g</code> 和 <code>ink.y</code> 都是第二项 0.85，<code>ink.bgr</code> 则会按蓝、绿、红的顺序取出三项。画坐标时写 xy、表示颜色时写 rgb，有助于读者认出同一个分量在计算中代表什么。构造也能向各分量填同一个数，例如 <code>vec3(0.5)</code> 的三项都是 0.5。</p>
+<p>最后恢复 <code>ink * gain</code>，只把 gain 的右边换成 <code>float(1 / 2)</code>。这次编译仍会成功，三角形却变成不透明的黑色。括号里的 1 和 2 都是整数，整数除法先得到 0，再转成浮点也只有 0.0。想检验黑色和透明的区别，可以照第 2 章的三行取样代码，在 render 的 drawArrays 后读取中心像素，x 和 y 分别取缓冲区宽和高的一半再向下取整。整数版本应读到 [0,0,0,255]。改回 <code>1.0 / 2.0</code>，应读到接近 [26,108,102,255] 的颜色。现在回到只显示顶点编译回执的 <code>03-work.html</code> 继续。</p>
 <h2 id="section-4">对照两种容易混淆的失败</h2>
 <p>先做编译失败。把顶点源码中的 <code>vec4(...);</code> 改为 <code>vec4(...)</code>，刷新。现在 JS 仍走到 log.textContent，回执变为“失败”，日志可能指向右花括号所在行；那是编译器首次确定语句缺少结束符的地方。再恢复分号。第二次只把外层 JS 中的 <code>vertexText</code> 拼错为 <code>vertexTezt</code>，刷新。现在是 JavaScript 的 ReferenceError，流程甚至没有成功调用 shaderSource，WebGLShader 上也不会凭空多出一份关于这个 JS 拼写的日志。恢复拼写。两种故障都可能使画布透明，但开发者工具与页面回执是两条不同的证据链。</p>
 <p>再做一次可恢复的试验：在编译成功后，调用 <code>gl.shaderSource(vertex, &#39;this is deliberately invalid&#39;);</code>，随后立即查 <code>gl.getShaderSource(vertex)</code>。得到的是刚替换的字符串，说明这个调用负责保存源文本。接着显式调用 compileShader 并重新查 COMPILE_STATUS，才得到对这份新文本的失败诊断。保存工作文件时恢复原有流程，避免把故障实验变成下一步的隐藏前提。</p>
@@ -193,7 +203,7 @@ void main() {
 </thead>
 <tbody><tr>
 <td><code>gl.clearColor(r, g, b, a)</code> → void</td>
-<td>四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。</td>
+<td>四项清屏分量保存在上下文。本例画布用 0 至 1 表示红、绿、蓝和不透明度。</td>
 <td><code>gl.clearColor(0.1,0.2,0.3,1)</code> 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。</td>
 </tr>
 <tr>

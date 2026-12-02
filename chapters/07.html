@@ -36,12 +36,14 @@
 <p>刷新后看三个角附近，左下接近红、右下接近绿、顶部接近蓝。互换数组中的前两组三元数，只应交换两下角的颜色，边缘和顶点位置都不动。这个检验能分清“指针从哪个缓冲取数据”和“几何实际在哪里”。attribute 的 slot=1 对应 layout(location=1)，size=3 表示一条 vec3 记录含三个标量，绑定的数据共有九个 float。把 size 错写为 2 并不会直接造成编译错误；属性编号依然有效，但每次只取两项，缺少的 z 分量补零，随后顶点的起始位置也变了。纸上列出 (1,0)、(0,0)、(1,0)，便能预言此故障不会得到蓝角。</p>
 <p>书中的成品将位置和颜色交错放进同一个缓冲，这个分离版本故意使两路数据的数据源更容易检查。二者的顶点着色器都按位置槽和颜色槽取数。实战选择交错还是分离还取决于更新粒度：若每帧只改颜色而几何固定，分离后更新整段颜色就不必跳过每条记录的位置字节。仅仅因为属性之间分成两个 buffer，不会自动产生两次 draw。</p>
 <h3>第三步：用一次实际读数校验插值</h3>
-<p>起始页缓冲固定为 640 × 320。把片元中心对应的几何问题反过来做。三个位置 A=(−0.6,−0.5)、B=(0.6,−0.5)、C=(0,0.65)。选 P=0.25A+0.25B+0.50C，逐分量计算 P.x=0，P.y=0.075。NDC 到窗口是先加 1，再乘一半的宽或高，于是 P 落在窗口 (320,172)。实际读取的是某个格子的中心，索引 (320,172) 的采样位置为 (320.5,172.5)，略微偏右偏上。保留 draw，把它下一行起始页原有的状态文字赋值整行替换成下面的探针。若把探针插在 draw 与旧状态文字之间，取样虽成功，读数也会在同一轮脚本里被旧文字覆盖。</p>
+<p>先把上一步恢复为左红、右绿、顶蓝，颜色每顶点取三项。A=(−0.6,−0.5)、B=(0.6,−0.5)、C=(0,0.65)，三个顶点的裁剪坐标 w 均为 1。想知道三角形内部一点的颜色，可以从一条边开始。底边 AB 的中点 M 距两端一样远，红色和绿色各取一半，RGB 得到 (½,½,0)。从 M 朝船尖 C 走一半，到达 S=(0,0.075)。此处蓝色占一半，余下的一半取自 M，又由红绿平分，因此 S 的 RGB 为 (¼,¼,½)。</p>
+<p>这三个比例也能定位 S 本身，按坐标分量计算就有 S = ¼A + ¼B + ½C。这种用三个顶点的权重表示位置的方法叫作<strong>重心坐标</strong>。三角形内部各点的权重之和都为 1。本例的光栅化过程使用采样位置的这组权重，对每个颜色分量分别做相同的加权求和。<a href="https://registry.khronos.org/OpenGL/specs/es/3.0/es_spec_3.0.pdf#page=118">OpenGL ES 3.0 的三角形插值规则</a></p>
+<p>练习页固定为 640 × 320。按第 2 章的视口变换，S 落在窗口 (320,172)。像素 (320,172) 的中心是 (320.5,172.5)，取样会略微偏右偏上。保留 draw，把它下一行原有的状态文字赋值整行替换成下面的探针。</p>
 <pre><code class="language-js"><span class="token keyword">const</span> sample <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span><span class="token number">320</span><span class="token punctuation">,</span> <span class="token number">172</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> sample<span class="token punctuation">)</span><span class="token punctuation">;</span>
 statusLine<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'内部样本 RGBA = '</span> <span class="token operator">+</span> <span class="token punctuation">[</span><span class="token operator">...</span>sample<span class="token punctuation">]</span><span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token string">', '</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
-<p>预期值约为 (64,64,128,255)，允许一两个单位的差异。三组颜色恰好就是三条 RGB 坐标轴，插出的颜色等于三个权重。移动采样点到 A、B 连线中部附近，蓝分量会变小，两下角贡献接近相等。注意三角形的边是基本图元的边界，若把点恰好放到边上，像素覆盖规则可能使它落进背景。把目标点向三角形内部移动一两格更容易检验预期。要采样当前帧，请保留“画完立刻读”的顺序；把探针写在之后的随意一个异步回调中，默认画布可能已交给页面合成。</p>
+<p>读回格式是无符号字节，每个通道的 1 对应 255，所以先预测 (64,64,128,255)，允许一两个单位的差异。接着只把采样的 x 从 320 改到 368，y 仍为 172。先预测哪两个通道会变。穿过 S 的水平线与右斜边相交在 BC 的中点，那里 x=0.3，RGB 为 (0,½,½)。从 S 向这个交点走半程，x=0.15，恰好对应向右移动 48 像素。蓝色仍占一半，红色逐渐让给绿色，所以新样本约为 (32,96,128,255)。两次都在 draw 后立即取样。若等页面交给浏览器合成后才在控制台另读一次，默认画布的内容可能已经清除。</p>
 <figure><a href="../figures/07-weights.svg"><img loading="lazy" src="../figures/07-weights.svg" alt="三角形重心的 RGB 插值例子"></a><figcaption>三角形重心的 RGB 插值例子</figcaption></figure>
 <p>对照图中的重心：三个屏幕角坐标取平均，纯红、绿、蓝各贡献三分之一。成品实验给的是三种混合色 (1,.3,.2)、(.2,1,.3)、(.3,.3,1)。同样计算，每通道分别取三个数的平均，得到约 (.50,.533,.50)。这时颜色已经过顶点与片元阶段之间的传递，还没乘每艘船自己的整体色调。旧教程有时把这里的跨阶段变量叫 varying，在本书的 GLSL ES 3.00 中分别用 out 和 in 声明。</p>
 <p>只要裁剪 w 一致，这种线性组合在屏幕平面上成立。若将三个顶点投影到不同深度，默认平滑插值会考虑 w。给定屏幕重心权重 λ 与每角属性 a 和 w，片元值是 Σ(λᵢ aᵢ/wᵢ) 除以 Σ(λᵢ/wᵢ)。举一条边：屏幕中点 λ 各半，左端 a=0、w=1，右端 a=1、w=2，结果为 0.25/(0.5+0.25)=1/3。纹理在一条远离相机的地面上延伸时，就需要这种校正。眼前的平面实验 w 全是 1，将它们代回可立即还原普通加权平均。</p>
@@ -300,7 +302,7 @@ statusLine<span class="token punctuation">.</span>textContent <span class="token
 </thead>
 <tbody><tr>
 <td><code>gl.clearColor(r, g, b, a)</code> → void</td>
-<td>四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。</td>
+<td>四项清屏分量保存在上下文。本例画布用 0 至 1 表示红、绿、蓝和不透明度。</td>
 <td><code>gl.clearColor(0.1,0.2,0.3,1)</code> 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。</td>
 </tr>
 <tr>

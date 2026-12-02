@@ -23,7 +23,7 @@ console<span class="token punctuation">.</span><span class="token function">tabl
 <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span>expanded<span class="token punctuation">)</span><span class="token punctuation">;</span>
 </code></pre>
-<p>注意表格首两列不是同一个计数器。element=3 表示“这一次提交中第 4 个索引”，它的值仍是 0，因此读取顶点 0。element=5 的值为 3，这才去读取顶点 3。图元装配阶段依旧每三项组为一组三角形。WebGL 并不提供“值相同就自动合并”的规则。索引来自你或模型文件明确给出的表，写错一个编号不会帮你找最近的正确顶点。</p>
+<p>表格第一列是索引表的下标，第二列是该项存的顶点编号。element=3 是这次提交中的第 4 项，存的是 0，又一次取到顶点 A。element=5 存的是 3，于是取到 D。如果沿用第 4 章的 <code>gl_VertexID</code> 来给每个角上色，索引绘制时它取第二列的值。两张面上的 A 都得到编号 0。即使模型里两条位置记录的坐标恰巧相等，是否共用一个顶点，也取决于这张索引表怎样编号。<a href="https://registry.khronos.org/OpenGL/specs/es/3.0/es_spec_3.0.pdf#page=91">OpenGL ES 3.0 的顶点编号</a></p>
 <p>索引方式从概念上等价于上面的循环，却无需在绘制前先生成 expanded 这个 CPU 数组。还要区分“提交六个索引”和“顶点着色器必定执行六遍”。实现可能复用已变换顶点的结果，缓存命中与具体硬件等因素有关。能从 API 参数中肯定的是六个元素参与图元组装；不要把这次 draw 的顶点程序调用次数写死在性能预算里。</p>
 <h3>第三步：把顶点表与编号表分别上传</h3>
 <p>回到 practice.html，控制台的 JS 模拟不用粘入文件。保留 a、b、c、d 的声明，从其下一行的 attribute 调用替换到动手区末尾，旧的 begin 和 drawArrays 一并移除。这样文件中只剩一个负责绘制的命令。刷新时本步骤仍可先用 drawArrays(TRIANGLES,0,3) 看原来的第一张面，确认新的顶点表正确，然后换成最后的 drawElements。</p>
@@ -94,10 +94,23 @@ gl<span class="token punctuation">.</span><span class="token function">bufferSub
 <figure><a href="../figures/08-compare.png"><img loading="lazy" src="../figures/08-compare.png" alt="实验对照：最后一个索引重复后，只剩右下方三角形"></a><figcaption>实验对照：最后一个索引重复后，只剩右下方三角形</figcaption></figure>
 <p><strong>自己做。</strong> 改用连接右下与左上的对角线，写出同样保持逆时针的六个编号，再写出只绘制最后一组三角形的调用。用哪组参数能快速核对新对角线？</p>
 <p><strong>参考答案。</strong> 可用 [0,1,3,1,2,3]。最后一组用 <code>gl.drawElements(gl.TRIANGLES,3,gl.UNSIGNED_SHORT,6)</code>。先画前三个索引，斜边应从右下通向左上；再画全部六个，外轮廓仍为矩形。若只看完整且同色的矩形，对角线方向变化不会显现。</p>
+<h3>四个角的亮度都没动，换对角线会改变中心吗？</h3>
+<p>把第三步已经能画出整块矩形的练习页另存一份，每次清屏后画六个索引。现在给 A、C 白色，给 B、D 黑色。沿用第 7 章传颜色的做法，一个亮度分量就够了。</p>
+<ol>
+<li>在位置的 <code>attribute</code> 调用后面加 <code>attribute(1, [1, 0, 1, 0], 1);</code>，四项依次对应 A、B、C、D。</li>
+<li>在顶点着色器的 main 之前声明 <code>layout(location=1) in float cornerLight;</code> 和 <code>out float vLight;</code>，在 main 里保留位置计算，再写 <code>vLight = cornerLight;</code>。</li>
+<li>片元着色器在精度声明之后加 <code>in float vLight;</code>，把 main 中的橙色表达式 <code>vec4(1.,.55,.15,1.)</code> 换成 <code>vec4(vec3(vLight), 1.)</code>。这样红绿蓝三个通道取相同亮度，0 是黑，1 是白。</li>
+</ol>
+<p>先保留 [0,1,2, 0,2,3]。用手沿两张面共有的 AC 边走到矩形中心。两端的亮度都是 1，走到一半还是 1。在 640 × 320 练习页的 drawElements 后面读一个像素，先预测会显示多大的字节值。</p>
+<pre><code class="language-js"><span class="token keyword">const</span> center <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span><span class="token number">320</span><span class="token punctuation">,</span> <span class="token number">160</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> center<span class="token punctuation">)</span><span class="token punctuation">;</span>
+statusLine<span class="token punctuation">.</span>textContent <span class="token operator">=</span> <span class="token string">'中心附近的亮度字节 '</span> <span class="token operator">+</span> center<span class="token punctuation">[</span><span class="token number">0</span><span class="token punctuation">]</span><span class="token punctuation">;</span>
+</code></pre>
+<p>现在只把上传的索引改成 [0,1,3, 1,2,3]，保存并刷新。矩形中心落在新共边 BD 上，两端的亮度都为 0。同一个像素的读数从接近 255 变为接近 0。矩形中心恰在四个像素的交界处，实际采样点向右、向上各偏半个像素。每个三角形只在自己的三个顶点间插值，落到共边上时，第三个角的权重减为零。四角的简单平均在两次都是 ½，无法预测这两幅画。</p>
 <h2 id="section-2">什么时候可以共享，什么时候必须拆点</h2>
 <p>想象你现在加上每顶点颜色，要求沿矩形对角线一侧纯红、一侧纯蓝。对角线两端 A 和 C 既属于红面也属于蓝面。同一个索引会同时查位置槽 0、颜色槽 1 和其他每顶点属性槽；即使它们来自不同 buffer，也始终使用同一编号。仅增加一个独立颜色缓冲，并不能让位置用索引 0 而颜色用索引 4。可行方案是把 A、C 各复制一份，带上不同颜色。两组完整记录可以具有相同位置和不同颜色。若两个面本来就作为两次 draw 提交，也可以使用不同 uniform 着色，代价是多了一次绘制。选择方法要看需要硬边的是材质、法线、UV 还是只是整个物体着色。</p>
 <p>先算实验的四角矩形：顺序位置表占 6×8=48 字节，索引版占 4×8+6×2=44 字节，省下四个字节。一个编号只需两字节，却引入一份额外的编号表，所以顶点极少时节约有限。再做一个规模推导。一块横向 10 格、纵向 5 格的平面，每格两个三角形、每个三角形三个角，共 300 次顶点引用。相邻格角可共享时只有 (10+1)×(5+1)=66 个独立顶点。每条记录若占 32 字节，直接展开需要 9,600 字节，16 位索引方案需要 66×32+300×2=2,712 字节。这个估算只比较几何数据存储，渲染速度还受片元覆盖、属性带宽和驱动等影响。小矩形只省四字节与大网格明显节省并不矛盾。</p>
-<p>用有符号面积判断一个面的绕序：对三点 A、B、C 计算 (Bx−Ax)(Cy−Ay)−(By−Ay)(Cx−Ax)。本例 A→B 是 (1.4,0)，A→C 是 (1.4,1)，结果 +1.4，表示在 x 向右、y 向上的平面逆时针。将两个编号交换立刻变成负数。默认未剔除背面，负数仍然可以上色；若开启 CULL_FACE，默认保留正面的逆时针绕序，交换后这一张面就消失。退化索引 [0,2,2] 的结果是 0，关掉剔除也救不回来。这是区分“面翻过来”和“面根本没有面积”的一个实验。</p>
+<p>还可以用面积判断一个面的绕序。对三点 A、B、C 计算 (Bx−Ax)(Cy−Ay)−(By−Ay)(Cx−Ax)，算出的是三角形有符号面积的<strong>两倍</strong>。本例 A→B 是 (1.4,0)，A→C 是 (1.4,1)，结果为 +1.4。三角形占整个矩形的一半，面积是 0.7。正号说明在 x 向右、y 向上的平面内，A→B→C 为逆时针。交换两个编号，符号会反转。默认未剔除背面，顺时针的面也能上色。若开启 CULL_FACE 并保留默认正面和剔除模式，交换后这一张面就消失。退化索引 [0,2,2] 的计算结果为 0，关掉剔除也画不出面积。</p>
 <p><strong>诊断任务。</strong> 对同一个缺左上角的截图，提出三次观测来区分 index count 小于六、一个面退化、一个面被剔除。先打印 count 与实际提交的 order 子范围。如果小于六就无法拼出第二个完整三角形；若元素已齐，计算两组三角形的有符号面积并对照输出；最后暂关剔除重新绘制。面积为负且关掉剔除后恢复，说明索引顺序或上游坐标变换翻转了正面。面积为零且关剔除后仍缺面，优先看重复编号或位置重合。这样每次试验都在缩小原因的范围。</p>
 <p><strong>独立构建：两格连排的面板。</strong> 左到右三列 x 为 −0.8、0、0.8，上下两行 y 为 −0.4、0.4。先给底行从左到右编号 0、1、2，再给顶行编号 3、4、5。用六个共享顶点，画出两个连在一起的矩形，只把右格显示成亮色。有多少索引？如果两个 draw 共用同一张索引表，第二次偏移是多少？</p>
 <p><strong>分步核对。</strong> 左格可用 [0,1,4,0,4,3]，右格 [1,2,5,1,5,4]，每个三角形都沿逆时针。总共十二个索引。第一个 draw 取六项，第二个从元素 6 开始取六项，所以 Uint16Array 的字节偏移为 12。将固定片元色改成 vec3 uniform，分别在两次 draw 前设置颜色，中间不清屏。共享边两侧可用不同颜色，因为颜色随绘制改变。给第二次错误地传 offset=6 时将取 [0,4,3,1,2,5]，恰好又是两组三角形，命令合法但每格只有一半改变颜色。用这个具体输出向同伴解释“错单位也可能不报错”。</p>
@@ -265,7 +278,7 @@ console<span class="token punctuation">.</span><span class="token function">log<
 </thead>
 <tbody><tr>
 <td><code>gl.clearColor(r, g, b, a)</code> → void</td>
-<td>四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。</td>
+<td>四项清屏分量保存在上下文。本例画布用 0 至 1 表示红、绿、蓝和不透明度。</td>
 <td><code>gl.clearColor(0.1,0.2,0.3,1)</code> 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。</td>
 </tr>
 <tr>

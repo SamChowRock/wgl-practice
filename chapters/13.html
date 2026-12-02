@@ -73,7 +73,21 @@ gl<span class="token punctuation">.</span><span class="token function">blendFunc
 <h2 id="section-3">按像素跟踪两次绘制</h2>
 <p>用 0 到 1 表示通道，直通 alpha 意味着片元传入的 RGB 与 alpha 独立，例如半透明红写成 (1,0,0,0.5)。常见的 source-over 合成把源 RGB 乘源 alpha，将目标 RGB 乘剩下的透过比例 1−alpha，然后相加。此处目标最初是黑色。蓝先来，得到 (0,0,0.5)；红再来，得到 (0.5,0,0) + (0,0,0.25) = (0.5,0,0.25)。转成 8 位结果接近 [128,0,64,255]。实现中的量化可能让最后一位有差异，观察各通道的比例即可。</p>
 <figure><a href="../figures/13-mix.svg"><img loading="lazy" src="../figures/13-mix.svg" alt="卡片互换顺序后只有交叠处变色"></a><figcaption>卡片互换顺序后只有交叠处变色</figcaption></figure>
-<p>用原版的顺序控件切为“近红 → 远蓝”；若在手写工作页，就互换两次 card 调用。保持深度写入关闭。先写的红被后来的蓝衰减，中间读数约为 [64,0,128,255]。左右两端始终只收到一张卡的颜色，亮度都接近一半。用这种局部比较可以分辨两类错误：如果只有交叠处变色，先检查提交顺序和遮挡；如果单张卡独占区域也变暗，就要检查 RGB 是否被 alpha 乘了两次。</p>
+<p>用原版的顺序控件切为“近红 → 远蓝”。若在手写工作页，就互换两次 card 调用。保持深度写入关闭。先写的红被后来的蓝衰减，中间读数约为 [64,0,128,255]。左右两端各只收到一张卡的颜色，相应的蓝通道、红通道都接近 128。如果只有交叠处变色，先检查提交顺序和遮挡。如果单张卡独占区域也变暗，就要检查 RGB 是否被 alpha 乘了两次。</p>
+<p><a id="srgb-midpoint"></a></p>
+<h3>红通道读到 128，相当于多少光？</h3>
+<p>只看右边那块红。实验把满红的通道值 1 乘 0.5，再把结果存进八位通道，读出来约为 128。假设设计师把这个红写成 CSS 的 <code>#800000</code>，又希望另一盏灯发出「满红一半的光」。这两个红该填同一个数吗？</p>
+<p>先给红通道定一把尺。若数值与光的强度成正比，0.5 就表示满红一半的光，这叫<strong>线性光</strong>。CSS 十六进制颜色采用另一把尺，叫 <strong>sRGB 编码</strong>。它在较暗的范围里给同样的光强差分配了更多码值。<code>#800000</code> 的红是十六进制 80，即十进制 128。将 <code>128/255</code> 按 sRGB 曲线解码，约为满红线性强度的 0.216。反过来，从线性强度 0.5 出发，编码后最接近的红字节是 188，对应 CSS 的 <code>#bc0000</code>。这里比较的是同一个红通道相对满红的强度。<a href="https://www.w3.org/TR/css-color-4/#predefined-sRGB">W3C 对 sRGB 和线性光 sRGB 的定义</a></p>
+<p>用浏览器控制台验算。先猜，如果把光强再减半，从 0.5 降到 0.25，红字节会从 188 降到 94 吗？</p>
+<pre><code class="language-js"><span class="token keyword">function</span> <span class="token function">redByte</span><span class="token punctuation">(</span><span class="token parameter">linearRed</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> encoded <span class="token operator">=</span> linearRed <span class="token operator">&lt;=</span> <span class="token number">0.0031308</span>
+    <span class="token operator">?</span> <span class="token number">12.92</span> <span class="token operator">*</span> linearRed
+    <span class="token operator">:</span> <span class="token number">1.055</span> <span class="token operator">*</span> linearRed <span class="token operator">**</span> <span class="token punctuation">(</span><span class="token number">1</span> <span class="token operator">/</span> <span class="token number">2.4</span><span class="token punctuation">)</span> <span class="token operator">-</span> <span class="token number">0.055</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> Math<span class="token punctuation">.</span><span class="token function">round</span><span class="token punctuation">(</span>encoded <span class="token operator">*</span> <span class="token number">255</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span><span class="token punctuation">[</span><span class="token number">0</span><span class="token punctuation">,</span> <span class="token number">0.25</span><span class="token punctuation">,</span> <span class="token number">0.5</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">]</span><span class="token punctuation">.</span><span class="token function">map</span><span class="token punctuation">(</span>redByte<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>  <span class="token comment">// [0, 137, 188, 255]</span>
+</code></pre>
+<p>回到卡片实验，测混合因子是否用对，仍应拿 128 核对这里的红通道。换成“把两束光等份混合，再交付一张 sRGB 图片”的要求，就要先把输入的 RGB 换算到线性光下求平均，最后编码回去。黑与满红各占一半，图片的红字节应接近 188。alpha 描述覆盖或不透明程度，0.5 仍直接作为一半的权重参与合成。</p>
 <h2 id="section-4">用四次重绘解开“顺序”和“深度”两个开关</h2>
 <p>恢复实验原版，或者继续在工作版里做：清除之前 depthMask(true)，两张卡之前 enable(DEPTH_TEST)、depthFunc(LESS)，随后设置是否写深度。颜色、透明度、偏移和背景保持不动。先填中心 RGB 的预测，再分别操作四次。下表用红蓝分量写出理想浮点值，绿色恒为 0。</p>
 <table>

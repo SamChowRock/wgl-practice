@@ -1,7 +1,7 @@
 <!doctype html><html class="reader" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>11　从四个纹素到一张精灵图集</title><script src="../theme.js"></script><link rel="stylesheet" href="../book.css?v=699a4f4529fb"></head><body>
 <header class="bar"><div><a href="../index.html">从前端到 WebGL 2</a><nav class="refs" aria-label="阅读导航"><a href="../index.html#contents">全书目录</a><a href="../chapters/api-index.html">查 API</a><a href="../chapters/16.html">查黑屏</a><a href="https://github.com/SamChowRock/wgl-practice">GitHub</a><label hidden>主题 <select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></div></header>
 <div class="layout"><aside aria-label="目录"><nav class="outline" aria-label="本页目录"><h2>本页目录</h2><a href="#section-1">工作台：把四种颜色从片元源码搬进可替换的资源</a><a href="#section-2">三个外观相似的故障如何分别验证</a><a href="#section-3">把一串字节变成能采样的图</a><a href="#section-4">把 PNG 的一格贴满四边形</a><a href="#section-5">缩小到一个像素要代表许多纹素</a><a href="#section-6">项目迁移：设计可验证的精灵资源加载器</a><a href="#api-appendix">本章 API 附录</a></nav><details class="book-sections"><summary>全书目录</summary><a  href="00.html">00　从你熟悉的网页，到一艘会动的飞船</a><details ><summary>基础篇 · 管线与第一次绘制</summary><a  href="01.html">01　画布、上下文与第一帧</a><a  href="02.html">02　一个三角形经过哪些坐标</a><a  href="03.html">03　把 GLSL 源码交给编译器</a><a  href="04.html">04　链接程序并发出绘制命令</a></details><details ><summary>基础篇 · 顶点数据与几何</summary><a  href="05.html">05　把顶点上传到缓冲区</a><a  href="06.html">06　让 VAO 记住字节布局</a><a  href="07.html">07　插值与 uniform：两艘船共用一个程序</a><a  href="08.html">08　用四个顶点拼成一个矩形</a></details><details open><summary>基础篇 · 坐标、表面与空间</summary><a  href="09.html">09　找到指针下的像素</a><a  href="10.html">10　用一个箭尖读懂模型、视图与投影</a><a aria-current="page" href="11.html">11　从四个纹素到一张精灵图集</a><a  href="12.html">12　让立方体有远近、遮挡和明暗</a><a  href="13.html">13　半透明卡片为什么要排队</a></details><details ><summary>基础篇 · 组织和诊断一帧</summary><a  href="14.html">14　一次提交，画出一千个物体</a><a  href="15.html">15　先画进纹理，再处理整幅画</a><a  href="16.html">16　黑屏现场：抓住一帧，再重建上下文</a></details><details ><summary>实战篇 · 原生 WebGL 2 与 RxJS</summary><a  href="17.html">17　从三角形实验到星港第一屏</a><a  href="18.html">18　按住移动与按下暂停，需要两种输入语义</a><a  href="19.html">19　一秒走多远：把模拟时间从显示帧率中分出来</a><a  href="20.html">20　一局游戏怎样开始、输掉、通关和重开</a><a  href="21.html">21　一千颗星、相机跟随和暂停灰度</a><a  href="22.html">22　从能玩到能恢复：生命周期、回归与一帧的证据</a></details><details ><summary>实战篇 · 迁移到 Three.js</summary><a  href="23.html">23　把一艘船交给 Three.js，保留原来的世界坐标</a><a  href="24.html">24　替换整套渲染层：实例、离屏目标和资源释放</a><a  href="25.html">25　在同一张画布里增加可旋转的 3D 停靠舱</a></details><details ><summary>实战篇 · 地图与模型编辑器</summary><a  href="26.html">26　同一张海岸地图，怎样同时画出硬边和渐变？</a><a  href="27.html">27　把六个高度值写进地图，为什么会少一个字节？</a><a  href="28.html">28　镜像后消失的三角形：面朝向与背面剔除</a><a  href="29.html">29　把斜面拉宽后，法线该往哪边转？</a><a  href="30.html">30　在圆形舷窗里绘制一张完整航图</a><a  href="31.html">31　把斜边画进多重采样附件，再还原成纹理</a><a  href="32.html">32　给地图中的每个可见像素一个对象编号</a><a  href="33.html">33　用 RxJS 接住高频指针，让 GPU 稍后交回编号</a></details><a href="retrieval.html">跨场景检索练习</a><a href="advanced.html">选读 · GPU 资源与数据流</a><a href="api-index.html">按任务查 API</a></details></aside><main class="read"><p class="localnote" hidden>当前为文件阅读模式。要运行所有实验，在项目根目录执行 <code>python3 -m http.server 8784 --bind 127.0.0.1</code>，然后访问 <a href="http://127.0.0.1:8784/">本地教程</a>。</p><div class="chaptertools"><a class="button" href="../labs/11/start.html">打开动手起始页</a><a href="../labs/11/index.html">对照完成版</a><a href="#api-appendix">本章 API 附录</a><a href="11.md">Markdown 源文</a><a href="../index.html">全书目录</a></div><article><h1>11　从四个纹素到一张精灵图集</h1>
-<p>给一个矩形贴图，至少需要回答三个问题：哪份图像数据已上传，矩形的每个位置取图像的哪一块，显示尺寸变化时如何合并或重复颜色。我们先用四个能背下来的颜色打通路径，然后原封不动地换上 PNG 图集。打开<a href="../labs/11/index.html">纹理取样完成版</a>，保留“2 × 2 字节”和“整张”。你应看到左下红、右下绿、左上蓝、右上黄。左下四分点读回 [255, 0, 0, 255]。</p>
+<p>打开<a href="../labs/11/index.html">纹理取样完成版</a>，保留“2 × 2 字节”和“整张”，让“缩到 8 × 8”保持未勾选。你应看到左下红、右下绿、左上蓝、右上黄。左下四分点读回 [255, 0, 0, 255]。画布上这块方形有 288 × 288 个缓冲像素，源图却只存了四份颜色。源图里独立存值的一格叫<strong>纹素</strong>。在当前放大方式下，左下那个红纹素给画布上 144 × 144 个像素提供了颜色。改变显示尺寸可以让更多或更少的像素来查这张表，源图仍是两行两列。接下来要弄清一个片元拿什么地址查表，遇到两个纹素之间的位置又该取什么值。</p>
 <figure><a href="../figures/11-lab.png"><img loading="lazy" src="../figures/11-lab.png" alt="实验实测，四个纹素放大为清晰色块"></a><figcaption>实验实测，四个纹素放大为清晰色块</figcaption></figure>
 <details class="inside-toc mobile-outline"><summary>本页目录（7）</summary><ol><li><a href="#section-1">工作台：把四种颜色从片元源码搬进可替换的资源</a></li><li><a href="#section-2">三个外观相似的故障如何分别验证</a></li><li><a href="#section-3">把一串字节变成能采样的图</a></li><li><a href="#section-4">把 PNG 的一格贴满四边形</a></li><li><a href="#section-5">缩小到一个像素要代表许多纹素</a></li><li><a href="#section-6">项目迁移：设计可验证的精灵资源加载器</a></li><li><a href="#api-appendix">本章 API 附录</a></li></ol></details><h2 id="section-1">工作台：把四种颜色从片元源码搬进可替换的资源</h2>
 <p>复制<a href="../labs/11/start.html">最小绘图页</a>为 practice.html，同一目录保留成品提供的 atlas.png。页面现有程序只会给一个三角形填固定颜色。在第 07 章，我们给三个角分别指定颜色，三角形内部便有了平滑渐变；如果要显示砖墙、一张图标或一百套皮肤，按每个图像像素增加一条几何记录会有多浪费？我们需要一种能在固定四边形上查二维颜色表的机制。纹理提供二维表及采样方式，UV 是查表的地址，sampler 指向要查的表。先把这三个角色分别变成可观察的实验。</p>
@@ -56,7 +56,38 @@ gl<span class="token punctuation">.</span><span class="token function">uniform1i
 </code></pre>
 <p>结果应与单元 0 完全相同。如果只改 uniform 指向单元 1，却从未在这里绑定完整纹理，几何仍在但无法得到预期彩色图像。相反，只把活动单元切到 1 而保留 sampler=0，本次 draw 仍从 0 读取；这个状态只改变随后的绑定与设置操作。检验办法是准备两个不同颜色的小纹理，各自绑定在一个单元，随后只切换 sampler 的整数值；两张图切换但几何与 UV 不变。多材质渲染器通常缓存单元分配与 uniform 位置，在创建或切换材质时统一设置。</p>
 <h3>第四步：看近与看远时，屏幕的一格看到了什么</h3>
-<p>在 320×320 的方形上放大 2×2 像素，屏幕 160×160 一片约对应一个源纹素。放大过滤设 NEAREST 时，采样器为每次查询选最接近的中心。把 MAG_FILTER 改为 LINEAR，邻近格子的颜色会平滑过渡。以宽度为 2 为例，u=0.25 和 u=0.75 分别落在两列中心，u=0.5 位于两列之间。设 v=0.25 固定在下排，采样 (0.5,0.25) 应是半红半绿，约 (128,128,0)。再试 (0.5,0.5)，四种颜色各占四分之一，约 (128,128,64)。若只能读到边界左右的一格，先检查 MAG_FILTER 以及目标像素中心是否恰好位于几何中心。</p>
+<p>工作副本把这张 2×2 的图放到 320×320 的方形上。在 <code>NEAREST</code> 放大过滤下，每块 160×160 的目标像素区域都取最近的同一个纹素。改用 <code>LINEAR</code> 时，从一个中心走向下一个中心会逐步混入邻居的颜色。纹理宽 W，每列在 u 轴上占 1/W。编号 i 从 0 算起，它的左边界是 i/W，中心是 (i + 0.5)/W。所以宽为 2 时，两列中心在 0.25、0.75。在下排中心 v = 0.25 处，从 u = 0.25 走到 0.5，恰好走了两中心间距的一半，得到半红半绿，RGB 字节约为 (128, 128, 0)。走到整图中心 (0.5, 0.5)，四个纹素各占四分之一，RGB 约为 (128, 128, 64)。</p>
+<p>换一个偏离中心的查询点 (0.375, 0.625)，先猜蓝色占几成。u 表示从<strong>整张图左沿</strong>量出的比例。混色时要问的是，从<strong>左列中心到右列中心</strong>走了几成。横向走过 (0.375 − 0.25)/(0.75 − 0.25) = ¼，纵向从下排中心到上排中心走过 ¾。先沿两排各混一次，再把两排结果沿纵向混一次，这个过程叫<strong>双线性过滤</strong>。下表的 RGB 按 0 到 1 计算。<a href="https://registry.khronos.org/OpenGL/specs/es/3.0/es_spec_3.0.pdf#page=169">OpenGL ES 3.0.6 的纹素选择与线性过滤</a></p>
+<table>
+<thead>
+<tr>
+<th>用哪几个样本</th>
+<th>混合的比例</th>
+<th>得到的 RGB</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>下排的红、绿</td>
+<td>¾ 红 + ¼ 绿</td>
+<td>(¾, ¼, 0)</td>
+</tr>
+<tr>
+<td>上排的蓝、黄</td>
+<td>¾ 蓝 + ¼ 黄</td>
+<td>(¼, ¼, ¾)</td>
+</tr>
+<tr>
+<td>上下两排的结果</td>
+<td>¼ 下排 + ¾ 上排</td>
+<td>(⅜, ¼, 9/16)</td>
+</tr>
+</tbody></table>
+<p>蓝色占 9/16，因为只有左上纹素带蓝通道，它在上排占 ¾，上排再占最终颜色的 ¾。可以让 GPU 接受<strong>同一个确切地址</strong>来验算。在工作副本的片元着色器里把取色暂改为 <code>color=texture(sheet,vec2(0.375,0.625));</code>，把 <code>TEXTURE_MAG_FILTER</code> 设为 <code>gl.LINEAR</code>。在 <code>paint()</code> 的 <code>drawArrays</code> 之后加上以下三行，然后刷新。</p>
+<pre><code class="language-js"><span class="token keyword">const</span> sample <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span><span class="token number">320</span><span class="token punctuation">,</span> <span class="token number">160</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> sample<span class="token punctuation">)</span><span class="token punctuation">;</span>
+statusLine<span class="token punctuation">.</span>textContent <span class="token operator">=</span> Array<span class="token punctuation">.</span><span class="token function">from</span><span class="token punctuation">(</span>sample<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token string">', '</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>整个方形都取同一个地址，中央像素应接近 [96, 64, 143, 255]。只把放大过滤换回 <code>gl.NEAREST</code>，最近的中心是左上 (0.25, 0.75)，读数变成纯蓝 [0, 0, 255, 255]。做完恢复 <code>texture(sheet,uv)</code>。随后看空间变化时，目标像素的中心才重新决定各自的 UV。</p>
 <p>查表位置并不总在 [0,1] 内。传入 u=1.25，环绕 REPEAT 会回到 0.25，CLAMP_TO_EDGE 则取靠近最右边的纹素；MIRRORED_REPEAT 会在交替区间上镜像。相邻图块共享一张图集时，整个纹理的外缘和每个图块自身的外缘是不同位置。WRAP 只认识整张纹理，不能为内部小格独立夹紧。靠图集内部边界做线性采样可能混入其他图块，这是后面像素图发虚和漏色两种故障要分开的原因。</p>
 <p>若把 64×64 棋盘缩进 8×8 的屏幕，问题变成从多个纹素中求一个代表值。原分辨率上的 NEAREST 或普通 LINEAR，足迹仍只是一小块邻域，取样位置一动就可能在亮暗之间跳变。把图预先逐级缩为 32、16、8……再按屏幕覆盖尺度选择较小的一层，就能以接近需要的尺度采样。这时才有理由调用 generateMipmap。它以目标绑定纹理已有的第零层为起点生成后续层，原图变化之后需要按需求重新生成。MIN_FILTER 决定缩小时使用哪些层、在层内怎样取样；MAG_FILTER 仅可选择 NEAREST 或 LINEAR，不存在放大时使用三线性 mipmap 的选项。</p>
 <h3>第五步：把已知四格换成图片，保留同一套地址</h3>

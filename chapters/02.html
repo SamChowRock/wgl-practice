@@ -6,6 +6,9 @@
 <p>本章先问一个看似多余的问题：三个角只提供三对数，位于三角形内部、远离三个角的那些像素从哪里来？拿一张方格纸，横向画 8 格、纵向画 8 格，在左下角的网格交点写 (0,0)，右上角写 (8,8)。给每个小格中心画一点。例如从左起第二列、从下起第二行的中心为 (1.5,1.5)。整数坐标落在格子的边缘。这个小屏幕能容纳 64 个单像素颜色，但描述一个三角形并不需要先列出 64 个颜色。</p>
 <p>在网格交点 A=(1,1)、B=(7,1)、C=(1,7) 画三个点，用线连成一圈。想象用不透明蓝纸剪出这样一个三角形，放在格纸上。蓝纸覆盖了哪些中心点？(2.5,2.5) 位于纸片之内；(6.5,6.5) 在外。紧贴斜边的一批格子则要依边界规则、采样位置和抗锯齿设置而定。现在只选远离边缘的点做计算，避免把边缘约定误认为数学错误。GPU 做的事情中，有一段与这张格纸关系极紧：<strong>它把一个连续的图形转换为一批值得处理的采样位置</strong>。这一步叫光栅化。覆盖处接下来要计算候选颜色，交给片元着色器处理的这份输入叫作片元。一个像素可能先后收到多张面的片元，最终显示的只有通过测试、按当时规则写入或混合的结果。下面这张图把三个环节放在一起，它们依次回答“角在哪里”“哪些位置被覆盖”“这些位置应写什么颜色”。</p>
 <figure><a href="../figures/02-stages.svg"><img loading="lazy" src="../figures/02-stages.svg" alt="顶点、图元与片元经过的三个环节"></a><figcaption>顶点、图元与片元经过的三个环节</figcaption></figure>
+<p><a id="triangle-coverage"></a></p>
+<p><strong>拿开蓝纸，算出一行里哪些格子会变色。</strong> 先约定每格只检查中心，把恰落在边上的情形留到后面。左边 AC 要求中心在 x=1 的右边，底边 AB 要求它在 y=1 的上方。斜边 BC 从 (7,1) 走到 (1,7)，向左一步就向上一步，沿途 x+y 始终等于 8。第三个角 A 的 x+y=2，因此三角形内部在和小于 8 的这一侧。三个条件要同时满足。取从下数第 3 行，中心的 y=2.5。于是 x 要大于 1、又要小于 5.5，中心在 1.5、2.5、3.5、4.5 的四格可以肯定在内。中心在 5.5 的那格正好碰边，要另看边界规则。<a href="https://registry.khronos.org/OpenGL/specs/es/3.0/es_spec_3.0.pdf#page=118">OpenGL ES 3.0 规范 §3.6.1</a></p>
+<p>把 C 从 (1,7) 降到 (1,4)，中心 (3.5,3.5) 还会着色吗？新斜边从 B 向左走 6 格只升高 3 格，向上一步就要向左两步，所以这次沿边恒定的是 x+2y。代入 B 得 9，代入 A 得 3，内部要求 x+2y 小于 9。这个中心原来有 3.5+3.5=7，位于旧三角形内，如今有 3.5+2×3.5=10.5，落到了新斜边外。片元程序即使始终输出同一个青色，移动一个角也足以让这个位置重新露出背景。</p>
 <p>前端经验里的一个误会是把三个顶点当作三个 DOM 节点。DOM 节点自己可以有背景长宽，也可以成为事件目标。GPU 输入的一个顶点只是一次顶点处理需要的数据记录，可以只有一个位置，甚至只由编号算出。两个顶点如何连、三个顶点能否围成面，是绘制命令的图元模式决定的。即便两个不同三角形用了同一个位置，系统也不会凭坐标相等自动把它们当作一个业务对象。对象身份、命中逻辑和碰撞判定以后都由应用保存。</p>
 <h2 id="section-2">给三个角指定位置</h2>
 <p>实验把三对数字写在顶点着色器里。着色器是交给图形处理器执行的小程序，顶点阶段每次处理一次顶点输入。WebGL2 提供本次调用对应的整数编号 gl_VertexID；这里画三个连续顶点，因此会用到编号 0、1、2。前两个角分别是 (−0.70, −0.55) 和 (0.65, −0.55)。第三个角的 x 由滑块控制，y 初始为 0.70。下面的 uTopX 表示这次滑块给出的横坐标，uFlat 表示是否要把三个角压到同一条水平线上；它们在这一遍绘制期间保持不变。第 07 章会用两艘船解释这类输入怎样进入程序。依次读出 vec2 后，要把结果写入内置输出 gl_Position。</p>
@@ -28,6 +31,12 @@ gl_Position <span class="token operator">=</span> <span class="token keyword">ve
 <span class="token punctuation">}</span>
 </code></pre>
 <p>保存、刷新。你应看到一个直角三角形，直角在左下，水平边与画布底部平行。如果得到一整块深蓝而没有编译错误，先数 render 中 drawArrays 的 count 是否还为 3，再看数组索引是不是用了 gl_VertexID，最后检查赋给 gl_Position 的 w 是否仍为 1。对照纸上的 A、B、C：令 viewport 宽高都等于 8，用 (x + 1) × 8 / 2，第一点的窗口 x = 1，第二点 = 7，第三点 = 1。对 y 分量做同样计算，就得到了刚才的三个网格交点。真实 canvas 画得更细，但位置比例没有变。</p>
+<p>在这个副本里可以直接问第 (3,3) 格有没有变色。把首次申请上下文的调用改成 <code>canvas.getContext(&#39;webgl2&#39;, {antialias: false})</code>，让实验采用刚才每格一次的取样条件。在 render 的 drawArrays 正前方插入 <code>gl.viewport(0,0,8,8)</code>，紧接 drawArrays 之后插入下面三行，读取小视口中的一个像素。</p>
+<pre><code class="language-js"><span class="token keyword">const</span> pixel <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Uint8Array</span><span class="token punctuation">(</span><span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+gl<span class="token punctuation">.</span><span class="token function">readPixels</span><span class="token punctuation">(</span><span class="token number">3</span><span class="token punctuation">,</span> <span class="token number">3</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">1</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">RGBA</span><span class="token punctuation">,</span> gl<span class="token punctuation">.</span><span class="token constant">UNSIGNED_BYTE</span><span class="token punctuation">,</span> pixel<span class="token punctuation">)</span><span class="token punctuation">;</span>
+console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span>Array<span class="token punctuation">.</span><span class="token function">from</span><span class="token punctuation">(</span>pixel<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>行列下标都从 0 起，(3,3) 是第 4 列、第 4 行，中心恰在 (3.5,3.5)。先刷新，应读到接近 [51,217,204,255] 的青色。只把 C 的 y 从 0.75 改成 0.0，它在八格窗口中的 y 就从 7 降到 4。再刷新，应读到接近 [10,23,38,255] 的深蓝。比较的始终是同一个像素。试完恢复 C 的 y 和原先的上下文申请，删去临时视口与取样代码。</p>
 <p>为什么数组只有三项，没有三个 main 定义？可以把本次绘制想作把同一段函数分别应用到三条记录，gl_VertexID 提供当前这条的编号。三次逻辑求值的结果是三份位置，彼此不会以 JavaScript for 循环的方式交换临时变量。不要在着色器中设一个可变“计数器”企图跨调用从 0 数到 2。GPU 可并行、重排或复用工作；我们承诺的是每个输入对应什么输出，不要求观测某个物理执行顺序。</p>
 <h2 id="section-4">带做二：给不同阶段各留一个指纹</h2>
 <p>先只改 fragmentSource 里 outColor 的赋值，将它改为 <code>vec4(1.0,0.4,0.1,1.0)</code>。刷新后是同样大小位置的橙色直角三角形。由于颜色确定、透明度为 1，而且深度测试、混合等状态在这个实验中都没有启用，片元输出会形成可见的实色区域。把 fragmentSource 恢复，再只改第一行数组的第一个 x，从 −0.75 改到 −0.25。画面现在失去直角，只有 A 向右移动。<strong>前一次修改所有内部颜色，后一次修改边界并改变覆盖区域</strong>，这就是判断该去哪个阶段找原因的直接证据。</p>
@@ -38,7 +47,7 @@ gl_Position <span class="token operator">=</span> <span class="token keyword">ve
   outColor <span class="token operator">=</span> <span class="token keyword">vec4</span><span class="token punctuation">(</span><span class="token number">0.10</span><span class="token punctuation">,</span> <span class="token number">0.75</span><span class="token punctuation">,</span> <span class="token number">0.85</span><span class="token punctuation">,</span> <span class="token number">1.0</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
 <span class="token punctuation">}</span>
 </code></pre>
-<p>先查看清屏实验里实际缓冲区宽。若整个三角形都在前 200 列，自然只出现橙色；把阈值改为当前缓冲区宽的一半，例如宽 600 时改成 300.0。应当看到三角形内部在一条竖线上换色，边界形状不变。没有被三角形覆盖的背景仍是清屏色。由此可见，片元程序可以决定<strong>被送来处理的这一处</strong>显示什么颜色，却不会仅凭把颜色改亮就在三角形外新增覆盖。最后恢复本章原始 fragmentSource，以便继续比较几何。</p>
+<p>先在当前三角形实验中查看 <code>gl.drawingBufferWidth</code>。若整个三角形都在前 200 列，自然只出现橙色。把阈值改为当前缓冲区宽的一半，例如宽 600 时改成 300.0。应当看到三角形内部在一条竖线上换色，边界形状不变。没有被三角形覆盖的背景仍是清屏色。由此可见，片元程序可以决定<strong>被送来处理的这一处</strong>显示什么颜色，却不会仅凭把颜色改亮就在三角形外新增覆盖。最后恢复本章原始 fragmentSource，以便继续比较几何。</p>
 <h2 id="section-5">把一个具体顶点映射到窗口</h2>
 <p>设视口左下角 (0,0)，宽 400、高 160。NDC 的 x 从 −1 变化到 +1，横跨整个视口，所以先做 (x+1)/2 得到从 0 到 1 的比例，再乘以视口宽。y 用同样的方法乘以高。第三个顶点取 (0.65, 0.70)，窗口中的 x 为 330，y 为 136。窗口坐标向上为正，它离画布上边缘 24 像素。DOM 的 clientY 往下增大，两者在接指针事件时需要转换。</p>
 <figure><a href="../figures/02-ndc.svg"><img loading="lazy" src="../figures/02-ndc.svg" alt="视口映射的坐标实例"></a><figcaption>视口映射的坐标实例</figcaption></figure>
@@ -84,6 +93,7 @@ gl_Position <span class="token operator">=</span> <span class="token keyword">ve
 <h2 id="section-7">裁掉的是一部分图形，还是整个顶点？</h2>
 <p>先还原带做一中的 A、B 两点和完整视口，再把 C 改成 (−0.75,1.75)。它出界了，另一端 A、B 都在可见范围内。沿 A 到 C 的竖边，y 从 −0.75 增到 1.75，总变化 2.5；到上边界 y=1 走了 1.75，占 0.7，所以交点仍在 x=−0.75。沿 B 到 C，x 从 0.75 变到 −0.75，走 0.7 的路后 x=0.75−1.5×0.7=−0.30。保留的区域顶部应出现一段水平边，从 −0.75 到 −0.30，长度相当于视口宽度的 22.5%。先在纸上把两个交点连起来，再刷新核对；若只凭“C 看不见”删掉整个三角形，纸上不会出现这条边。</p>
 <p>在这次手算里所有 w 都是 1，所以可以用二维线段和 y=1 求交。一般的裁剪在四维裁剪坐标中进行，截面条件是 y=w，不能总拿 gl_Position 的 y 与常数 1 比。做两个短实验：把原始三个顶点同时乘以 2，即输出 <code>2.0 * vec4(p,0.0,1.0)</code>，除法后形状和位置都保持；改为 <code>vec4(p,0.0,2.0)</code>，只有 w 增大，NDC 中坐标都减半，三角形向视口中心收缩，面积约为原来的四分之一。这里用正的 w；把 w 随便设为 0 既不能表达普通屏幕点，也不能用本章的除法规则计算位置。</p>
+<p>再试三个角都出界的情形。先把顶点输出恢复为 <code>vec4(p,0.0,1.0)</code>，再把三个点改为 (−2,−2)、(5,−2)、(−2,5)。左边界是 x=−2，底边是 y=−2，斜边是 x+y=3。可见方框里的点都有 x≥−1、y≥−1，最大的 x+y 也只有 2，所以整个方框都在这个三角形里，刷新后青色会铺满视口。现在给三个点的 x 都加 4，最靠左的点也到了 x=2，三角形整体落在右边界外，才会全被裁掉。只统计“几个顶点出界”，这两次都得到三个，却预测不出这两个画面。</p>
 <h2 id="section-8">画面变胖了，究竟改视口还是改坐标</h2>
 <p>设原始设计是一块边长相等的方板。在 NDC 里让它横跨 −0.5 至 +0.5、纵向也跨相同范围。若 viewport 为方形 400 × 400，那么它在窗口占 200 × 200。换成 800 × 400，窗口中的板变为 400 × 200，视觉上宽了一倍。这不是透视除法坏了；NDC 每个轴都独立覆盖各自视口的整段长度，两个轴的一单位未被承诺含有相同的像素数。页面里使用 <code>aspect-ratio: 2/1</code> 时尤其容易误以为“本地坐标中的正方形会自动是屏幕正方形”。</p>
 <p>用三角形做验证，在副本中给三个顶点改成 (−.5,−.5)、(.5,−.5)、(−.5,.5)。这在局部坐标中是直角等腰三角形。视口宽为高两倍时，水平直角边应为纵向的两倍。现在需求若是“保持形状，整张画布都用于展示”，一条解法是先选垂直轴为参照，将每个顶点的 x 乘以 H/W。宽高比为 2 时乘 0.5，横向屏幕距离便与相同局部纵向距离相等，中心位置仍在视口中心。此时不需更改 framebuffer，也不需改变光栅化规则。若需求是“把同一幅方形图居中，两侧留边”，另一条解法是选边长 min(W,H) 的方形 viewport，水平起点 (W−边长)/2，只让几何占中间方形区域。两个做法可以有相同的局部比例，却对可用绘制区域和边界裁剪有不同含义。先写清需求再选择，尤其不要两处都补偿而把图形压窄两次。</p>
@@ -197,7 +207,7 @@ gl_Position <span class="token operator">=</span> <span class="token keyword">ve
 </thead>
 <tbody><tr>
 <td><code>gl.clearColor(r, g, b, a)</code> → void</td>
-<td>四个数分别给出随后清颜色时用的红、绿、蓝、透明度，设定值钳制到 0 至 1；状态保存在上下文。</td>
+<td>四项清屏分量保存在上下文。本例画布用 0 至 1 表示红、绿、蓝和不透明度。</td>
 <td><code>gl.clearColor(0.1,0.2,0.3,1)</code> 设定深蓝背景，下一次清颜色时才会写进当前绘制目标。</td>
 </tr>
 <tr>
